@@ -5,7 +5,7 @@ import "@/app/globals.css";
 
 export const metadata: Metadata = {
   title: "JM International Exports",
-  description: "The home of JM International Exports.",
+  description: "Explore the JM International Exports collection and order with quick, secure checkout.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

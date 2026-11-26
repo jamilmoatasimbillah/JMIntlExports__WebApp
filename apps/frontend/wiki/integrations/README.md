@@ -1,6 +1,6 @@
 # PostgreSQL and Hostinger connections
 
-PostgreSQL is the local application database for custom operations and future inventory features. Hostinger Ecommerce supplies commerce order taking and payments. The connection foundation provides server-only clients and a read-only verification command; it does not yet synchronize orders, payments, or inventory.
+PostgreSQL is the local application database for custom operations and future inventory features. Hostinger Ecommerce supplies commerce order taking and payments. The connection foundation provides server-only clients and a read-only verification command. The [storefront](../storefront/README.md) uses Hostinger’s public v2 API for product listing and quick checkout; orders, payments, and inventory are not synchronized locally.
 
 ## Configuration
 
@@ -10,7 +10,8 @@ For Compose, put credentials in the ignored infrastructure file `env_files/.env.
 | --- | --- |
 | `HOSTINGER_API_TOKEN` | Private Hostinger API bearer token |
 | `HOSTINGER_STORE_ID` | Explicit store ID verified against the authenticated account |
-| `HOSTINGER_STORE_URL` | Replaceable public storefront address, currently `https://jm-store.codeken.app`; reserved for future storefront links, not used to authenticate API calls |
+| `HOSTINGER_STORE_URL` | HTTPS storefront origin used for checkout success/cancel callbacks, currently `https://jm-store.codeken.app` |
+| `HOSTINGER_SALES_CHANNEL_ID` | Public custom sales channel ID for storefront catalog and checkout |
 | `PGHOST` | `postgres` inside Compose; `127.0.0.1` when running on the host |
 | `PGPORT` | Local published PostgreSQL port, `5432` |
 | `PGDATABASE` | `jmintl_backend_db`, created idempotently by bootstrap |
@@ -49,7 +50,7 @@ After changing Compose environment values, recreate the frontend container to lo
 
 `shared/api/hostinger.api.ts` extends `shared/api/_base.api.ts`. Axios is contained in BaseApi. Requests use the fixed official `https://developers.hostinger.com` API origin, bearer authentication, an application User-Agent, no redirects, and a 15-second timeout. HTTP errors discard request headers and response bodies before propagating. Store responses are validated with Zod. No retries are applied automatically.
 
-`shared/database/postgres.ts` lazily creates a reusable pool with bounded connections, connection timeouts, and query timeouts. Import it only from server code. Application queries must use parameterized SQL. No public integration routes exist yet.
+`shared/database/postgres.ts` lazily creates a reusable pool with bounded connections, connection timeouts, and query timeouts. Import it only from server code. Application queries must use parameterized SQL. The public storefront provider also extends BaseApi but supplies no management token. It calls the official public v2 origin directly for browser checkout; see the storefront guide. No proxy API routes are required.
 
 ## Remaining business decisions
 
