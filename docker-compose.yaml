@@ -9,6 +9,8 @@ services:
     extends:
       file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
       service: nginx
+    depends_on:
+      - frontend
     ports:
       - 7880:80
 
@@ -69,14 +71,6 @@ services:
   #!SECTION - UI Services
 #############################################################################################
 
-  # frontend:
-  #   container_name: ${COMPOSE_PROJECT_NAME}-frontend
-  #   extends:
-  #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
-  #     service: frontend
-  #   env_file:
-  #     - ./env_files/.env.frontend  # Load environment variables
-  
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME}-frontend
     extends:

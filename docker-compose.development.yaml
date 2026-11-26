@@ -56,11 +56,11 @@ services:
       file: ./docker/docker-compose.ui.yaml
       service: frontend
     build:
+      context: ${APPS_PATH:-./apps}/frontend
       target: development
     volumes:
-      - ./apps/frontend/config:/codeken/apps/frontend/config:ro
-      - ./apps/frontend/src:/codeken/apps/frontend/src:ro
-      - ./apps/frontend/public:/codeken/apps/frontend/public:ro
+      - ${APPS_PATH:-./apps}/frontend/src:/codeken/apps/frontend/src:ro
+      - ${APPS_PATH:-./apps}/frontend/public:/codeken/apps/frontend/public:ro
 
 
 ############################################################################################

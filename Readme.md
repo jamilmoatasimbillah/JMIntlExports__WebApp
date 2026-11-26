@@ -1,105 +1,114 @@
-# LMS platform
+# JM International Exports
 
-Docker Compose configuration for the LMS platform. It runs the LMS frontend, IAM service, LMS backend, PostgreSQL, RabbitMQ, Nginx, and pgAdmin as one local stack.
+Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. No backend or ecommerce integration is implemented; Hostinger will be connected in a later issue.
 
-## Architecture
+## Quick start
 
-| Component | Compose service | Access |
-| --- | --- | --- |
-| Reverse proxy | `nginx` | `http://localhost:7880` |
-| LMS frontend | `lms-frontend` | `/` via Nginx |
-| Identity and access management | `iam-ms` | `/be/v1/iam/` via Nginx |
-| LMS backend | `lms-backend` | `/be/v1/lms/` via Nginx |
-| WebSocket relayer | `ws-relayer` | `/ws/v1/` via Nginx (currently disabled in Compose) |
-| PostgreSQL 16 | `postgres` | `localhost:5432` |
-| RabbitMQ | `rabbitmq` | `localhost:5672`; management UI at `http://localhost:15672` |
-| pgAdmin | `pgadmin` | `http://localhost:5050` |
+Requires Node.js 22 or 24 and npm. From this repository:
 
-Nginx is configured in `deployment/nginx/local/app.conf`. In local and development modes it routes requests to the frontend and the internal services on the Compose network.
+```sh
+cd apps/frontend
+npm ci
+npm run dev
+```
 
-## Prerequisites
+Open http://localhost:3000. The starter makes no backend requests and needs no application environment variables.
 
-- Docker Engine with the Docker Compose plugin
-- Application source directories for `lms-frontend`, `iam-ms`, and `lms-backend`
-- Free local ports `7880`, `5432`, `5672`, `15672`, and `5050`
+## Docker setup
 
-The Compose files resolve application build contexts from `APPS_PATH`. For an apps directory in this repository, use `APPS_PATH=./apps`; if the applications are checked out beside this repository, use `APPS_PATH=../apps`.
+Requires Docker Engine and Docker Compose. Create the local environment files if they do not already exist:
 
-> The current Compose definition expects `lms-frontend` and `lms-backend` under `APPS_PATH`. Ensure those repositories are present before starting the full stack.
+```sh
+cp -n .env.dist .env
+mkdir -p env_files
+cp -n env_files_dist/.env.* env_files/
+```
 
-## Local setup
+The default `.env.dist` uses:
 
-1. Create the local Compose configuration and environment-file directory:
+```dotenv
+COMPOSE_PROJECT_NAME=jmintl
+COMPOSE_ENV=development
+BUILD_TARGET=development
+APPS_PATH=./apps
+```
 
-   ```bash
-   cp .env.dist .env
-   cp -R env_files_dist env_files
-   ```
+`APPS_PATH` is relative to the infrastructure repository and defaults to the checked-in `apps/` folder. Both frontend build context and source mounts use it. `COMPOSE_ENV` selects `development` or `local`; local mode uses `BUILD_TARGET` to choose the Dockerfile stage.
 
-2. Update `.env` for your checkout. For example, when the application repositories are under this repository's `apps/` directory:
+Validate and start only the frontend and proxy:
 
-   ```env
-   COMPOSE_PROJECT_NAME=lms
-   COMPOSE_ENV=local
-   BUILD_TARGET=development
-   APPS_PATH=./apps
-   ```
+```sh
+docker compose config --quiet
+docker compose up --build -d frontend nginx
+```
 
-   `COMPOSE_ENV` selects either `docker-compose.local.yaml` or `docker-compose.development.yaml`. `BUILD_TARGET` controls the Dockerfile stage used in local mode.
+Open http://localhost:7880. Source changes under `src/` and `public/` are mounted into development containers. Rebuild the image after dependency or configuration changes.
 
-3. Configure the files in `env_files/`. At minimum, set non-development credentials and secrets before using a shared environment. The root Compose file currently loads:
+For the production image locally:
 
-   - `.env.postgres`
-   - `.env.lms-frontend`
-   - `.env.iam-ms`
-   - `.env.lms-backend`
+```sh
+COMPOSE_ENV=local BUILD_TARGET=production docker compose up --build -d frontend nginx
+```
 
-   A `lms-frontend` template is included in `env_files_dist`.
+The production stage runs Next.js standalone output on port 3000 as the non-root `node` user. Production source is built into the image; rebuild to deploy changes. Nginx uses the Compose `frontend` service alias. The local proxy supports HTTP development traffic and is not a public production TLS configuration.
 
-4. Validate the resolved configuration, then start the stack:
+Stop just the frontend and proxy:
 
-   ```bash
-   docker compose config
-   docker compose up --build
-   ```
+```sh
+docker compose stop frontend nginx
+```
 
-   To run it in the background, use `docker compose up --build -d`. Stop the stack with `docker compose down`.
+## Existing infrastructure
 
-## Database bootstrap
+The existing PostgreSQL, database bootstrap, RabbitMQ, and pgAdmin definitions remain available. They are not dependencies of the frontend. `docker compose up --build -d` starts all enabled services, including these tools; use the named frontend/proxy command above for the current scope. Existing backend and WebSocket proxy routes are reserved and have no running upstream services.
 
-`postgres-bootstrap` waits for PostgreSQL and runs `deployment/postgres/bootstrap/create-databases.sql`. It creates these databases if they do not already exist:
-
-- `iam_ms_db`
-- `lms_backend_db`
-- `ws_relayer_db`
-
-PostgreSQL, RabbitMQ, pgAdmin, and selected service data are persisted in `.data/`.
-
-## Development notes
-
-Both local and development Compose variants bind-mount application source directories into their containers. This lets images built with a development target reflect source changes according to each application's own development command.
-
-The WebSocket relayer is configured in Nginx and has an environment template, but its service is commented out in the current Compose files. Enable its service definitions before relying on `/ws/v1/`.
-
-## Nginx configurations
-
-| Directory | Intended use |
+| Component | Address |
 | --- | --- |
-| `deployment/nginx/local/` | Local/development reverse proxy configuration |
-| `deployment/nginx/not-secured/` | HTTP deployment configuration, including the ACME challenge path |
-| `deployment/nginx/secure/` | HTTPS configuration and HTTP-to-HTTPS redirect |
+| Nginx / frontend | http://localhost:7880 |
+| Direct Next.js development | http://localhost:3000 |
+| PostgreSQL, when started | localhost:5432 |
+| RabbitMQ, when started | localhost:5672 |
+| RabbitMQ management, when started | http://localhost:15672 |
+| pgAdmin, when started | http://localhost:5050 |
 
-The secure configuration references certificates under `/var/www/certbot/uat-api.funa.ai/`; adjust its server names and certificate paths for the target environment.
+The pre-existing `deployment/nginx/secure/` and `not-secured/` files contain reference-project hosts, upstreams, and certificate paths. They are not selected by either current Compose mode. Configure the real deployment domain and TLS in a future deployment requirement.
 
-## Project layout
+## Structure and rules
 
 ```text
-docker-compose.yaml              # Top-level services, ports, and env files
-docker-compose.local.yaml        # Local service extensions and bind mounts
-docker-compose.development.yaml  # Development service extensions and bind mounts
-docker/                           # Shared Compose definitions
-deployment/nginx/                # Nginx configurations by environment
-deployment/postgres/bootstrap/   # Database creation script
-env_files_dist/                  # Environment-file templates
-apps/                            # Application repositories (when APPS_PATH=./apps)
+.specs/                       # Central issue tracker for infra and frontend
+.agent/frontend/              # Shared engineering guidelines (submodule)
+AGENTS.md                     # Project-specific rules and tracking override
+apps/frontend/
+  .agent/                     # LMS-derived mappings for this application
+  src/app/                    # Thin App Router routes and views
+  src/features/               # Domain components and behavior
+  src/shared/api/             # Future BaseApi and domain providers
+  src/shared/ui/              # Atoms, molecules, organisms, hooks, lib
+  wiki/                       # Durable frontend documentation
+docker/                       # Shared Compose definitions
+deployment/                   # Nginx and existing database bootstrap
+env_files_dist/               # Committed environment examples
+env_files/                    # Ignored local environment files
 ```
+
+Frontend dependencies match the reference LMS core stack: Next.js, React, strict TypeScript, Tailwind CSS 4, axios, react-hook-form, Zod, and Iconify. Only npm's `package-lock.json` is used. Domain-specific LMS code, auth, multi-app routing, and KaTeX are excluded.
+
+Use `@/` imports, feature/shared layering, and React state or Context. Forms use react-hook-form and Zod. Future HTTP work uses domain providers in `shared/api/`; no speculative API or auth contract is included. See `apps/frontend/AGENTS.md` and `apps/frontend/wiki/README.md`.
+
+## Validation
+
+From `apps/frontend/`:
+
+```sh
+npm run lint
+npm run typecheck
+npm run build
+npm start
+```
+
+`npm run build` prepares standalone output including public assets and compiled styles. `npm start` and the production container both run the standalone server. The default port is 3000; set `PORT` to change it.
+
+## Issue tracking
+
+All infrastructure and frontend requirements live under the root `.specs/`. Start at [.specs/index.md](.specs/index.md). ISSU-1 covers this foundation. Do not create a second tracker inside the frontend.
