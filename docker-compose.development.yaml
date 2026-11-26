@@ -67,15 +67,15 @@ services:
   #!SECTION - Microservices
 #############################################################################################
 
-  backend:
-    extends:
-      file: ./docker/docker-compose.ms.yaml
-      service: backend
-    build:
-      target: development
-    volumes:
-      - ./apps/backend/src:/codeken/apps/backend/src:ro
-      - ./.data/backend/data:/codeken/data/backend
+  # backend:
+  #   extends:
+  #     file: ./docker/docker-compose.ms.yaml
+  #     service: backend
+  #   build:
+  #     target: development
+  #   volumes:
+  #     - ./apps/backend/src:/codeken/apps/backend/src:ro
+  #     - ./.data/backend/data:/codeken/data/backend
 
 
   

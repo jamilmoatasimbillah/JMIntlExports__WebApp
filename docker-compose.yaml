@@ -90,13 +90,13 @@ services:
   #!SECTION - Microservices
 #############################################################################################
 
-  backend:
-    container_name: ${COMPOSE_PROJECT_NAME}-backend
-    extends:
-      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
-      service: backend
-    env_file:
-      - ./env_files/.env.backend  # Load environment variables
+  # backend:
+  #   container_name: ${COMPOSE_PROJECT_NAME}-backend
+  #   extends:
+  #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+  #     service: backend
+  #   env_file:
+  #     - ./env_files/.env.backend  # Load environment variables
 
 
 
