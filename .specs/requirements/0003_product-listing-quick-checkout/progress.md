@@ -19,14 +19,19 @@ Multi-product cart, custom inventory, webhooks, local order history, accounts, d
 
 - Actual StorefrontApi loaded the live channel catalog and created an unsubmitted checkout session returning `https://checkout.hostinger.com`. No order or payment was made.
 - Browser verified the real product image, ₹120 sale price/₹149 original, quantity-zero validation, disabled pending controls, and successful handoff for quantity 2 with ₹240 subtotal and Hostinger contact/delivery/test-payment UI.
-- Initial eight provider/validation tests, lint, types, and webpack production build passed. Final review added a retry button that reloads failed catalog requests and a synchronous guard against rapid duplicate checkout submissions. Re-running required checks after those changes.
+- Initial eight provider/validation tests, lint, types, and webpack production build passed. Final review added a retry button that reloads failed catalog requests and a synchronous guard against rapid duplicate checkout submissions. Required checks passed again after those changes.
 
 ## Final state
 
 - All eight tests pass. Final lint, strict type checking, webpack production build, and standalone asset preparation pass. `git diff --check` passes; credential environment remains ignored.
 - Installed Next.js generated its standard agent-guide block during local preview; retained that framework-owned guidance. Production generation restored next-env imports, leaving no next-env diff.
-- Implementation is ready for review. Deployment and merchant setup of live payments remain pending; store test mode is shown explicitly. No issue/PR draft, external pull request, order, payment, or stock update was created.
+- Implementation was user-verified and committed as `3fb7659`. Deployment and merchant setup of live payments remain pending; store test mode is shown explicitly. No external issue, external pull request, order, payment, or stock update was created.
 
 ## User verification
 
 - User confirmed the implementation is working and requested committing the current changes. Live payment configuration and deployment remain deferred as documented.
+
+## Closure
+
+- User requested marking ISSU-3 completed on 2026-11-26. Updated the central tracker and lifecycle documents and created local `issue.md` and `pull-request.md` summaries.
+- Reused the passing implementation checks and user verification because closure changes only documentation. Deployment, live payment configuration, and payment completion testing remain explicitly deferred.

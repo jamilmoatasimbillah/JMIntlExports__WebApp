@@ -6,6 +6,9 @@
 - [x] Add focused tests and durable documentation.
 - [x] Verify live checkout session and required project checks.
 
+- [x] Record user acceptance and mark ISSU-3 completed.
+- [x] Prepare local issue and pull request summaries.
+
 ## Merchant acceptance / deferred
 
 - Deploy the frontend at the configured channel domain when requested.
