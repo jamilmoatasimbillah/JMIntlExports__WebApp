@@ -1,0 +1,46 @@
+services:
+  nginx:
+    container_name: nginx
+    image: nginx:latest
+
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    env_file:
+      - ../env_files/.env.mongodb
+    volumes:
+      - ../.data/mongodb/data:/data/db
+      - ../.data/mongodb/config:/data/configdb
+  
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    env_file:
+      - ../env_files/.env.postgres
+    volumes:
+      - ../.data/postgres:/var/lib/postgresql/data
+      # - ../postgres/init:/docker-entrypoint-initdb.d
+
+  postgres-bootstrap:
+    image: postgres:16-alpine
+    container_name: postgres-bootstrap
+    volumes:
+      - ../deployment/postgres/bootstrap:/scripts
+    environment:
+      PGPASSWORD: postgres
+    restart: "no"
+    command: >
+      sh -c "
+      until pg_isready -h postgres; do sleep 2; done &&
+      psql -h postgres -U postgres -f /scripts/create-databases.sql
+      "
+
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:-guest}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASSWROD:-guest}
+    volumes:
+      - ../.data/rabbitmq:/var/lib/rabbitmq

@@ -1,0 +1,17 @@
+services:
+
+  pgadmin:
+    container_name: pgadmin
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@retinawise.com
+      PGADMIN_DEFAULT_PASSWORD: 123456
+    volumes:
+      - ../.data/pgadmin:/var/lib/pgadmin
+  
+  certbot:
+    container_name: certbot
+    image: certbot/certbot:latest
+    volumes:
+      - ./deployment/certbot/www/:/var/www/certbot/:rw
+      - ./deployment/certbot/conf/:/etc/letsencrypt/:rw

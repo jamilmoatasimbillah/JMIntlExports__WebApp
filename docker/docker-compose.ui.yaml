@@ -1,0 +1,7 @@
+services:
+
+  frontend:
+    build:
+      context: ${APPS_PATH:-../apps}/frontend
+      target: development
+    container_name: frontend

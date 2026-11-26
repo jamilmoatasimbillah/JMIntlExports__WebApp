@@ -1,0 +1,11 @@
+services:
+  
+  backend:
+    build:
+      context: ${APPS_PATH:-../apps}/backend
+      target: development  # Use the production stage from Dockerfile
+    container_name: backend
+    env_file:
+      - ../env_files/.env.backend  # Load environment variables
+
+  

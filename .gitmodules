@@ -1,0 +1,5 @@
+[submodule ".agent"]
+	path = .agent
+	url = git@github.com:Codeken-Labs/codeken__agent-guidelines.git
+
+

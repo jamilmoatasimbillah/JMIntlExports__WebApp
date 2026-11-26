@@ -1,0 +1,103 @@
+services:
+
+#############################################################################################
+  #!SECTION - Infra
+#############################################################################################
+
+  nginx:
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: nginx
+    ports:
+      - 7880:80
+
+  # mongodb:
+  #   container_name: ${COMPOSE_PROJECT_NAME}-mongodb
+  #   extends:
+  #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+  #     service: mongodb
+
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: postgres
+    ports:
+      - "5432:5432"
+  
+  postgres-bootstrap:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-bootstrap
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: postgres-bootstrap
+
+  
+  rabbitmq:
+    container_name: ${COMPOSE_PROJECT_NAME}-rabbitmq
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: rabbitmq
+    ports:
+      - 5672:5672
+      - 15672:15672
+  
+  # ws-relayer:
+  #   container_name: ${COMPOSE_PROJECT_NAME}-ws-relayer
+  #   extends:
+  #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+  #     service: ws-relayer
+  #   env_file:
+  #     - ./env_files/.env.ws-relayer  # Load environment variables
+
+
+#############################################################################################
+  #!SECTION - Tools
+#############################################################################################
+
+  pgadmin:
+    container_name: ${COMPOSE_PROJECT_NAME}-pgadmin
+    extends:
+      file: ./docker/docker-compose.tools.yaml
+      service: pgadmin
+    ports: 
+      - "5050:80"
+
+
+
+#############################################################################################
+  #!SECTION - UI Services
+#############################################################################################
+
+  # frontend:
+  #   container_name: ${COMPOSE_PROJECT_NAME}-frontend
+  #   extends:
+  #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+  #     service: frontend
+  #   env_file:
+  #     - ./env_files/.env.frontend  # Load environment variables
+  
+  frontend:
+    container_name: ${COMPOSE_PROJECT_NAME}-frontend
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: frontend
+    env_file:
+      - ./env_files/.env.frontend  # Load environment variables
+
+
+#############################################################################################
+  #!SECTION - Microservices
+#############################################################################################
+
+  backend:
+    container_name: ${COMPOSE_PROJECT_NAME}-backend
+    extends:
+      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
+      service: backend
+    env_file:
+      - ./env_files/.env.backend  # Load environment variables
+
+
+
+
