@@ -1,0 +1,11 @@
+# ISSU-5 implementation plan
+
+1. Discovery and specification: completed. Record API capabilities, local category ownership, Hostinger stock/price ownership, and initial admin scope.
+2. Inspect implementation context: read applicable shared frontend topic guides, project mappings, installed Next.js authentication/cookie/caching guides, database/provider code, and current authoritative API schemas. Identify provider concurrency guarantees and limits.
+3. Persistence and authentication: add versioned migrations, secure admin provisioning/reset, password hashing, session lifecycle, login throttling, origin protection, and protected server access. Verify against isolated storage.
+4. Category management: implement local category CRUD and assignments, constraints, deletion confirmation, and public filtering across all matching products.
+5. Product administration: implement search, pagination, supported physical creation/editing/status changes, and recoverable separate outcomes for Hostinger and local assignments.
+6. Price and inventory administration: implement variant views, exact currency conversion, complete price preservation, stock validation, refresh/reconciliation, and safe provider error handling.
+7. Verification and documentation: run focused behavioral/security checks, public regression checks, lint, types, production build, and diff checks. Document configuration, migrations, provisioning, operational limits, and results.
+
+Implementation must not silently expand into deployment, live catalogue mutation for testing, orders, warehouse management, or collection synchronization.

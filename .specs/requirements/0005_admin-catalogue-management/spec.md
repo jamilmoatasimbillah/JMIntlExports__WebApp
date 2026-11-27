@@ -1,0 +1,80 @@
+# ISSU-5: Admin login and catalogue management
+
+## Outcome
+
+Provide a private administration area for JM International Exports with login and management of product categories, products, prices, and basic stock. Keep the public catalogue and hosted checkout delivered in ISSU-3 working.
+
+The user accepted the feasibility assessment and requested specification files. This document defines the implementation scope; application implementation has not started.
+
+## Scope
+
+- Admin email/password login, logout, and protected administration routes.
+- Flat product categories with creation, renaming, assignment, and deletion.
+- Searchable, paginated product lists; create and edit physical products, manage draft/published/archived status, and archive products.
+- Existing variant prices, stock quantities, and stock-tracking settings.
+- Responsive, accessible screens with validation, loading, empty, error, and saved states.
+
+## Ownership and integration decisions
+
+Use Hostinger Ecommerce as the authoritative source for product metadata, variant prices, and available stock. Read current values from Hostinger when editing and after saving. Do not create a competing PostgreSQL inventory balance or decrement stock during checkout redirects.
+
+Use the existing PostgreSQL application database for admin accounts, sessions, and application categories linked to Hostinger product IDs. Categories are local storefront groupings; they are not advertised as synchronized with Hostinger Store Manager collections. This follows the accepted recommendation and avoids relying on unverified collection CRUD endpoints.
+
+Product collection assignment is supported by Hostinger's product update API, but dedicated category/collection creation, renaming, listing, and deletion were not found during discovery. Revisit native collection integration in a later requirement if those endpoints become available.
+
+All management API requests originate on the server through a BaseApi-based provider with the configured store ID. Keep the existing public sales-channel provider for customer catalogue and checkout operations. The application has its own admin identity; Hostinger account credentials are not admin login credentials.
+
+## User journeys
+
+### Login and access
+
+An administrator visits `/admin/login`, enters email and password, and reaches `/admin/products` after successful authentication. Invalid credentials produce a generic error. Anonymous visits to admin screens redirect to login; unauthorized data requests fail without disclosing catalogue management data. Logout invalidates the session and returns to login.
+
+Provide one admin role and an operator-run command to provision the first administrator or reset a password. Provisioning must accept secrets through a hidden prompt or another non-logged secure channel. No default password, public registration, emailed reset flow, account-management UI, or Hostinger sign-in integration is required.
+
+### Categories
+
+At `/admin/categories`, administrators create a category with a display name and unique slug, rename it, and manage product membership. A product can belong to multiple categories; uncategorized products remain valid. Deleting a category requires confirmation, removes assignments, and never deletes products. Categories with no published products are omitted from public filtering.
+
+Expose these same category assignments as optional filters on the existing public catalogue. Filtering must work across the matching catalogue, not only the loaded page, and retain the existing public visibility rules. Products still appear in the unfiltered catalogue when category data is unavailable; show a recoverable filter error instead of presenting an empty store.
+
+### Products
+
+At `/admin/products`, show name, thumbnail where available, status, price or price range, and stock-tracking summary. Support text search, pagination, and status filters. Open a product to edit its name, description, status, category membership, and existing variant prices/stock. Existing digital products can be listed; unsupported edit configurations must be identified clearly.
+
+Create physical products with name, optional description, initial price, and store currency. Hostinger currently creates these products published; label the action clearly as creating and publishing a product. Do not imply that creation is an atomic draft workflow. Use archive to retire a product; permanent product deletion and image uploads are outside this initial scope.
+
+Hostinger product changes and local category assignments are separate writes. Report their outcomes separately, preserve unsaved work when one fails, and allow retry of the failed portion without repeating a successful product creation.
+
+### Prices and stock
+
+Show each existing variant by title/SKU. Edit prices in the currency's normal display units, convert exactly to integer minor units on the server, and preserve all untouched currency entries. Allow a zero variant price where Hostinger supports it; initial physical-product creation requires a positive price.
+
+Edit stock as nonnegative whole units and enable/disable stock tracking. Display untracked stock distinctly from zero available stock. Reload after saves and show confirmed values; a checkout or another operator may change stock independently.
+
+## Authentication and security design
+
+- Hash passwords with a maintained password-hashing library; never persist plaintext credentials.
+- Use opaque, cryptographically random sessions. Store only token hashes server-side, with account linkage and an absolute expiry of eight hours.
+- Use HttpOnly, SameSite=Lax cookies, Secure in production, scoped to the application. Rotate sessions on login; revoke on logout and password reset.
+- Validate authorization on every protected server read/write. Navigation guards alone are insufficient.
+- Reject cross-origin state-changing requests and apply shared, bounded login throttling that also works across application workers.
+- Avoid caching authenticated pages or responses in shared/public caches. Never log passwords, session tokens, Hostinger tokens, or raw secret-bearing provider errors.
+
+## Data and persistence
+
+Add versioned, repeatable migrations for admin accounts, sessions, categories, and category/product links. Enforce unique normalized admin emails and category slugs, appropriate foreign keys for local entities, and unique membership pairs. Store Hostinger product IDs as external references; do not copy the full catalogue into a second source of truth. Handle stale/deleted external product references without breaking category pages.
+
+Use the existing PostgreSQL connection and preserve all infrastructure services. Deployment must provide a reachable configured database for admin sessions and categories; the connection foundation alone does not prove production connectivity. Document migration, provisioning, password reset, and session cleanup commands.
+
+## Exclusions
+
+Multiple roles, public admin registration, two-factor authentication, email delivery, advanced warehouse/batch/lot tracking, stock movement ledgers, purchase orders, reservations, order/payment synchronization, bulk imports, variant creation/deletion, digital product creation, product image management, permanent product deletion, deployment, and live store mutations during implementation verification.
+
+## API evidence from discovery (2026-11-27)
+
+- [Product operations](https://github.com/hostinger/api-php-sdk/blob/main/docs/Api/EcommerceProductsApi.md): list/search, physical creation, metadata/status updates, collection membership.
+- [Variant operations](https://github.com/hostinger/api-php-sdk/blob/main/docs/Api/EcommerceProductVariantsApi.md): prices, inventory quantities, and tracking. A price update replaces the submitted variant's complete price list.
+- [Authentication](https://docs.hostinger.com/api-reference/overview): private bearer token for integration calls.
+
+Recheck authoritative operation schemas before implementation; remote support and payload contracts may change.
