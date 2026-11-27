@@ -38,4 +38,4 @@
 - R22: Meaningfully verify session expiry/revocation, unauthorized writes, origin protection, throttle behavior, category constraints, partial-save recovery, exact currency conversion, complete price preservation, inventory validation, and provider error handling. Use isolated fixtures/test storage and mocked provider writes; do not change live store data to test.
 - R23: Check public catalogue and checkout regressions, run lint, strict types, production build, and git diff --check, and record any limitation accurately. Update only the central infrastructure tracker. Deployment and live store changes require a separate request.
 
-All criteria remain pending implementation. Feasibility discovery does not satisfy feature acceptance.
+R1–R23 are implemented and locally verified as described in progress.md. Hostinger writes use mocked contract checks; production deployment and real account provisioning remain separate operational work. Conditional-write and category-enumeration limitations are documented in wiki/admin/README.md.

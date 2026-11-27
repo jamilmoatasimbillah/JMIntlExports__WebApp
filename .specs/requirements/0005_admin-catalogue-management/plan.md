@@ -9,3 +9,7 @@
 7. Verification and documentation: run focused behavioral/security checks, public regression checks, lint, types, production build, and diff checks. Document configuration, migrations, provisioning, operational limits, and results.
 
 Implementation must not silently expand into deployment, live catalogue mutation for testing, orders, warehouse management, or collection synchronization.
+
+## Delivery status
+
+Steps 1–7 are implemented and verified locally. See progress.md for evidence and provider limits. Production deployment and real account provisioning remain separate operational work.

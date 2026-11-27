@@ -1,0 +1,117 @@
+import "server-only";
+
+import { AdminError } from "@/shared/utils/admin-error";
+
+import { z } from "zod";
+
+import { BaseApi } from "@/shared/api/_base.api";
+import {
+  adminProductSchema,
+  adminVariantSchema,
+  identifierSchema,
+} from "@/shared/types/admin";
+
+const listSchema = z.object({
+  data: z.array(adminProductSchema),
+  meta: z.object({
+    current_page: z.number().int().positive(),
+    per_page: z.number().int().positive(),
+    total: z.number().int().nonnegative(),
+  }),
+});
+const variantListSchema = z.object({
+  data: z.array(adminVariantSchema),
+  meta: z.object({
+    current_page: z.number().int().positive(),
+    per_page: z.number().int().positive(),
+    total: z.number().int().nonnegative(),
+  }),
+});
+
+export class AdminCatalogueApi extends BaseApi {
+  private readonly path: string;
+
+  constructor(token: string, storeId: string) {
+    super("https://developers.hostinger.com/api/ecommerce/v1", token);
+    this.path = `/stores/${identifierSchema.parse(storeId)}`;
+  }
+
+  async list(page = 1, q = "", status = "") {
+    return listSchema.parse(
+      await this.get(`${this.path}/products`, {
+        page,
+        q,
+        "include[0]": "variants",
+        ...(status ? { "status[0]": status } : {}),
+      }),
+    );
+  }
+
+  async product(id: string) {
+    const result = listSchema.parse(
+      await this.get(`${this.path}/products`, {
+        "product_ids[0]": identifierSchema.parse(id),
+        "include[0]": "variants",
+      }),
+    );
+    const product = result.data.find((item) => item.id === id);
+
+    if (!product)
+      throw new AdminError("Product no longer exists. Reload the list.");
+
+    const variants: z.infer<typeof adminVariantSchema>[] = [];
+
+    for (let page = 1; page <= 200; page += 1) {
+      const response = variantListSchema.parse(
+        await this.get(`${this.path}/products/${id}/variants`, { page }),
+      );
+      variants.push(...response.data);
+
+      if (page * response.meta.per_page >= response.meta.total)
+        return { ...product, variants };
+      if (!response.data.length) break;
+    }
+
+    throw new AdminError("This product has too many options to edit here.");
+  }
+
+  async create(input: {
+    name: string;
+    description: string;
+    price: number;
+    currency: string;
+  }) {
+    const result = z
+      .object({ product: z.object({ id: identifierSchema }) })
+      .parse(await this.post(`${this.path}/products/physical`, input));
+
+    return result.product.id;
+  }
+
+  async update(
+    id: string,
+    values: { name: string; description?: string; status: string },
+  ) {
+    await this.patch(
+      `${this.path}/products/${identifierSchema.parse(id)}`,
+      values,
+    );
+  }
+
+  async updateVariant(id: string, variant: unknown) {
+    await this.patch(
+      `${this.path}/products/${identifierSchema.parse(id)}/variants/batch`,
+      { variants: [variant] },
+    );
+  }
+}
+
+export function getAdminCatalogueApi() {
+  const token = process.env.HOSTINGER_API_TOKEN?.trim();
+  const storeId = process.env.HOSTINGER_STORE_ID?.trim();
+
+  if (!token || !storeId)
+    throw new AdminError("Hostinger management configuration is missing.");
+
+  return new AdminCatalogueApi(token, storeId);
+}

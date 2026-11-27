@@ -4,7 +4,7 @@
 
 Provide a private administration area for JM International Exports with login and management of product categories, products, prices, and basic stock. Keep the public catalogue and hosted checkout delivered in ISSU-3 working.
 
-The user accepted the feasibility assessment and requested specification files. This document defines the implementation scope; application implementation has not started.
+The user accepted the feasibility assessment and requested specification files. This document defines the implemented scope. Local verification is recorded in progress.md; deployment and production account provisioning remain separate operational work.
 
 ## Scope
 

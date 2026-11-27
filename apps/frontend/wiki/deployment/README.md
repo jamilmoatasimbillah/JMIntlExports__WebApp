@@ -43,11 +43,17 @@ NODE_ENV=production
 NPM_CONFIG_INCLUDE=dev
 ```
 
-The channel is the existing custom storefront channel from ISSU-3. Use the deployment's own public HTTPS address for `HOSTINGER_STORE_URL`; for a preview, temporarily use its HTTPS preview address. No private management token or PostgreSQL settings are needed for shopping.
+The channel is the existing custom storefront channel from ISSU-3. Use the deployment's own public HTTPS address for `HOSTINGER_STORE_URL`; for a preview, temporarily use its HTTPS preview address. The unfiltered shopping catalogue and checkout can run without a management token. Admin access and category filters require the PostgreSQL setup below.
 
 Keep `NODE_ENV=production` and set `NPM_CONFIG_INCLUDE=dev` so the installation step also includes TypeScript, Tailwind, and their build-time types. npm otherwise omits devDependencies in production mode. This can make Next.js ignore `tsconfig.json` path aliases and fail on every `@/` import. The ZIP also includes a public `.npmrc` with `include=dev` to supply the same install behavior. Standalone output still contains the traced runtime dependencies rather than the complete build toolchain.
 
 For an already uploaded source, adding `NPM_CONFIG_INCLUDE=dev` in Hostinger and redeploying is sufficient for this installation issue; re-uploading is optional if the current source already has the `.mjs` configuration and webpack build fix. New ZIP uploads include the project-level setting automatically.
+
+## Admin setup before deployment
+
+ISSU-5 adds `/admin/login`, local categories, and product/price/stock management. Follow [admin operations](../admin/README.md) for the private Hostinger management token, explicit store ID, PostgreSQL settings, migrations, and initial account provisioning. Set `ADMIN_ORIGIN` to the exact HTTPS origin where administrators sign in. Public catalogue fallback remains available if category storage fails.
+
+The database must be reachable from the deployed application; a PostgreSQL service running on a workstation is not automatically accessible to a hosted app. Apply migrations and provision the first administrator through a private terminal before using the admin area. Source archives now include migrations and admin operating instructions. Packaging does not run migrations, create accounts, or deploy changes.
 
 ## Verify before changing the live domain
 

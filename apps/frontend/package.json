@@ -10,7 +10,9 @@
     "start": "node server.cjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts"
+    "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts",
+    "admin": "node --conditions=react-server --import tsx scripts/admin.ts",
+    "test": "node --conditions=react-server --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

@@ -4,14 +4,19 @@
 - [x] Generate full specification and acceptance criteria.
 - [x] Define application-owned categories and Hostinger-owned pricing/basic stock.
 - [x] Specify one admin role, secure sessions, and operator provisioning/reset.
-- [ ] Read applicable implementation guides and recheck provider contracts/limits.
-- [ ] Add versioned migrations and document database operations.
-- [ ] Implement admin provisioning, password reset, login/logout, session expiry/revocation, throttling, and server authorization.
-- [ ] Implement local category CRUD, product assignments, and public catalogue filtering.
-- [ ] Implement product search/pagination, physical creation, editing, and archive.
-- [ ] Implement exact variant pricing and basic inventory management.
-- [ ] Handle partial saves, stale values, provider failures, and duplicate submissions.
-- [ ] Verify authentication/security, category, provider, currency, inventory, and partial-save behavior with isolated data.
-- [ ] Verify public catalogue/checkout regressions and accessible responsive screens.
-- [ ] Run lint, types, production build, and git diff --check.
-- [ ] Document setup/operations/limitations and update acceptance status.
+- [x] Read applicable implementation guides and recheck provider contracts/limits.
+- [x] Add versioned migrations and document database operations.
+- [x] Implement admin provisioning, password reset, login/logout, session expiry/revocation, throttling, and server authorization.
+- [x] Implement local category CRUD, product assignments, and public catalogue filtering.
+- [x] Implement product search/pagination, physical creation, editing, and archive.
+- [x] Implement exact variant pricing and basic inventory management.
+- [x] Handle partial saves, stale values, provider failures, and duplicate submissions.
+- [x] Verify authentication/security, category, provider, currency, inventory, and partial-save behavior with isolated data.
+- [x] Verify public catalogue/checkout regressions and accessible responsive screens.
+- [x] Run lint, types, production build, and git diff --check.
+- [x] Document setup/operations/limitations and update acceptance status.
+
+## Separate operational work
+
+- [ ] Review and deploy the application when requested.
+- [ ] Configure reachable production PostgreSQL, apply migrations, and provision the real administrator using the documented hidden-password command.
