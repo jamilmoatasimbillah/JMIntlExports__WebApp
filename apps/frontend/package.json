@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "next build && node scripts/prepare-standalone.mjs",
-    "start": "node .next/standalone/server.js",
+    "build": "next build --webpack && node scripts/prepare-standalone.mjs",
+    "build:hosting": "npm run build",
+    "start": "node server.cjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts"
