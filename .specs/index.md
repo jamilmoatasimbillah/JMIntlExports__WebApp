@@ -7,3 +7,4 @@ This tracker owns infrastructure and application requirements for JM Internation
 | ISSU-1 | [Frontend foundation](requirements/0001_frontend-foundation/spec.md) | Completed (closed at user request; Docker runtime check deferred) |
 | ISSU-2 | [PostgreSQL and Hostinger ecommerce integration](requirements/0002_postgres-hostinger-integration/spec.md) | Completed (connection foundation; shopping and inventory features deferred) |
 | ISSU-3 | [Product listing and quick checkout](requirements/0003_product-listing-quick-checkout/spec.md) | Completed (user-verified; live payment setup and deployment deferred) |
+| ISSU-4 | [Frontend deployment package](requirements/0004_frontend-deployment-package/spec.md) | Completed (versioned package verified; closed at user request) |

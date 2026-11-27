@@ -1,5 +1,11 @@
 # JM International Exports
 
+## Frontend deployment package
+
+Run `npm --prefix apps/frontend run package:deploy` to create `apps/frontend/output/jmintl-frontend-v<version>.zip`, using the version in the frontend's `package.json`. Upload it to compatible Node.js/Next.js hosting with build command `npm run build:hosting` and start command `npm start` (entry file `server.cjs`).
+
+The [deployment guide](apps/frontend/wiki/deployment/README.md) includes the two required public store settings and preview checks. The source ZIP excludes private environments, dependencies, builds, and infrastructure. Packaging does not publish the application.
+
 Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. No backend or ecommerce integration is implemented; Hostinger will be connected in a later issue.
 
 ## Quick start
