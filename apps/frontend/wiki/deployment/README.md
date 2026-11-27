@@ -1,0 +1,72 @@
+# Deploy the frontend package
+
+This package contains the existing Next.js catalogue and guest Buy now storefront. It targets Node.js/Next.js hosting, including Hostinger Node.js Web Apps. It does not convert the app into a Horizons project or publish it automatically.
+
+## Create the ZIP
+
+From the infrastructure repository:
+
+```sh
+npm --prefix apps/frontend run package:deploy
+```
+
+The result is `apps/frontend/output/jmintl-frontend-v<version>.zip`, using the version from `apps/frontend/package.json` (for example, `jmintl-frontend-v0.1.0.zip`). Packaging requires Node.js and the `zip` utility (available on macOS; install it on Linux if needed). The archive has `package.json` directly at its root. Local environments, installed dependencies, build output, infrastructure, and database data are excluded. Regenerate the ZIP after changing frontend source.
+
+## Upload settings
+
+Upload the ZIP as a Node.js web application, with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Framework | Next.js |
+| Root directory | `.` |
+| Node.js | 24 or 22 |
+| Package manager | npm |
+| Install command, if requested | `npm ci --include=dev` |
+| Build command | `npm run build:hosting` |
+| Output directory, if requested | `.next` |
+| Start command | `npm start` |
+| Entry file, if requested | `server.cjs` |
+
+Build on the hosting server so native dependencies match its operating system. Both `npm run build` and `npm run build:hosting` use webpack and include standalone asset preparation. Hostinger documents that Next.js 16.3.3+ requires webpack on its older-glibc build hosts. The entry file binds to `0.0.0.0`, honors the provider's `PORT`, and starts the standalone server with its public assets and CSS.
+
+If the log shows `GLIBC_2.29 not found` while loading native SWC, that line can be a warning before Next.js falls back to its WebAssembly compiler. Ensure the build command is `npm run build:hosting` (or `npm run build`), rather than a direct `next build` without `--webpack`. Use a fresh deployment from the updated ZIP. If it still fails, inspect the final error after the warning; a failed compiler download or another error needs its own diagnosis. See [Hostinger's compatibility guidance](https://www.hostinger.com/support/how-to-fix-next-js-16-turbopack-build-errors-on-hostinger/).
+
+The package uses `next.config.mjs` so Node.js can load the configuration directly. This avoids the TypeScript configuration transpilation step that failed on the Hostinger WASM fallback path. When replacing an older deployment, upload the new archive as a fresh source; do not retain an old `next.config.ts` alongside it.
+
+Set the values from `deployment.env.example` in the hosting dashboard:
+
+```dotenv
+HOSTINGER_SALES_CHANNEL_ID=scha_01M8CC1PGJ7MRRKEME6J5J2BXP
+HOSTINGER_STORE_URL=https://jm-store.codeken.app
+NODE_ENV=production
+NPM_CONFIG_INCLUDE=dev
+```
+
+The channel is the existing custom storefront channel from ISSU-3. Use the deployment's own public HTTPS address for `HOSTINGER_STORE_URL`; for a preview, temporarily use its HTTPS preview address. No private management token or PostgreSQL settings are needed for shopping.
+
+Keep `NODE_ENV=production` and set `NPM_CONFIG_INCLUDE=dev` so the installation step also includes TypeScript, Tailwind, and their build-time types. npm otherwise omits devDependencies in production mode. This can make Next.js ignore `tsconfig.json` path aliases and fail on every `@/` import. The ZIP also includes a public `.npmrc` with `include=dev` to supply the same install behavior. Standalone output still contains the traced runtime dependencies rather than the complete build toolchain.
+
+For an already uploaded source, adding `NPM_CONFIG_INCLUDE=dev` in Hostinger and redeploying is sufficient for this installation issue; re-uploading is optional if the current source already has the `.mjs` configuration and webpack build fix. New ZIP uploads include the project-level setting automatically.
+
+## Verify before changing the live domain
+
+Check the preview's catalogue, images/styles, quantity/variant controls, and hosted checkout. Verify both `/checkout/success` and `/checkout/cancel`. The success page does not independently verify payment. Confirm products are published to the channel and that Hostinger's payment/shipping settings meet your needs. The package does not change those settings or place orders.
+
+After preview acceptance, connect the intended domain through the hosting dashboard, set its final HTTPS return URL, and redeploy. No live hosting or DNS is changed by this repository's packaging command.
+
+For a manual Node.js server, extract the archive, set the environment above, then run:
+
+```sh
+npm ci --include=dev
+npm run build:hosting
+npm start
+```
+
+Use your server's process manager and HTTPS proxy for persistent public hosting. Ordinary static file uploads to `public_html` cannot run this server-rendered application.
+
+Hostinger documents [Node.js application uploads and supported plans](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/) and [redeployment](https://www.hostinger.com/support/how-to-redeploy-a-node-js-application/).
+
+## Dependency status
+
+The clean package installation reported security advisories for the existing locked Next.js 16.3.4, including a [critical ImageResponse advisory](https://github.com/advisories/GHSA-vcvr-r3jv-pc5j). Packaging preserves the existing dependency versions. Review `npm audit` and update affected dependencies before public deployment; this packaging task does not establish whether each advisory's exploit conditions apply to the storefront.
