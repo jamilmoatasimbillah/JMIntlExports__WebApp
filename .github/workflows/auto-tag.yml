@@ -1,0 +1,70 @@
+name: Create Version Tag
+
+on:
+  push:
+    branches:
+      - develop
+
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Git user
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+      - name: Determine Tag Name
+        id: set_tag
+        run: |
+          YEAR=$(date +%Y)
+          MONTH=$(date +%-m)
+
+          get_current_quarter() {
+            echo "Q$(( (MONTH - 1) / 3 + 1 ))"
+          }
+
+          QUARTER=$(get_current_quarter)
+
+          VERSION_BASE="0.0.2" # Replace with your desired version base
+
+          DATE_PREFIX="${YEAR}${QUARTER}M${MONTH}"
+          TAG_PREFIX="${DATE_PREFIX}_${VERSION_BASE}"
+
+          git fetch --all --prune
+
+          # 🔑 Count tags by VERSION_BASE ONLY (ignore date)
+          COUNT=$(git tag \
+            | grep "_${VERSION_BASE}" \
+            | wc -l || true)
+
+          NEW_TAG="${TAG_PREFIX}+${COUNT}"
+
+          echo "New Tag: $NEW_TAG"
+          echo "tag_name=$NEW_TAG" >> "$GITHUB_OUTPUT"
+
+          if [ "$COUNT" -eq 0 ]; then
+            echo "version_tag=$VERSION_BASE" >> "$GITHUB_OUTPUT"
+          else
+            echo "version_tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create and Push Tag
+        run: |
+          git tag "${{ steps.set_tag.outputs.tag_name }}"
+          git push origin "${{ steps.set_tag.outputs.tag_name }}"
+
+          if [ -n "${{ steps.set_tag.outputs.version_tag }}" ]; then
+            echo "No existing tags found — also pushing version tag: ${{ steps.set_tag.outputs.version_tag }}"
+            git tag "${{ steps.set_tag.outputs.version_tag }}"
+            git push origin "${{ steps.set_tag.outputs.version_tag }}"
+          fi
