@@ -1,0 +1,68 @@
+# ISSU-6 implementation plan
+
+## Delivery stages
+
+This session delivers planning files only. The application work below remains pending.
+
+1. Confirm source contracts and installed Next.js guidance. Check provider pagination and whether list variants are complete; verify remote operation schemas before changing provider behavior. Define safe list DTOs for local draft and publication-receipt summaries. Do not assume new remote sort/filter capabilities.
+2. Establish the shared semantic table anatomy and responsive admin shell. Reuse current Input/Button primitives and palette. Keep domain renderers and mutations outside the table primitive.
+3. Implement catalogue and drafts views with URL state, independent loading/failure handling, scoped pagination, and source-specific summaries. Add bounded draft queries and receipt-aware publication states. Preserve provider default ordering and explicit Search submission.
+4. Convert categories to the same table system with complete-collection search/sort/page behavior and focused create/edit/delete flows.
+5. Reorganize product and draft editors. Add a read-only variant comparison table and one focused variant form, scoped save feedback, safe unknown-stock handling, dirty-state protection, and preserved list context.
+6. Add the stock snapshot migration and server-only availability service. Implement the availability endpoint and server-mediated checkout with public-visibility checks, fresh provider reads, safe snapshot persistence, and no-store responses. Route the storefront through the application provider; refresh snapshots after confirmed admin stock updates.
+7. Verify representative behavior and regressions, including zero/unknown/untracked physical stock, unavailable services, and stock changing before checkout. Establish the limits of provider concurrency enforcement, document delivered behavior, and update lifecycle files. Mark ISSU-6 complete only after implementation and its checks are actually done.
+
+## Planned file map
+
+Paths below are relative to `apps/frontend/`; proposed new names may be refined during implementation without changing the requirement.
+
+| Area | Existing/proposed files | Responsibility |
+| --- | --- | --- |
+| Shell | `src/features/admin/components/AdminShell.tsx` | Navigation rail, mobile navigation, account controls, content width |
+| Shared table UI | New `src/shared/ui/organisms/DataTable.tsx`; small molecules only if reused | Semantic table structure and consistent states/footer; no domain fetching, auth, or mutations |
+| Catalogue/drafts | `src/features/admin/components/Products.tsx`; new `ProductsTable.tsx`, `DraftsTable.tsx` | Source-separated view, toolbar, row renderers, counts and navigation |
+| Categories | `src/features/admin/components/Categories.tsx` | Table, search/sort/page controls, focused form and confirmation |
+| Editors | `src/features/admin/components/ProductEditor.tsx`, `DraftEditor.tsx`; new `VariantsTable.tsx`, `VariantEditor.tsx` | Section layout, comparison, focused validated edits and recovery |
+| State | `src/features/admin/useLogic.ts`, `draft-useLogic.ts`; focused new table/editor hooks as needed | Validated URL state, query lifecycle, stale-result protection, dirty/pending/error state |
+| Server composition | `src/features/admin/views.tsx`, `actions.ts` | Authorized independent source reads and safe DTOs; preserve action contracts |
+| Local data | `src/shared/database/drafts.ts` | Bounded summary query/count and receipt-aware publication state; retain existing detail/publish methods |
+| Types/utilities | `src/shared/types/admin.ts`; new `src/shared/utils/admin-table.ts` | Typed list/query contracts and pure summary/state formatting |
+| Provider | `src/shared/api/admin-catalogue.api.ts` only if needed | Confirm completeness metadata; retain server-only BaseApi and existing supported remote behavior |
+| Routes | Existing `src/app/admin/` shells and `view.tsx` files only as needed | Carry validated query/return state; preserve URLs and auth boundaries |
+| Verification/docs | `tests/admin*.test.ts`, focused new table tests; `wiki/admin/README.md` | Meaningful behavior tests and durable usage documentation |
+| Stock persistence | New `migrations/0004_variant_stock_snapshots.sql` (use next available number at implementation), `src/shared/database/stock.ts` | Validated snapshots, freshness/error metadata, concurrency-safe observation updates |
+| Availability domain | New `src/shared/services/stock-availability.ts`, `src/shared/types/stock.ts` | One server-only eligibility decision for public reads and checkout; safe public versus authorized admin output |
+| Public API | New `src/app/api/stock/availability/route.ts`, `src/app/api/checkout/route.ts` | Thin validated request adapters, origin/rate controls, status/error contracts |
+| Storefront integration | New `src/shared/api/checkout.api.ts`; existing `storefront.api.ts`, `features/catalog/useLogic.ts`, `components/ProductCard.tsx` | Application BaseApi client; server-mediated checkout; async availability UX |
+| Stock verification/docs | New `tests/stock.test.ts`, `tests/checkout.test.ts`; `wiki/storefront/README.md`, `wiki/migrations/README.md` | Snapshot/API/preflight/concurrency coverage and operational limitations |
+
+No public visual redesign, package/dependency change, or global stylesheet change is currently planned. Public ordering behavior intentionally changes to enforce stock. A new numbered migration is required for stock snapshots; keep applied scripts unchanged.
+
+## State and data flow
+
+- Validated URL query → feature hook → authorized server action → existing provider or bounded PostgreSQL summary query → typed result → domain renderer → shared table.
+- Catalogue and drafts have independent results, query state, pagination, errors, and totals. Fetch the active view; a failed dependency must not make the other view inaccessible.
+- Local draft summary joins durable creation receipts and per-image state without exposing image bytes or private provider payloads. Define one shared state classifier for filter/count/render consistency, including uncertain creation without a remote ID.
+- Preserve raw money/quantity values until domain formatting. Use safe exact currency utilities. For list responses with incomplete variants, show explicitly partial summaries instead of fetching every product detail to fill the table.
+- Editor changes flow through existing actions and server validation/revision checks. A shared table never performs writes. Preserve metadata/category/image/variant save boundaries and per-picture recovery.
+- No new live-store operation is necessary for the planning deliverable. Any future provider-contract verification must be read-only.
+- Public availability/checkout → server-only shared availability service → current provider visibility/variant data → serialized validated snapshot persistence → eligibility result. Checkout performs this immediately before calling the hosted checkout provider; a previous GET or stored snapshot is insufficient authorization.
+- After an admin stock write succeeds, refresh the snapshot from confirmed provider values. Report remote-write and local-persistence outcomes separately; do not repeat successful stock writes to repair a snapshot.
+- Start with request-driven refresh, not an assumed scheduled sync or unverified webhook. Document that stored data may become stale when the external store changes; no decrement, reservation, or payment confirmation is inferred locally.
+
+## Verification plan
+
+| Concern | Representative cases |
+| --- | --- |
+| Summaries | Multiple currencies, zero sale price, absent variants/prices, partial variants, untracked stock, null/negative/zero stock; no false zero or complete totals |
+| Publication | Private draft, uncertain creation receipt without remote ID, remote ID with ready/uncertain/attached images, completed publication omitted from follow-up; never duplicate creation |
+| Query state | Invalid page/view/status, search reset, Back/detail return, same-origin return validation, page clamp after deletion, full-dataset category sorting, stable draft pagination and counts |
+| Async states | Slow older response ignored; initial load versus refresh; source-specific errors; filtered empty versus empty; retry retains query |
+| Mutations | Field validation, unknown-stock edit, dirty Cancel/reload/navigation, partial category failure, lost upload response, duplicate click, stale revision, session expiry and denied action |
+| Accessibility/layout | Native headers, sort announcements, keyboard forms/menus, focus return, 360/768/1440px, 200% zoom, long names/SKUs, many variants/currencies |
+| Regression | Existing admin/auth/draft/gallery/integration tests plus public catalogue and hosted-checkout behavior with isolated fixtures |
+| Stock/API | R27–R34: snapshot uniqueness/freshness, no old-response overwrite, zero/null/untracked physical stock, trusted visibility, insufficient stock, provider/database outage, rejected preflight never creates checkout, redirect never decrements stock |
+
+The current source already blocks known tracked zero stock in the client. Inspect actual tracking flags and responses to diagnose the reported production behavior; do not claim that inspection has occurred. Read installed Next.js route-handler/server guidance before adding endpoints, and verify provider inventory enforcement using authoritative contracts. No assumption of atomic reservation is permitted.
+
+Run frontend lint, typecheck, production build, relevant tests, and repository `git diff --check` before implementation completion. Automated checks alone do not prove visual quality or live provider behavior.
