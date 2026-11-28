@@ -52,9 +52,9 @@ export abstract class BaseApi {
     }
   }
 
-  protected async post(path: string, data: unknown): Promise<unknown> {
+  protected async post(path: string, data: unknown, headers?: Record<string, string>): Promise<unknown> {
     try {
-      const response = await this.client.post<unknown>(path, data);
+      const response = await this.client.post<unknown>(path, data, { headers });
 
       return response.data;
     } catch (error) {

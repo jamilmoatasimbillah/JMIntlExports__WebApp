@@ -38,3 +38,12 @@
 - Preserved Hostinger as inventory authority. Physical untracked/unknown stock now blocks the application checkout by design; snapshots do not reserve/decrement inventory. This supersedes the earlier note about preserving all inventory policies.
 - Updated the plan, pending task list, and tracker. This remains planning-only; no migration, API, or application changes have been implemented.
 - Documentation link/requirement consistency and whitespace checks are rerun for this extension. Earlier lint/type/build results apply to the unchanged application baseline, not implemented stock functionality. Live stock, final provider enforcement, and concurrency remain unverified.
+
+## Implementation checkpoint 1 — persisted stock and guarded checkout
+
+- Committed the plan as `b5521a5` before application changes.
+- Added migration 0004 for per-variant snapshots, shared request budgets, and durable checkout receipts. Added public no-store availability and same-origin checkout endpoints; both use one fresh server eligibility check.
+- Physical zero/insufficient/unknown/untracked stock blocks ordering. Confirmed observations persist; serialized reads prevent older refreshes overwriting new ones. Provider outages fail closed.
+- Storefront now uses the application API and keeps duplicate/uncertain checkout attempts under the same receipt. Admin stock saves refresh availability and distinguish remote save from local-refresh failures. Unknown edit quantities no longer default to zero.
+- Passed lint, typecheck, production build, diff checks, and 28 automated tests; three opt-in database suites skipped in the default run. A focused lock-overlap test verifies the application concurrency contract, not final hosted-payment stock enforcement.
+- No live stock changes, checkout creation, payment, deployment, or production migration performed. Provider atomic last-unit enforcement remains unverified.

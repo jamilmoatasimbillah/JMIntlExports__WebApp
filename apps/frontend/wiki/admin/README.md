@@ -117,3 +117,11 @@ Browser verification used a disposable database for category writes and read-onl
 
 
 Batch selection is limited to ten files by this application, with a ten-picture total limit on private drafts; this is not a claim about Hostinger's maximum product gallery size. Each file is sent in a separate request, preserving the 15 MiB per-file and 16 MiB request limits. Partial uploads retain the not-yet-confirmed selection for review/retry. An uncertain response disables another upload until you reload and review saved pictures; successful files are not silently resubmitted.
+
+## Stock availability (ISSU-6)
+
+Apply migration `0004_variant_stock_snapshots.sql` before deploying this version. Hostinger remains the stock authority; PostgreSQL stores a per-store/per-variant snapshot with quantity, tracking, provider availability, last successful check, and refresh outcome. It is not a local reservation or editable balance. Stock snapshots refresh on availability reads, immediately before checkout, and after confirmed admin stock changes. A local refresh failure after a remote save is reported separately; do not repeat a successful stock mutation to repair the snapshot.
+
+Physical products require enabled stock tracking and a known sufficient quantity to order from this application. Set the actual quantity and enable tracking in the product's variant editor; publishing alone does not make stock available. Unknown and untracked physical stock block checkout. Digital products retain their provider-defined tracking behavior.
+
+Public commerce requests have database-backed global budgets (120 availability checks and 20 checkout attempts per minute). Checkout validates the browser Origin against `ADMIN_ORIGIN`; retain that setting for the storefront origin. Return URLs still use the configured HTTPS `HOSTINGER_STORE_URL`.

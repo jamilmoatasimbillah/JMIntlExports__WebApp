@@ -9,4 +9,4 @@ This tracker owns infrastructure and application requirements for JM Internation
 | ISSU-3 | [Product listing and quick checkout](requirements/0003_product-listing-quick-checkout/spec.md) | Completed (user-verified; live payment setup and deployment deferred) |
 | ISSU-4 | [Frontend deployment package](requirements/0004_frontend-deployment-package/spec.md) | Completed (versioned package verified; closed at user request) |
 | ISSU-5 | [Admin login and catalogue management](requirements/0005_admin-catalogue-management/spec.md) | Completed (closed at user request; production deployment/provisioning separate) |
-| ISSU-6 | [Admin experience and stock availability](requirements/0006_admin-experience-improvements/spec.md) | Planned (admin tables, persisted stock, availability API, checkout stock gate; implementation pending) |
+| ISSU-6 | [Admin experience and stock availability](requirements/0006_admin-experience-improvements/spec.md) | Active (stock/checkout checkpoint implemented; admin tables and verification in progress) |

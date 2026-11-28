@@ -33,6 +33,8 @@ export function ProductCard({
     quantity,
     maxQuantity,
     available,
+    availabilityText,
+    retryAvailability,
     error,
     checkout,
     busy,
@@ -80,6 +82,14 @@ export function ProductCard({
         <p className="mt-3 text-xs text-stone-500">
           Delivery and applicable taxes calculated at checkout.
         </p>
+        <p role="status" className="mt-3 text-sm font-medium text-[#244b3f]">
+          {availabilityText}
+        </p>
+        {!available && (
+          <button type="button" onClick={retryAvailability} className="mt-2 self-start text-sm underline">
+            Check availability again
+          </button>
+        )}
 
         <form onSubmit={checkout} className="mt-7" noValidate>
           <fieldset disabled={busy} className="space-y-5">

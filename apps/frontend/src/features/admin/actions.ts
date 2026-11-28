@@ -13,6 +13,8 @@ import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { ApiConnectionError } from "@/shared/api/_base.api";
 import { getPostgresPool } from "@/shared/database/postgres";
+import { readProductStock } from "@/shared/database/stock";
+import { checkAvailability } from "@/shared/services/stock-availability";
 import {
   listCategories,
   saveCategory,
@@ -139,7 +141,8 @@ export async function productAction(id: string) {
       identifierSchema.parse(id),
     );
 
-    return { product, revision: revision(product) };
+    const stock = await readProductStock(product.id).catch(() => []);
+    return { product, revision: revision(product), stock };
   });
 }
 
@@ -321,8 +324,15 @@ export async function updateVariantAction(
 
     await api.updateVariant(id, variantPayload(values, variant));
     const product = await api.product(id);
+    let stockWarning = "";
+    try {
+      await checkAvailability({ variantId: values.id, quantity: 1 });
+    } catch {
+      stockWarning = "Variant saved in Hostinger. Local availability could not be refreshed; reload and retry the availability check without repeating the save.";
+    }
+    const stock = await readProductStock(id).catch(() => []);
 
-    return { product, revision: revision(product) };
+    return { product, revision: revision(product), stock, stockWarning };
   });
 }
 

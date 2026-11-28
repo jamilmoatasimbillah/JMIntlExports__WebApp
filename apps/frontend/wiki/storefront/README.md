@@ -50,3 +50,13 @@ In restricted environments where Turbopack cannot bind a local process port, the
 Focused tests cover currency conversion, sale prices, quantity boundaries, unsupported product configurations, variant pagination, public requests without management credentials, checkout payloads, trusted redirect destinations, and sanitized HTTP failures. Live verification created an unsubmitted checkout session; browser verification confirmed two units at ₹240 and the hosted delivery/payment page. Payment completion and shipping quotes for actual delivery addresses remain merchant acceptance checks.
 
 Official API contracts: [Hostinger public storefront guides](https://api-ecommerce.hostinger.com/v2/llms.txt), [OpenAPI schema](https://api-ecommerce.hostinger.com/v2/docs.json), and [custom sales channels](https://docs.hostinger.com/api-reference/endpoints/ecommerce/sales-channels/create-a-sales-channel).
+
+## Stock-aware checkout (ISSU-6)
+
+The storefront now uses `GET /api/stock/availability?variantId=...&quantity=...` for public availability and `POST /api/checkout` for checkout initiation. Both are no-store responses. The application server validates current public channel membership, published status, supported product configuration, currency/payment eligibility, and current variant stock, then stores the confirmed observation in PostgreSQL. Private credentials and exact warehouse quantities are not returned by the public availability endpoint.
+
+The checkout request requires a same-origin browser request, a valid `Idempotency-Key` UUID, and `{ variantId, quantity }`. Durable receipts prevent repeating a provider checkout creation after an uncertain response. The browser keeps its selection and reuses the same receipt when retrying an unconfirmed attempt. The application never decrements stock on link creation or success/cancel return.
+
+Zero, insufficient, unknown, or untracked physical stock blocks the application's Buy now flow. API/database/provider failures fail closed, while browsing remains available. Apply migration 0004 before using the new endpoints. The availability service uses bounded public-list pagination rather than undocumented ID filters; very large catalogues can exceed its safe bound and report unavailable rather than invent availability.
+
+A preflight check is not a reservation. Final simultaneous last-unit enforcement by hosted checkout remains unverified. The public provider channel remains separately reachable; this gate protects application-initiated checkout and does not secure that separate endpoint. Independent reservations/order synchronization would require additional lifecycle design. No live order/payment tests or stock mutations were used to verify this change.

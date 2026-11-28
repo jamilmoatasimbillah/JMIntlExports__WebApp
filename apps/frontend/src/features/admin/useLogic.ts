@@ -287,7 +287,7 @@ export function useCreateLogic(requestId: string) {
 }
 
 export function useEditorLogic(
-  initial: { product: AdminProduct; revision: string },
+  initial: { product: AdminProduct; revision: string; stock?: { variantId: string; quantity: number | null; checkedAt: string | null; stale: boolean }[] },
   categories: Category[],
 ) {
   const [snapshot, setSnapshot] = useState(initial);
@@ -404,7 +404,7 @@ export function useEditorLogic(
         return;
       }
       setSnapshot(result.data);
-      setMessage("Variant price and stock saved and refreshed.");
+      setMessage(result.data.stockWarning || "Variant price and stock saved and refreshed.");
     });
 
   async function uploadPicture(
@@ -467,7 +467,7 @@ export function useVariantLogic(
   const defaults = useCallback(
     () => ({
       id: variant.id,
-      inventoryQuantity: String(Math.max(0, variant.inventory_quantity ?? 0)),
+      inventoryQuantity: variant.inventory_quantity !== null && variant.inventory_quantity >= 0 ? String(variant.inventory_quantity) : "",
       manageInventory: variant.manage_inventory,
       prices: variant.prices.map((price) => ({
         currency: price.currency_code.toUpperCase(),

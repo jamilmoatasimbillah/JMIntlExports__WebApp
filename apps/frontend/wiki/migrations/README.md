@@ -69,3 +69,7 @@ The manager's disposable-database checks can be run with `MIGRATION_TEST_DATABAS
 
 
 The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database named exactly `issu5_gallery_upgrade_test`; run `node --conditions=react-server --import tsx --test tests/gallery-migration.test.ts` with that database's PG variables. It resets the disposable public schema, applies migrations 0001/0002, seeds legacy pictures, and verifies 0003 preserves bytes and ready/uncertain/uploading states. Never run it against application data.
+
+### ISSU-6 stock migration
+
+`0004_variant_stock_snapshots.sql` adds synchronized variant stock snapshots, bounded public API rate counters, and durable checkout creation receipts. Apply it through the existing migration manager before deploying the stock-aware checkout code. It does not alter provider stock or migrate existing products into a new inventory authority. New observations populate snapshots on demand. Keep checkout receipts while attempts may still be retried; review retention operationally rather than deleting uncertain receipts automatically.
