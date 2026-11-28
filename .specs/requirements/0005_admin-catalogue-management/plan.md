@@ -37,3 +37,7 @@ Add migration 0003 with legacy picture backfill and per-picture records; extend 
 ## Upload request-limit diagnosis
 
 Inspect the running Docker configuration against source, rebuild only the frontend to apply the existing 16 MiB request limit, and document stale-image recovery. Preserve unrelated local proxy edits.
+
+## Startup connection diagnostics
+
+Use Next.js instrumentation.register with a Node.js/runtime guard. Share a small diagnostic runner with injected probes for outcome/redaction tests; concrete probes use the existing PostgreSQL pool and BaseApi providers. Add a lightweight public metadata probe, document messages/limitations, verify tests/lint/types/build and local container startup, then regenerate the source package.

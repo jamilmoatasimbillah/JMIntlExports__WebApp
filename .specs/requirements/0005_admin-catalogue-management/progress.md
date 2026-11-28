@@ -113,3 +113,10 @@ Started multi-picture drafts, batch selection, and public customer galleries. Re
 - Rebuilt and recreated only the frontend with docker compose up -d --build --no-deps frontend. Verified Next.js effective configuration is 16mb and /admin/login returns HTTP 200. No live upload or product write was performed.
 - Documented rebuild/redeploy recovery in the deployment guide. Preserved the user's unrelated local Nginx target edit.
 - Lint and production build passed. The concurrent standalone type check encountered generated files being replaced by the build; rerunning it after the build passed. git diff --check passed.
+
+## Startup connection diagnostics
+
+- Added Node.js-only Next.js startup instrumentation and independent, read-only probes for PostgreSQL SELECT 1, public-channel metadata, and authenticated product listing. Existing timeout-bounded providers are reused; failures log only fixed guidance and do not throw or expose raw errors/values. Production build skips probes.
+- Tests passed: 24 passed, three opt-in database suites skipped. New tests exercise parallel independent outcomes, synchronous/asynchronous failures, all-services-down behavior, and secret redaction. Lint, strict types, production build and source packaging passed.
+- Rebuilt/restarted the local frontend and observed connected messages for all three services. Reads only; no migrations or remote catalogue writes. Production hosting has not been deployed.
+- Documented messages/limits and clarified that Hostinger hosting still requires management credentials for custom admin writes, while public catalogue/checkout do not. Preserved the unrelated local Nginx edit.

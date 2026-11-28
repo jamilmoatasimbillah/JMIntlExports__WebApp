@@ -79,6 +79,22 @@ If local Docker logs report `Body exceeded 1 MB limit`, rebuild the frontend fro
 
 After setup, open `/admin/login` on the deployed HTTPS domain (for the configured store address, `https://jm-store.codeken.app/admin/login`). Check login/logout, product reads, and categories before making intentional live price/stock changes.
 
+Hosting this custom application on Hostinger does not replace management API authentication. Public catalogue/checkout calls do not use a token; custom admin product, picture, price, and inventory operations require private `HOSTINGER_API_TOKEN` and `HOSTINGER_STORE_ID` settings.
+
+## Startup connection logs
+
+Each Node.js server instance checks PostgreSQL, the public Hostinger sales-channel metadata, and the authenticated Hostinger product list at startup. Development, Docker, and standalone hosting use the same Next.js startup hook. Look for:
+
+```text
+[startup] PostgreSQL: connected.
+[startup] Hostinger storefront: connected.
+[startup] Hostinger management: connected.
+```
+
+A failed check logs `connection check failed` with the relevant setting names, including when configuration is missing. Values, credentials, response bodies, and raw errors are never logged. Checks run in parallel using the existing database/API timeouts (roughly 15–20 seconds when a connection times out) and let the server continue on failure. They only read data; no migrations, uploads, product changes, or checkout creation run. The startup database pool remains available for normal requests.
+
+These messages describe connectivity at that moment, not continuous health, applied migrations, payment readiness, or write permissions. Production builds do not run these probes. Rebuild/redeploy after adding this startup hook; local Docker requires `docker compose up -d --build --no-deps frontend`. Unused infrastructure services such as RabbitMQ are not probed by this application.
+
 ## Verify before changing the live domain
 
 Check the preview's catalogue, images/styles, quantity/variant controls, and hosted checkout. Verify both `/checkout/success` and `/checkout/cancel`. The success page does not independently verify payment. Confirm products are published to the channel and that Hostinger's payment/shipping settings meet your needs. The package does not change those settings or place orders.

@@ -111,6 +111,10 @@ export class StorefrontApi extends BaseApi {
     };
   }
 
+  async verifyConnection(): Promise<void> {
+    metadataSchema.parse(await this.get(`/store/${this.channelId}/metadata`));
+  }
+
   async getPublicProducts() {
     const products: z.infer<typeof productSchema>[] = [];
 

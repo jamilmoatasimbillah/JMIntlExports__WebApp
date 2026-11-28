@@ -59,3 +59,9 @@
 - [x] Confirm running container lacks the configured 16 MiB Server Action limit.
 - [x] Document frontend image rebuild requirement for configuration changes.
 - [x] Rebuild frontend and verify its effective upload configuration.
+
+## Startup connection diagnostics
+
+- [x] Implement read-only startup probes with safe independent result logging.
+- [x] Verify success/failure isolation and secret redaction; run required checks.
+- [x] Update operating documentation/package and verify local startup logs.

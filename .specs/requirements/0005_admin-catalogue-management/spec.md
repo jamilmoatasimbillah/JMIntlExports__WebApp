@@ -100,3 +100,7 @@ New products must remain unpublished until an administrator explicitly chooses P
 Extend local drafts to an ordered collection of up to ten pictures, with one main picture. Allow multi-selection (up to ten files per batch), preview each file, choose the draft's main picture, and remove draft pictures before publication. Transfer each file separately to preserve the existing per-request size limit. Persist/track attachment state per picture; publication/retry must skip confirmed attachments and never recreate products. Preserve existing single draft pictures and uncertain states through migration 0003. Published picture deletion/reordering remains excluded.
 
 The public storefront must load gallery images only from the public sales-channel response, show the main picture first, and provide thumbnail selection, previous/next controls, accessible keyboard navigation and picture-count feedback. Deduplicate URLs, reject unsafe/nonimage entries, and handle missing/broken pictures without breaking checkout. Keep explicit publication and existing private preview access controls.
+
+## Startup connection diagnostics
+
+Log read-only connectivity results for PostgreSQL, the public Hostinger sales channel, and Hostinger catalogue management when each Node.js server starts. Failures must be visible without stopping the public server. Never print connection settings, credentials, raw provider errors, or response data; do not probe unrelated infrastructure or perform writes.
