@@ -78,3 +78,7 @@ Multiple roles, public admin registration, two-factor authentication, email deli
 - [Authentication](https://docs.hostinger.com/api-reference/overview): private bearer token for integration calls.
 
 Recheck authoritative operation schemas before implementation; remote support and payload contracts may change.
+
+## Migration manager follow-up
+
+Extend the existing SQL runner with dedicated create/status/check/run commands, ordered migration generation, SHA-256 integrity checks, transactional execution under an advisory lock, and clear failures for missing/edited/out-of-order migrations. Retain `admin migrate` as an alias. Status/check must not mutate the database. Legacy applied rows without checksums require explicit operator adoption before new changes; never silently certify historical contents. Keep migrations forward-only, as already specified; no automatic schema synchronization or destructive rollback is introduced.

@@ -47,6 +47,40 @@ Migrations are SQL files under `migrations/`, recorded in `app_migrations`, seri
 
 A local database on a workstation is not automatically reachable from a remote hosting service. Provision database connectivity separately before deploying admin features. No remote infrastructure or production accounts were changed as part of ISSU-5 implementation.
 
+## Migration manager
+
+Use the dedicated manager from `apps/frontend/` (or the extracted source package):
+
+```sh
+npm run migration:create -- add-product-notes
+npm run migration:status
+npm run migration:check
+npm run migration:run
+```
+
+`create` generates the next numbered SQL file without needing a database. Edit and review that file before running it. The manager owns the transaction: do not put BEGIN/COMMIT/ROLLBACK or nontransactional operations such as CREATE INDEX CONCURRENTLY inside a migration. It does not infer schema changes from entity classes.
+
+`status` reports pending/applied files and any history integrity problems without changing the database. `check` also exits unsuccessfully when migrations are pending, making it suitable for a deployment readiness check. `run` applies pending files once, under an advisory lock, and records each SHA-256 checksum. All pending files in a run share a transaction; failure rolls back that entire run. Repeating a successful run does nothing. Edited, missing, duplicate-version, or out-of-order history blocks execution. Keep applied files unchanged and add a new numbered migration for corrections.
+
+Pass connection options after `--` when needed, for example:
+
+```sh
+npm run migration:status -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+npm run migration:run -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+```
+
+The older `npm run admin -- migrate` command remains an alias using the same manager. A database initialized with the earlier runner has no recorded checksums; status calls these rows `unverified`. Review those files against the original deployed versions before explicitly adopting their current contents:
+
+```sh
+npm run migration:run -- --adopt-legacy
+```
+
+Adoption records the reviewed current file checksums; it cannot prove the original historical SQL. The command also applies any pending files. Status and check never silently adopt history. There is no automatic destructive rollback or startup schema synchronization. Run migrations as a controlled release step before serving the new app version; generating files alone does not configure production PostgreSQL or create an admin account.
+
+Concurrent `create` commands use an exclusive `.create-lock` file. If a command crashes and leaves that file behind, first confirm no generator is still running, then remove the stale lock and retry. Concurrent database migration runs use the existing advisory lock and bounded database timeouts; a timed-out waiting command can be rerun after the other run finishes.
+
+The manager's disposable-database checks can be run with `MIGRATION_TEST_DATABASE=1`, a database named exactly `issu5_migrations_test`, and its connection variables using `node --conditions=react-server --import tsx --test tests/migrations.test.ts`. Those tests intentionally create/drop test tables and test failed migrations; do not use application data.
+
 ## Catalogue behavior
 
 - Categories are local storefront groupings with unique slugs. Products can have multiple assignments or none. Deleting a category removes assignments and keeps products.

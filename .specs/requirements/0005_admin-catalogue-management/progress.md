@@ -41,3 +41,14 @@ Implemented and verified locally; ready for review. Deployment, production datab
 - Regenerated the source deployment ZIP and verified it includes migration 0001, the operator command, session implementation, and admin instructions. Adjusted the packaged root README's admin link.
 - Final lint passed after the packaging/documentation changes; application types/build/tests had already passed after the last runtime changes.
 - Stopped the local preview and removed the disposable test database/container. Existing project services and databases were not changed.
+
+## Migration manager follow-up
+
+Started the requested extension of the existing migration runner: dedicated generation/status/check/run, checksums, and explicit legacy adoption. Existing forward-only migration policy remains in place. Implemented and verified locally.
+
+- Added migration:create/status/check/run with ordered SQL generation, SHA-256 history validation, advisory locking, and transactional application. Kept admin migrate compatibility.
+- Legacy checksum-less rows are explicitly unverified and require reviewed --adopt-legacy. Status/check remain read-only; check exits nonzero for pending files.
+- Passed generator/history unit checks and all three migration tests with an isolated PostgreSQL database. Confirmed two concurrent runs apply a migration only once and failed later SQL rolls back the entire pending batch.
+- Verified real CLI status -> run -> check -> admin migrate against the disposable database using the repository's actual initial migration.
+- Default suite passed 15 tests with the two opt-in database suites skipped. The migration database suite was separately enabled and passed. Existing admin/session behavior was unchanged.
+- Lint, types, production build, whitespace checks, and source ZIP inclusion checks passed. No production schema was changed.

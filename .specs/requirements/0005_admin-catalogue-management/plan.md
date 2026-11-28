@@ -13,3 +13,7 @@ Implementation must not silently expand into deployment, live catalogue mutation
 ## Delivery status
 
 Steps 1–7 are implemented and verified locally. See progress.md for evidence and provider limits. Production deployment and real account provisioning remain separate operational work.
+
+## Migration manager follow-up
+
+Extract the runner to shared/database/migrations.ts; add scripts/migrations.ts and npm commands, preserve admin migrate compatibility, add isolated verification, and update operating instructions. Completed locally.

@@ -20,3 +20,10 @@
 
 - [ ] Review and deploy the application when requested.
 - [ ] Configure reachable production PostgreSQL, apply migrations, and provision the real administrator using the documented hidden-password command.
+
+## Migration manager follow-up
+
+- [x] Extract and extend the transactional migration runner.
+- [x] Add dedicated commands and preserve the admin migrate alias.
+- [x] Verify migration history, drift, rollback-on-failure, and compatibility.
+- [x] Update documentation and run lint/types/build/diff checks.
