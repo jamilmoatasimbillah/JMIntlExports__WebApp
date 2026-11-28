@@ -10,7 +10,13 @@
     "start": "node server.cjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts"
+    "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts",
+    "admin": "node --conditions=react-server --import tsx scripts/admin.ts",
+    "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
+    "migration:create": "node --conditions=react-server --import tsx scripts/migrations.ts create",
+    "migration:status": "node --conditions=react-server --import tsx scripts/migrations.ts status",
+    "migration:check": "node --conditions=react-server --import tsx scripts/migrations.ts check",
+    "migration:run": "node --conditions=react-server --import tsx scripts/migrations.ts run"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

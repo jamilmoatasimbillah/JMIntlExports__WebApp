@@ -1,6 +1,6 @@
 # Deploy the frontend package
 
-This package contains the existing Next.js catalogue and guest Buy now storefront. It targets Node.js/Next.js hosting, including Hostinger Node.js Web Apps. It does not convert the app into a Horizons project or publish it automatically.
+This package contains the Next.js catalogue, guest Buy now storefront, and protected admin catalogue tools. It targets Node.js/Next.js hosting, including Hostinger Node.js Web Apps. It does not convert the app into a Horizons project or publish it automatically.
 
 ## Create the ZIP
 
@@ -43,11 +43,57 @@ NODE_ENV=production
 NPM_CONFIG_INCLUDE=dev
 ```
 
-The channel is the existing custom storefront channel from ISSU-3. Use the deployment's own public HTTPS address for `HOSTINGER_STORE_URL`; for a preview, temporarily use its HTTPS preview address. No private management token or PostgreSQL settings are needed for shopping.
+The channel is the existing custom storefront channel from ISSU-3. Use the deployment's own public HTTPS address for `HOSTINGER_STORE_URL`; for a preview, temporarily use its HTTPS preview address. The unfiltered shopping catalogue and checkout can run without a management token. Admin access and category filters require the PostgreSQL setup below.
 
 Keep `NODE_ENV=production` and set `NPM_CONFIG_INCLUDE=dev` so the installation step also includes TypeScript, Tailwind, and their build-time types. npm otherwise omits devDependencies in production mode. This can make Next.js ignore `tsconfig.json` path aliases and fail on every `@/` import. The ZIP also includes a public `.npmrc` with `include=dev` to supply the same install behavior. Standalone output still contains the traced runtime dependencies rather than the complete build toolchain.
 
 For an already uploaded source, adding `NPM_CONFIG_INCLUDE=dev` in Hostinger and redeploying is sufficient for this installation issue; re-uploading is optional if the current source already has the `.mjs` configuration and webpack build fix. New ZIP uploads include the project-level setting automatically.
+
+## Admin setup before deployment
+
+ISSU-5 adds `/admin/login`, local categories, and product/price/stock management. Follow [admin management](../admin/README.md) for login configuration and account provisioning, and [migration management](../migrations/README.md) for PostgreSQL schema setup and release commands. Set `ADMIN_ORIGIN` to the exact HTTPS origin where administrators sign in. Public catalogue fallback remains available if category storage fails.
+
+The current app reads `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; `DATABASE_URL` alone is not supported. Hostinger's native MySQL database is not interchangeable with PostgreSQL; use a reachable PostgreSQL service or VPS. See [Hostinger database guidance](https://www.hostinger.com/support/connecting-a-hostinger-mysql-database-to-a-node-js-application/).
+
+The database must be reachable from the deployed application; a PostgreSQL service running on a workstation is not automatically accessible to a hosted app. Apply migrations and provision the first administrator through a private terminal before using the admin area. Source archives include migrations and separate admin/migration operating guides. Packaging does not run migrations, create accounts, or deploy changes.
+
+From the extracted source package, with production environment variables supplied to the terminal, run this release setup before using admin:
+
+```sh
+npm ci --include=dev
+npm run migration:status
+npm run migration:run
+npm run migration:check
+npm run admin -- create --email admin@example.com
+```
+
+Create the administrator only on initial setup; use the documented reset command for an existing account. Passwords are entered through hidden prompts. If the host does not expose a suitable interactive terminal, run the operator command from a trusted machine with a secure connection to the same production database. Web-app environment settings are not automatically inherited by unrelated local terminals; supply the same connection settings privately there.
+
+Migration status/check do not modify the database. A failing transactional migration run rolls back all pending scripts attempted in that run, while previous successful runs remain applied. Files must not contain their own transaction control or nontransactional commands. History without checksums requires reviewed `--adopt-legacy`; see the migration guide. The build and start commands do not automatically apply migrations or create accounts.
+
+This version requires migrations through `0003_draft_picture_gallery.sql` for multiple draft pictures. Migration 0003 preserves legacy pictures and per-picture uncertainty states while replacing the old single-picture storage. Apply it as a controlled release before using the updated admin screens; avoid mixing old/new admin versions while switching this schema. New products now stay private until an administrator explicitly confirms Publish product. Saved pictures attach individually after the Hostinger product is created; an attachment failure can leave a live product without a picture. See the admin guide for recovery.
+
+Product picture selection accepts up to ten files per batch, transferred in separate requests, at up to 15 MiB per file, with Next.js configured for 16 MiB multipart Server Action bodies. Ensure any upstream body-size limit permits that request size. Files are handled server-side and saved to Hostinger; draft bytes reside privately in PostgreSQL until confirmed publication attachment.
+
+If local Docker logs report `Body exceeded 1 MB limit`, rebuild the frontend from the infrastructure repository with `docker compose up -d --build --no-deps frontend`. The local/development Compose files mount `src` and `public`, but `next.config.mjs` is copied into the image at build time. Restarting the old container alone does not pick up configuration changes. For a hosted deployment, rebuild and redeploy the updated source.
+
+After setup, open `/admin/login` on the deployed HTTPS domain (for the configured store address, `https://jm-store.codeken.app/admin/login`). Check login/logout, product reads, and categories before making intentional live price/stock changes.
+
+Hosting this custom application on Hostinger does not replace management API authentication. Public catalogue/checkout calls do not use a token; custom admin product, picture, price, and inventory operations require private `HOSTINGER_API_TOKEN` and `HOSTINGER_STORE_ID` settings.
+
+## Startup connection logs
+
+Each Node.js server instance checks PostgreSQL, the public Hostinger sales-channel metadata, and the authenticated Hostinger product list at startup. Development, Docker, and standalone hosting use the same Next.js startup hook. Look for:
+
+```text
+[startup] PostgreSQL: connected.
+[startup] Hostinger storefront: connected.
+[startup] Hostinger management: connected.
+```
+
+A failed check logs `connection check failed` with the relevant setting names, including when configuration is missing. Values, credentials, response bodies, and raw errors are never logged. Checks run in parallel using the existing database/API timeouts (roughly 15–20 seconds when a connection times out) and let the server continue on failure. They only read data; no migrations, uploads, product changes, or checkout creation run. The startup database pool remains available for normal requests.
+
+These messages describe connectivity at that moment, not continuous health, applied migrations, payment readiness, or write permissions. Production builds do not run these probes. Rebuild/redeploy after adding this startup hook; local Docker requires `docker compose up -d --build --no-deps frontend`. Unused infrastructure services such as RabbitMQ are not probed by this application.
 
 ## Verify before changing the live domain
 

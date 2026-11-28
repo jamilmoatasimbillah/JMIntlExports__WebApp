@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,7 +30,8 @@ const entries = [
   "src",
   "public",
   "scripts",
-  "wiki/deployment/README.md",
+  "migrations",
+  "wiki",
 ];
 
 try {
@@ -55,7 +56,12 @@ try {
     });
   }
 
-  cpSync(path.join(appDirectory, "wiki/deployment/README.md"), path.join(stage, "README.md"));
+  writeFileSync(
+    path.join(stage, "README.md"),
+    readFileSync(path.join(appDirectory, "wiki/deployment/README.md"), "utf8")
+      .replace("../admin/README.md", "wiki/admin/README.md")
+      .replace("../migrations/README.md", "wiki/migrations/README.md"),
+  );
   execFileSync("zip", ["-qr", path.join(temporaryDirectory, "upload.zip"), "."], {
     cwd: stage,
     stdio: "inherit",

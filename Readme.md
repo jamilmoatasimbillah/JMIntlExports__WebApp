@@ -4,9 +4,9 @@
 
 Run `npm --prefix apps/frontend run package:deploy` to create `apps/frontend/output/jmintl-frontend-v<version>.zip`, using the version in the frontend's `package.json`. Upload it to compatible Node.js/Next.js hosting with build command `npm run build:hosting` and start command `npm start` (entry file `server.cjs`).
 
-The [deployment guide](apps/frontend/wiki/deployment/README.md) includes the two required public store settings and preview checks. The source ZIP excludes private environments, dependencies, builds, and infrastructure. Packaging does not publish the application.
+The [deployment guide](apps/frontend/wiki/deployment/README.md) covers storefront settings, private admin configuration, migrations, initial account creation, and preview checks. The source ZIP excludes private environments, dependencies, builds, and infrastructure. Packaging does not publish the application.
 
-Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. No backend or ecommerce integration is implemented; Hostinger will be connected in a later issue.
+Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. The application includes a live Hostinger catalogue and hosted checkout, plus protected admin login, product/pricing/stock management, multi-picture uploads and customer galleries, explicit draft publication, and local storefront categories. Next.js server code handles private integration and PostgreSQL access; no separate backend service is required.
 
 ## Quick start
 
@@ -15,10 +15,28 @@ Requires Node.js 22 or 24 and npm. From this repository:
 ```sh
 cd apps/frontend
 npm ci
+cp -n .env.dist .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The starter makes no backend requests and needs no application environment variables.
+Populate `.env.local` before starting: storefront shopping needs `HOSTINGER_SALES_CHANNEL_ID` and the HTTPS `HOSTINGER_STORE_URL` checkout return address. Admin operations additionally need the private Hostinger management token, explicit store ID, and PostgreSQL settings. Follow the [connection guide](apps/frontend/wiki/integrations/README.md).
+
+Open http://localhost:3000. Admin login is http://localhost:3000/admin/login; set `ADMIN_ORIGIN=http://localhost:3000` for this direct development address. Public checkout still returns to the configured HTTPS storefront domain.
+
+## Admin and migration setup
+
+The admin page has no default account. Start/configure PostgreSQL, then run from `apps/frontend/` using the private configuration file:
+
+```sh
+npm run migration:status -- --env-file .env.local
+npm run migration:run -- --env-file .env.local
+npm run migration:check -- --env-file .env.local
+npm run admin -- create --email admin@example.com --env-file .env.local
+```
+
+Replace the example email with your administrator address. Password entry is hidden. `migration:check` succeeds only when history is valid and no scripts are pending. Create future SQL scripts with `npm run migration:create -- add-product-notes`. A failed migration run rolls back the pending batch; previously completed runs remain applied. See [migration management](apps/frontend/wiki/migrations/README.md) for transaction restrictions and legacy history adoption, and [admin management](apps/frontend/wiki/admin/README.md) for login and account operations.
+
+Connections currently use `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; setting `DATABASE_URL` alone has no effect. Production requires PostgreSQL reachable from the hosted application, HTTPS, the exact `ADMIN_ORIGIN`, applied migrations, and a provisioned account. Uploading the ZIP does not perform that setup.
 
 ## Docker setup
 
@@ -48,7 +66,7 @@ docker compose config --quiet
 docker compose up --build -d frontend nginx
 ```
 
-Open http://localhost:7880. Source changes under `src/` and `public/` are mounted into development containers. Rebuild the image after dependency or configuration changes.
+Open http://localhost:7880 (admin: http://localhost:7880/admin/login). Set `ADMIN_ORIGIN=http://localhost:7880` in `env_files/.env.frontend` when using this proxy. Direct development and proxy access have different origins; use the configured one for admin writes. Source changes under `src/` and `public/` are mounted into development containers. Rebuild the image after dependency or configuration changes.
 
 For the production image locally:
 
@@ -56,7 +74,7 @@ For the production image locally:
 COMPOSE_ENV=local BUILD_TARGET=production docker compose up --build -d frontend nginx
 ```
 
-The production stage runs Next.js standalone output on port 3000 as the non-root `node` user. Production source is built into the image; rebuild to deploy changes. Nginx uses the Compose `frontend` service alias. The local proxy supports HTTP development traffic and is not a public production TLS configuration.
+The production stage runs Next.js standalone output on port 3000 as the non-root `node` user. Production source is built into the image; rebuild to deploy changes. Nginx uses the Compose `frontend` service alias. The local proxy supports HTTP development traffic and is not a public production TLS configuration. Production-mode admin sessions require HTTPS because their cookies are Secure; use development mode for the documented plain-HTTP admin preview.
 
 Stop just the frontend and proxy:
 
@@ -66,7 +84,16 @@ docker compose stop frontend nginx
 
 ## Existing infrastructure
 
-The existing PostgreSQL, database bootstrap, RabbitMQ, and pgAdmin definitions remain available. They are not dependencies of the frontend. `docker compose up --build -d` starts all enabled services, including these tools; use the named frontend/proxy command above for the current scope. Existing backend and WebSocket proxy routes are reserved and have no running upstream services.
+The existing PostgreSQL, database bootstrap, RabbitMQ, and pgAdmin definitions remain available. PostgreSQL is required for admin sessions and local categories; it is not required for unfiltered shopping and checkout. RabbitMQ and pgAdmin are optional tools. `docker compose up --build -d` starts all enabled services, including these tools; use the named frontend/proxy command above for the current scope. For local admin use, start the database and its bootstrap before applying application migrations:
+
+```sh
+docker compose up -d postgres postgres-bootstrap
+docker compose wait postgres-bootstrap
+```
+
+When running migration/account commands on the host with the Compose configuration, use `--env-file ../../env_files/.env.frontend --pg-host 127.0.0.1` from `apps/frontend/`. The application container itself uses `PGHOST=postgres`.
+
+Existing backend and WebSocket proxy routes are reserved and have no running upstream services.
 
 | Component | Address |
 | --- | --- |
@@ -89,7 +116,11 @@ apps/frontend/
   .agent/                     # LMS-derived mappings for this application
   src/app/                    # Thin App Router routes and views
   src/features/               # Domain components and behavior
-  src/shared/api/             # Future BaseApi and domain providers
+  src/shared/api/             # BaseApi and public/private Hostinger providers
+  src/shared/auth/            # Server-validated admin sessions and password hashing
+  src/shared/database/        # PostgreSQL, categories, and migration manager
+  migrations/                 # Numbered PostgreSQL schema migrations
+  scripts/                    # Migration and admin operator commands
   src/shared/ui/              # Atoms, molecules, organisms, hooks, lib
   wiki/                       # Durable frontend documentation
 docker/                       # Shared Compose definitions
@@ -98,15 +129,16 @@ env_files_dist/               # Committed environment examples
 env_files/                    # Ignored local environment files
 ```
 
-Frontend dependencies match the reference LMS core stack: Next.js, React, strict TypeScript, Tailwind CSS 4, axios, react-hook-form, Zod, and Iconify. Only npm's `package-lock.json` is used. Domain-specific LMS code, auth, multi-app routing, and KaTeX are excluded.
+Frontend dependencies match the reference LMS core stack: Next.js, React, strict TypeScript, Tailwind CSS 4, axios, react-hook-form, Zod, and Iconify. Only npm's `package-lock.json` is used. LMS-specific authentication, organization switching, multi-app routing, and KaTeX are excluded. This application has its own database-backed admin sessions.
 
-Use `@/` imports, feature/shared layering, and React state or Context. Forms use react-hook-form and Zod. Future HTTP work uses domain providers in `shared/api/`; no speculative API or auth contract is included. See `apps/frontend/AGENTS.md` and `apps/frontend/wiki/README.md`.
+Use `@/` imports, feature/shared layering, and React state or Context. Forms use react-hook-form and Zod. HTTP providers extend BaseApi in `shared/api/`; private management requests stay on the server, and public shopping uses the sales-channel API without management credentials. See `apps/frontend/AGENTS.md` and `apps/frontend/wiki/README.md`.
 
 ## Validation
 
 From `apps/frontend/`:
 
 ```sh
+npm test
 npm run lint
 npm run typecheck
 npm run build
@@ -117,4 +149,4 @@ npm start
 
 ## Issue tracking
 
-All infrastructure and frontend requirements live under the root `.specs/`. Start at [.specs/index.md](.specs/index.md). ISSU-1 covers this foundation. Do not create a second tracker inside the frontend.
+All infrastructure and frontend requirements live under the root `.specs/`. Start at [.specs/index.md](.specs/index.md). ISSU-1 covers the foundation, ISSU-2 connections, ISSU-3 storefront/checkout, ISSU-4 deployment packaging, and ISSU-5 admin catalogue and migration operations. Do not create a second tracker inside the frontend.

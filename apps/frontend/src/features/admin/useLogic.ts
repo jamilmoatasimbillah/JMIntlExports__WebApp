@@ -1,0 +1,493 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import {
+  loginSchema,
+  categorySchema,
+  createProductSchema,
+  productInputSchema,
+  variantInputSchema,
+  type LoginValues,
+  type CategoryValues,
+  type Category,
+  type AdminProduct,
+  type ProductValues,
+  type VariantValues,
+  type AdminVariant,
+} from "@/shared/types/admin";
+import type { PictureBatchResult } from "@/features/admin/image-useLogic";
+import { validateImageSelection } from "@/shared/utils/product-image";
+import { usePicturePreview } from "@/features/admin/image-useLogic";
+import { displayUnits } from "@/shared/utils/admin-catalogue";
+import {
+  loginAction,
+  logoutAction,
+  saveCategoryAction,
+  deleteCategoryAction,
+  productsAction,
+  productAction,
+  createProductAction,
+  updateProductAction,
+  updateVariantAction,
+  assignCategoriesAction,
+  uploadProductImageAction,
+  uploadDraftImageAction,
+} from "@/features/admin/actions";
+
+export function useLoginLogic() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const form = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+  const submit = form.handleSubmit(async (values) => {
+    setError("");
+
+    try {
+      const result = await loginAction(values);
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.replace("/admin/products");
+      router.refresh();
+    } catch {
+      setError("Sign-in could not be completed. Please try again.");
+    }
+  });
+
+  return { form, submit, error };
+}
+
+export function useLogoutLogic() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function logout() {
+    setPending(true);
+
+    try {
+      const result = await logoutAction();
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.replace("/admin/login");
+      router.refresh();
+    } catch {
+      setError("Sign-out failed. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return { logout, pending, error };
+}
+
+export function useCategoryLogic(initial: Category[]) {
+  const [categories, setCategories] = useState(initial);
+  const [editing, setEditing] = useState<string>();
+  const [message, setMessage] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const form = useForm<CategoryValues>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: { name: "", slug: "" },
+  });
+  const submit = form.handleSubmit(async (values) => {
+    setMessage("");
+
+    try {
+      const result = await saveCategoryAction(editing, values);
+
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setCategories(result.data);
+      setEditing(undefined);
+      form.reset({ name: "", slug: "" });
+      setMessage("Category saved.");
+    } catch {
+      setMessage("Category could not be saved. Please retry.");
+    }
+  });
+
+  async function remove(category: Category) {
+    if (
+      !window.confirm(
+        `Delete “${category.name}”? Products will be kept; category assignments will be removed.`,
+      )
+    )
+      return;
+    setDeleting(true);
+
+    try {
+      const result = await deleteCategoryAction(category.id);
+
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setCategories(result.data);
+      if (editing === category.id) {
+        setEditing(undefined);
+        form.reset({ name: "", slug: "" });
+      }
+      setMessage("Category deleted. Products were kept.");
+    } catch {
+      setMessage("Category could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function edit(category?: Category) {
+    setEditing(category?.id);
+    form.reset({ name: category?.name ?? "", slug: category?.slug ?? "" });
+  }
+
+  return {
+    categories,
+    editing,
+    message,
+    form,
+    submit,
+    remove,
+    edit,
+    pending: deleting || form.formState.isSubmitting,
+  };
+}
+
+export function useProductsLogic() {
+  const form = useForm<{ q: string; status: string }>({
+    defaultValues: { q: "", status: "" },
+  });
+  const [filter, setFilter] = useState({ q: "", status: "", page: 1 });
+  const [data, setData] = useState<{
+    data: AdminProduct[];
+    meta: { total: number; per_page: number; current_page: number };
+  }>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const result = await productsAction(filter);
+
+        if (!active) return;
+        if (result.ok) setData(result.data);
+        else setError(result.error);
+      } catch {
+        if (active) setError("Products could not be loaded.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, [filter, refresh]);
+
+  return {
+    form,
+    data,
+    error,
+    loading,
+    filter,
+    submit: form.handleSubmit((values) => setFilter({ ...values, page: 1 })),
+    page: (page: number) => setFilter((current) => ({ ...current, page })),
+    retry: () => setRefresh((value) => value + 1),
+  };
+}
+
+export function useCreateLogic(requestId: string) {
+  const router = useRouter();
+  const picture = usePicturePreview();
+  const [message, setMessage] = useState("");
+  const [createdId, setCreatedId] = useState("");
+  const form = useForm({
+    resolver: zodResolver(
+      createProductSchema.extend({ picture: z.custom<FileList>().optional() }),
+    ),
+    defaultValues: {
+      name: "",
+      description: "",
+      price: "",
+      requestId,
+      picture: undefined,
+    },
+  });
+  const submit = form.handleSubmit(async (values) => {
+    setMessage("");
+    const files = Array.from(values.picture ?? []);
+    if (files.length) {
+      try {
+        validateImageSelection(files);
+      } catch (error) {
+        setMessage(
+          error instanceof Error ? error.message : "Choose a valid picture.",
+        );
+        return;
+      }
+    }
+    try {
+      const { picture: _picture, ...details } = values;
+      void _picture;
+      const result = await createProductAction(details);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setCreatedId(result.data.id);
+      let latest = result.data;
+      for (const file of files) {
+        const data = new FormData();
+        data.set("picture", file);
+        const upload = await uploadDraftImageAction(
+          result.data.id,
+          latest.revision,
+          data,
+        );
+        if (!upload.ok) {
+          setMessage(
+            `Draft saved with ${latest.images.length} pictures. Another picture could not be saved. ${upload.error} Open the saved draft to review the remaining uploads.`,
+          );
+          return;
+        }
+        latest = upload.data;
+      }
+      router.replace(`/admin/drafts/${result.data.id}`);
+    } catch {
+      setMessage(
+        "Draft or picture save could not be confirmed. Open the draft to review before retrying.",
+      );
+      setCreatedId(requestId);
+    }
+  });
+  return { form, submit, message, createdId, ...picture };
+}
+
+export function useEditorLogic(
+  initial: { product: AdminProduct; revision: string },
+  categories: Category[],
+) {
+  const [snapshot, setSnapshot] = useState(initial);
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const [replaceDescription, setReplaceDescription] = useState(false);
+  const form = useForm<ProductValues>({
+    resolver: zodResolver(productInputSchema),
+    defaultValues: {
+      name: initial.product.title,
+      description: "",
+      status: initial.product.status,
+    },
+  });
+  const categoryForm = useForm<{ ids: string[] }>({
+    defaultValues: {
+      ids: categories
+        .filter((category) => category.product_ids.includes(initial.product.id))
+        .map((category) => category.id),
+    },
+  });
+
+  async function run(work: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setMessage("");
+
+    try {
+      await work();
+    } catch {
+      setMessage(
+        "The save could not be confirmed. Reload this product before retrying.",
+      );
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  const submit = (event?: React.BaseSyntheticEvent) =>
+    form.handleSubmit((values) =>
+      run(async () => {
+        if (
+          values.status === "archived" &&
+          snapshot.product.status !== "archived" &&
+          !window.confirm(
+            "Archive this product? It will no longer be available to buy.",
+          )
+        )
+          return;
+        const result = await updateProductAction(
+          snapshot.product.id,
+          snapshot.revision,
+          values,
+          replaceDescription,
+        );
+
+        if (!result.ok) {
+          setMessage(result.error);
+          return;
+        }
+        setSnapshot(result.data);
+        form.reset({
+          name: result.data.product.title,
+          status: result.data.product.status,
+          description: "",
+        });
+        setReplaceDescription(false);
+        setMessage(
+          "Product details saved. Category assignments are saved separately.",
+        );
+      }),
+    )(event);
+  const saveCategories = (event?: React.BaseSyntheticEvent) =>
+    categoryForm.handleSubmit((values) =>
+      run(async () => {
+        const result = await assignCategoriesAction(
+          snapshot.product.id,
+          values.ids,
+        );
+
+        setMessage(result.ok ? "Category assignments saved." : result.error);
+      }),
+    )(event);
+  const reload = () =>
+    run(async () => {
+      const result = await productAction(snapshot.product.id);
+
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setSnapshot(result.data);
+      form.reset({
+        name: result.data.product.title,
+        status: result.data.product.status,
+        description: "",
+      });
+      setReplaceDescription(false);
+      setMessage("Latest product values loaded.");
+    });
+  const saveVariant = (values: VariantValues) =>
+    run(async () => {
+      const result = await updateVariantAction(
+        snapshot.product.id,
+        snapshot.revision,
+        values,
+      );
+
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setSnapshot(result.data);
+      setMessage("Variant price and stock saved and refreshed.");
+    });
+
+  async function uploadPicture(
+    files: File[],
+    primary: boolean,
+  ): Promise<PictureBatchResult> {
+    const outcome: PictureBatchResult = { completed: 0 };
+    await run(async () => {
+      for (const [index, file] of files.entries()) {
+        const data = new FormData();
+        data.set("picture", file);
+        data.set("primary", String(primary && index === 0));
+        try {
+          const result = await uploadProductImageAction(
+            snapshot.product.id,
+            data,
+          );
+          if (!result.ok) {
+            setMessage(
+              `${outcome.completed} pictures uploaded. ${result.error}`,
+            );
+            outcome.needsReview = result.requiresReview;
+            return;
+          }
+          setSnapshot(result.data);
+          outcome.completed++;
+        } catch {
+          outcome.needsReview = true;
+          setMessage(
+            "Upload response was lost. Reload and review pictures before retrying.",
+          );
+          return;
+        }
+      }
+      setMessage(`${outcome.completed} pictures uploaded. Gallery refreshed.`);
+    });
+    return outcome;
+  }
+
+  return {
+    snapshot,
+    form,
+    categoryForm,
+    replaceDescription,
+    setReplaceDescription,
+    message,
+    pending,
+    submit,
+    saveCategories,
+    reload,
+    saveVariant,
+    uploadPicture,
+  };
+}
+
+export function useVariantLogic(
+  variant: AdminVariant,
+  save: (values: VariantValues) => Promise<void>,
+) {
+  const defaults = useCallback(
+    () => ({
+      id: variant.id,
+      inventoryQuantity: String(Math.max(0, variant.inventory_quantity ?? 0)),
+      manageInventory: variant.manage_inventory,
+      prices: variant.prices.map((price) => ({
+        currency: price.currency_code.toUpperCase(),
+        amount: displayUnits(price.amount, price.currency_code),
+        sale:
+          price.sale_amount === null
+            ? ""
+            : displayUnits(price.sale_amount, price.currency_code),
+      })),
+    }),
+    [variant],
+  );
+  const form = useForm<VariantValues>({
+    resolver: zodResolver(variantInputSchema),
+    defaultValues: defaults(),
+  });
+
+  useEffect(() => {
+    form.reset(defaults());
+  }, [defaults, form]);
+
+  return { form, submit: form.handleSubmit(save) };
+}
