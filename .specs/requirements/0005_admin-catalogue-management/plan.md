@@ -33,3 +33,7 @@ Add migration 0002 for local drafts/image bytes; extend providers for signed mul
 ## Multiple pictures and storefront gallery
 
 Add migration 0003 with legacy picture backfill and per-picture records; extend private gallery management/publication and batch-selection forms; retain public API image fields and build accessible storefront gallery; verify migration preservation, partial retries, privacy, gallery behavior, docs, and release package. Completed locally.
+
+## Upload request-limit diagnosis
+
+Inspect the running Docker configuration against source, rebuild only the frontend to apply the existing 16 MiB request limit, and document stale-image recovery. Preserve unrelated local proxy edits.

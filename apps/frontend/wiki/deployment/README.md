@@ -75,6 +75,8 @@ This version requires migrations through `0003_draft_picture_gallery.sql` for mu
 
 Product picture selection accepts up to ten files per batch, transferred in separate requests, at up to 15 MiB per file, with Next.js configured for 16 MiB multipart Server Action bodies. Ensure any upstream body-size limit permits that request size. Files are handled server-side and saved to Hostinger; draft bytes reside privately in PostgreSQL until confirmed publication attachment.
 
+If local Docker logs report `Body exceeded 1 MB limit`, rebuild the frontend from the infrastructure repository with `docker compose up -d --build --no-deps frontend`. The local/development Compose files mount `src` and `public`, but `next.config.mjs` is copied into the image at build time. Restarting the old container alone does not pick up configuration changes. For a hosted deployment, rebuild and redeploy the updated source.
+
 After setup, open `/admin/login` on the deployed HTTPS domain (for the configured store address, `https://jm-store.codeken.app/admin/login`). Check login/logout, product reads, and categories before making intentional live price/stock changes.
 
 ## Verify before changing the live domain

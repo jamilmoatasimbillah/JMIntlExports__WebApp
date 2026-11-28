@@ -106,3 +106,10 @@ Started multi-picture drafts, batch selection, and public customer galleries. Re
 - Final opt-in admin/database and normal suite passed: 23 passed, two other opt-in database suites skipped. The dedicated legacy-gallery upgrade suite was separately enabled and passed. Tests include ten-picture bounds, main/removal constraints, cross-draft preview isolation, multi-picture partial publication recovery, no repeat of confirmed attachments, safe public URL normalization, malformed-gallery fallback, public API image parsing, and checkout regressions.
 - Lint, strict types, production build/standalone preparation, source ZIP creation, documentation links, package contents, and git diff --check passed. Migration 0003 and gallery code are present in the ZIP; the temporary fixture is absent.
 - Updated separate admin/migration guides and storefront/deployment instructions. Production requires migration 0003 in a controlled release; legacy single-picture columns are replaced after preserving existing picture data/states. No existing infrastructure definitions, production database, or live store records changed.
+
+## Upload request-limit recovery
+
+- Confirmed the running development container had an older next.config.mjs without serverActions.bodySizeLimit; source already configured 16mb for 15 MiB files. Source/public bind mounts had applied UI changes without updating the image configuration.
+- Rebuilt and recreated only the frontend with docker compose up -d --build --no-deps frontend. Verified Next.js effective configuration is 16mb and /admin/login returns HTTP 200. No live upload or product write was performed.
+- Documented rebuild/redeploy recovery in the deployment guide. Preserved the user's unrelated local Nginx target edit.
+- Lint and production build passed. The concurrent standalone type check encountered generated files being replaced by the build; rerunning it after the build passed. git diff --check passed.

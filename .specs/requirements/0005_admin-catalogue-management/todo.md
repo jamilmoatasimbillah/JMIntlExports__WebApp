@@ -53,3 +53,9 @@
 - [x] Build the public gallery using sales-channel image data.
 - [x] Verify migration, publication, gallery, privacy, and checkout behavior.
 - [x] Update guides/package and complete lint/types/build/diff checks.
+
+## Upload request-limit diagnosis
+
+- [x] Confirm running container lacks the configured 16 MiB Server Action limit.
+- [x] Document frontend image rebuild requirement for configuration changes.
+- [x] Rebuild frontend and verify its effective upload configuration.
