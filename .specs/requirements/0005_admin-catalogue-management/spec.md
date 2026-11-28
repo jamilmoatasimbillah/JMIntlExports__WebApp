@@ -86,3 +86,7 @@ Extend the existing SQL runner with dedicated create/status/check/run commands, 
 ## Documentation reconciliation
 
 Update current project documentation and frontend mappings to match the delivered application: public catalogue/checkout, private admin routes, PostgreSQL-backed identity/categories, migration manager commands and rollback limits, supported PG connection variables, local origin/port differences, and production provisioning requirements. Preserve prior issues' historical delivery records.
+
+## Separate operating guides
+
+Maintain distinct durable guides for admin management and migration management. Admin documentation owns login, account creation/reset/cleanup, sessions, and catalogue operations. Migration documentation owns schema setup, connection options, generation/status/check/run, integrity/legacy adoption, transaction rollback, and recovery. Link each guide from setup/deployment entry points and include both in the source package.

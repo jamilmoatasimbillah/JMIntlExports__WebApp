@@ -62,3 +62,12 @@ Found obsolete foundation-only claims in the root README, foundation wiki, and f
 - Added missing ADMIN_ORIGIN to the direct-development template and corrected the Compose example to port 7880. Ignored local environments were not changed. Documented production-mode HTTPS requirements.
 - Packaged the complete wiki so cross-guide links resolve in the source ZIP. Checked local links in nine current documentation files and links in seven packaged documentation files; all passed.
 - Lint, strict type checking, production build/standalone preparation, source packaging, and git diff --check passed. No runtime behavior, deployed configuration, database, or live store records changed.
+
+## Separate operating guides
+
+Splitting migration/schema operations from admin/account/catalogue operations at the user's request. Updating references and source-package links; validation pending.
+
+- Created wiki/migrations/README.md for schema prerequisites, connection options, generation/status/check/run, checksums, legacy adoption, transactional rollback/recovery, and migration test instructions.
+- Kept login, account creation/reset/cleanup, session policy, and catalogue operations in wiki/admin/README.md with migration prerequisites linked separately.
+- Updated root/wiki/deployment/integration links and packaged README rewriting; regenerated the ZIP and verified both guides and all local/package document links.
+- Lint, types, production build/standalone preparation, and git diff --check passed. No runtime or database changes.

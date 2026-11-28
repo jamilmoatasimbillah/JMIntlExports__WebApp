@@ -14,7 +14,7 @@ Shared UI follows the `atoms`, `molecules`, `organisms`, `hooks`, and `lib` hier
 
 Private credentials remain server-only and never use `NEXT_PUBLIC_*` names. Unfiltered shopping and checkout can run without the admin database; missing category storage produces a recoverable category warning. Admin access needs the database and an operator-provisioned account.
 
-See [storefront behavior](../storefront/README.md), [connection settings](../integrations/README.md), [admin and migration operations](../admin/README.md), and [deployment setup](../deployment/README.md).
+See [storefront behavior](../storefront/README.md), [connection settings](../integrations/README.md), [admin management](../admin/README.md), [migration management](../migrations/README.md), and [deployment setup](../deployment/README.md).
 
 ## Verification
 

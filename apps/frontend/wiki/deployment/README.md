@@ -51,11 +51,11 @@ For an already uploaded source, adding `NPM_CONFIG_INCLUDE=dev` in Hostinger and
 
 ## Admin setup before deployment
 
-ISSU-5 adds `/admin/login`, local categories, and product/price/stock management. Follow [admin operations](../admin/README.md) for the private Hostinger management token, explicit store ID, PostgreSQL settings, migrations, and initial account provisioning. Set `ADMIN_ORIGIN` to the exact HTTPS origin where administrators sign in. Public catalogue fallback remains available if category storage fails.
+ISSU-5 adds `/admin/login`, local categories, and product/price/stock management. Follow [admin management](../admin/README.md) for login configuration and account provisioning, and [migration management](../migrations/README.md) for PostgreSQL schema setup and release commands. Set `ADMIN_ORIGIN` to the exact HTTPS origin where administrators sign in. Public catalogue fallback remains available if category storage fails.
 
 The current app reads `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; `DATABASE_URL` alone is not supported. Hostinger's native MySQL database is not interchangeable with PostgreSQL; use a reachable PostgreSQL service or VPS. See [Hostinger database guidance](https://www.hostinger.com/support/connecting-a-hostinger-mysql-database-to-a-node-js-application/).
 
-The database must be reachable from the deployed application; a PostgreSQL service running on a workstation is not automatically accessible to a hosted app. Apply migrations and provision the first administrator through a private terminal before using the admin area. Source archives now include migrations and admin operating instructions. Packaging does not run migrations, create accounts, or deploy changes.
+The database must be reachable from the deployed application; a PostgreSQL service running on a workstation is not automatically accessible to a hosted app. Apply migrations and provision the first administrator through a private terminal before using the admin area. Source archives include migrations and separate admin/migration operating guides. Packaging does not run migrations, create accounts, or deploy changes.
 
 From the extracted source package, with production environment variables supplied to the terminal, run this release setup before using admin:
 
@@ -69,7 +69,7 @@ npm run admin -- create --email admin@example.com
 
 Create the administrator only on initial setup; use the documented reset command for an existing account. Passwords are entered through hidden prompts. If the host does not expose a suitable interactive terminal, run the operator command from a trusted machine with a secure connection to the same production database. Web-app environment settings are not automatically inherited by unrelated local terminals; supply the same connection settings privately there.
 
-Migration status/check do not modify the database. A failing transactional migration run rolls back all pending scripts attempted in that run, while previous successful runs remain applied. Files must not contain their own transaction control or nontransactional commands. History without checksums requires reviewed `--adopt-legacy`; see the admin guide. The build and start commands do not automatically apply migrations or create accounts.
+Migration status/check do not modify the database. A failing transactional migration run rolls back all pending scripts attempted in that run, while previous successful runs remain applied. Files must not contain their own transaction control or nontransactional commands. History without checksums requires reviewed `--adopt-legacy`; see the migration guide. The build and start commands do not automatically apply migrations or create accounts.
 
 After setup, open `/admin/login` on the deployed HTTPS domain (for the configured store address, `https://jm-store.codeken.app/admin/login`). Check login/logout, product reads, and categories before making intentional live price/stock changes.
 

@@ -32,3 +32,8 @@
 
 - [x] Update root/wiki/project mappings and environment examples.
 - [x] Validate links, setup commands, and packaged documentation.
+
+## Separate operating guides
+
+- [x] Split admin and migration guides and update references.
+- [x] Verify source/package links and required checks.

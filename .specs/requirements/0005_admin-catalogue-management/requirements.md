@@ -43,3 +43,5 @@ R1–R23 are implemented and locally verified as described in progress.md. Hosti
 - R24: Provide migration create, status, check, and run commands. Validate filenames/order and checksums; report legacy unverified rows explicitly. Apply pending files transactionally and serialize competing runs. Preserve the admin migrate alias. Verify repeat runs, drift detection, transaction rollback, legacy adoption, and read-only status/check. No production schema is changed while developing this manager.
 
 - R25: Reconcile current README/wiki/project mappings and environment examples with ISSU-5. Document login URLs, PG variables (DATABASE_URL is not supported), migration lifecycle and transactional limits, admin provisioning, and exact ADMIN_ORIGIN for direct and proxy access. Check documentation links and packaged instructions; preserve historical issue records.
+
+- R26: Separate migration management from admin management, retain all operating instructions, and update current cross-links and packaged README links to the appropriate guide.

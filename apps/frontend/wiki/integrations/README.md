@@ -74,7 +74,7 @@ npm run migration:check -- --env-file ../../env_files/.env.frontend --pg-host 12
 npm run admin -- create --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
 ```
 
-For `.env.local`, use `--env-file .env.local` and omit the host override. Replace the example email with your administrator address; enter the password in the hidden terminal prompts. Log in at `/admin/login` on the configured `ADMIN_ORIGIN`. See [admin and migration operations](../admin/README.md) for generation, checksums, legacy history adoption, rollback limits, and password reset.
+For `.env.local`, use `--env-file .env.local` and omit the host override. Replace the example email with your administrator address; enter the password in the hidden terminal prompts. Log in at `/admin/login` on the configured `ADMIN_ORIGIN`. See [migration management](../migrations/README.md) for generation, checksums, legacy adoption, and rollback limits; see [admin management](../admin/README.md) for login, account creation, and password reset.
 
 ## Server implementation
 

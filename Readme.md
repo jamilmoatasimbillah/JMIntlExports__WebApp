@@ -34,7 +34,7 @@ npm run migration:check -- --env-file .env.local
 npm run admin -- create --email admin@example.com --env-file .env.local
 ```
 
-Replace the example email with your administrator address. Password entry is hidden. `migration:check` succeeds only when history is valid and no scripts are pending. Create future SQL scripts with `npm run migration:create -- add-product-notes`. A failed migration run rolls back the pending batch; previously completed runs remain applied. See [admin and migration operations](apps/frontend/wiki/admin/README.md) for transaction restrictions and legacy history adoption.
+Replace the example email with your administrator address. Password entry is hidden. `migration:check` succeeds only when history is valid and no scripts are pending. Create future SQL scripts with `npm run migration:create -- add-product-notes`. A failed migration run rolls back the pending batch; previously completed runs remain applied. See [migration management](apps/frontend/wiki/migrations/README.md) for transaction restrictions and legacy history adoption, and [admin management](apps/frontend/wiki/admin/README.md) for login and account operations.
 
 Connections currently use `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; setting `DATABASE_URL` alone has no effect. Production requires PostgreSQL reachable from the hosted application, HTTPS, the exact `ADMIN_ORIGIN`, applied migrations, and a provisioned account. Uploading the ZIP does not perform that setup.
 

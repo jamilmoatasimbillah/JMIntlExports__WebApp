@@ -21,3 +21,7 @@ Extract the runner to shared/database/migrations.ts; add scripts/migrations.ts a
 ## Documentation reconciliation
 
 Audit current root/wiki/mapping documents and environment examples; replace obsolete foundation-only claims, align admin/connection/migration instructions, validate local links and the rebuilt source package. Completed.
+
+## Separate operating guides
+
+Move schema lifecycle instructions into wiki/migrations/README.md; retain accounts/catalogue in wiki/admin/README.md, update entry points and packaged README links, then validate both document trees. Completed.

@@ -1,6 +1,7 @@
 # Frontend documentation
 
-- [Admin login, catalogue, and migration manager](admin/README.md)
+- [Admin management: login, accounts, and catalogue](admin/README.md)
+- [Migration management: schema changes and rollback](migrations/README.md)
 - [Application architecture and layering](foundation/README.md)
 - [Product catalog and quick checkout](storefront/README.md)
 - [Frontend deployment package](deployment/README.md)

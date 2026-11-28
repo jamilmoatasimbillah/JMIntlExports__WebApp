@@ -1,4 +1,4 @@
-# Admin catalogue operations (ISSU-5)
+# Admin management (ISSU-5)
 
 ## Configuration
 
@@ -33,66 +33,33 @@ There is no public registration, default password, emailed reset, or user-manage
 
 Next.js development Server Function argument logging is disabled in `next.config.mjs` so login passwords are not printed. Keep this setting when debugging authentication.
 
-## Migrations and accounts
+## Account management
 
-Run commands from `apps/frontend/` with Node.js 22 or 24 and dependencies installed:
+Before provisioning accounts, configure PostgreSQL and apply the schema using the separate [migration management guide](../migrations/README.md). Migration execution does not create an administrator account. Account commands need the source package, installed dependencies, and access to that same database; the HTTP runtime uses standalone output.
+
+Run account commands from `apps/frontend/` with Node.js 22 or 24. For local host commands using the Compose environment:
 
 ```sh
-npm run migration:run -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
 npm run admin -- create --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+npm run admin -- reset --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+npm run admin -- cleanup --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
 ```
 
-Replace the example email with the intended administrator address. The account command prompts twice for a hidden password of 12–256 characters. Do not put passwords in shell arguments or files. `--pg-host` is optional; use it only to override a container service hostname when running the command on your workstation. Existing environment variables take precedence over values loaded from `--env-file`.
+For direct Next.js configuration, use `--env-file .env.local` and omit the host override. Existing process environment variables take precedence over loaded file values; `--pg-host` explicitly overrides either source.
 
-On a deployed server, supply its configured database environment and omit the local env-file and host override:
+On a deployed server, supply its database environment and omit the local env-file and host override:
 
 ```sh
-npm run migration:run
-npm run migration:check
 npm run admin -- create --email admin@example.com
 npm run admin -- reset --email admin@example.com
 npm run admin -- cleanup
 ```
 
-`create` refuses duplicate emails. `reset` requires an existing account and revokes all its sessions in the same transaction. `cleanup` removes expired sessions and login-attempt records older than one day; run it as an operator as needed. Creation receipts intentionally survive cleanup to prevent accidental duplicate product creation.
+Replace the example email with the intended administrator address. Run `create` only for a new account; it refuses duplicate emails. Creation and reset prompt twice for a hidden password of 12–256 characters. Never put passwords in command arguments or files. `reset` requires an existing account and revokes all its sessions in the same transaction.
 
-Migrations are SQL files under `migrations/`, recorded in `app_migrations`, serialized with an advisory lock, and applied transactionally. Re-running `migrate` skips applied files. Migration 0001 creates only the admin/category tables and indexes; it does not change existing business data. There is no automatic down migration: back up the database before production changes and use a reviewed forward correction or restore. Removing these tables would remove admin access and category assignments. Provisioning and migration commands need the source package and installed dependencies; the HTTP runtime uses standalone output.
+`cleanup` removes expired sessions and login-attempt records older than one day; run it as an operator as needed. Creation receipts intentionally survive cleanup to prevent accidental duplicate product creation. The `admin migrate` compatibility alias is documented with the [migration commands](../migrations/README.md#commands).
 
-A local database on a workstation is not automatically reachable from a remote hosting service. Provision database connectivity separately before deploying admin features. No remote infrastructure or production accounts were changed as part of ISSU-5 implementation.
-
-## Migration manager
-
-Use the dedicated manager from `apps/frontend/` (or the extracted source package):
-
-```sh
-npm run migration:create -- add-product-notes
-npm run migration:status
-npm run migration:check
-npm run migration:run
-```
-
-`create` generates the next numbered SQL file without needing a database. Edit and review that file before running it. The manager owns the transaction: do not put BEGIN/COMMIT/ROLLBACK or nontransactional operations such as CREATE INDEX CONCURRENTLY inside a migration. It does not infer schema changes from entity classes.
-
-`status` reports pending/applied files and any history integrity problems without changing the database. `check` also exits unsuccessfully when migrations are pending, making it suitable for a deployment readiness check. `run` applies pending files once, under an advisory lock, and records each SHA-256 checksum. All pending files in a run share a transaction; failure rolls back that entire run. Scripts applied by earlier successful runs remain applied. Repeating a successful run does nothing. Edited, missing, duplicate-version, or out-of-order history blocks execution. Keep applied files unchanged and add a new numbered migration for corrections.
-
-Pass connection options after `--` when needed, for example:
-
-```sh
-npm run migration:status -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
-npm run migration:run -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
-```
-
-The older `npm run admin -- migrate` command remains an alias using the same manager. A database initialized with the earlier runner has no recorded checksums; status calls these rows `unverified`. Review those files against the original deployed versions before explicitly adopting their current contents:
-
-```sh
-npm run migration:run -- --adopt-legacy
-```
-
-Adoption records the reviewed current file checksums; it cannot prove the original historical SQL. The command also applies any pending files. Status and check never silently adopt history. There is no automatic destructive rollback or startup schema synchronization. Run migrations as a controlled release step before serving the new app version; generating files alone does not configure production PostgreSQL or create an admin account.
-
-Concurrent `create` commands use an exclusive `.create-lock` file. If a command crashes and leaves that file behind, first confirm no generator is still running, then remove the stale lock and retry. Concurrent database migration runs use the existing advisory lock and bounded database timeouts; a timed-out waiting command can be rerun after the other run finishes.
-
-The manager's disposable-database checks can be run with `MIGRATION_TEST_DATABASE=1`, a database named exactly `issu5_migrations_test`, and its connection variables using `node --conditions=react-server --import tsx --test tests/migrations.test.ts`. Those tests intentionally create/drop test tables and test failed migrations; do not use application data.
+A local workstation database is not automatically reachable from a hosted application. Complete database setup before using admin access. No production accounts are provisioned by source packaging or application startup.
 
 ## Catalogue behavior
 

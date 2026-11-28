@@ -59,7 +59,8 @@ try {
   writeFileSync(
     path.join(stage, "README.md"),
     readFileSync(path.join(appDirectory, "wiki/deployment/README.md"), "utf8")
-      .replace("../admin/README.md", "wiki/admin/README.md"),
+      .replace("../admin/README.md", "wiki/admin/README.md")
+      .replace("../migrations/README.md", "wiki/migrations/README.md"),
   );
   execFileSync("zip", ["-qr", path.join(temporaryDirectory, "upload.zip"), "."], {
     cwd: stage,
