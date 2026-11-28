@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { safeListReturn } from "@/shared/utils/admin-table";
+import { useUnsavedChanges } from "@/shared/hooks/useUnsavedChanges";
 import type { ProductDraft } from "@/shared/database/drafts";
 import { createProductSchema } from "@/shared/types/admin";
 import type { PictureBatchResult } from "@/features/admin/image-useLogic";
@@ -18,6 +20,7 @@ import {
 
 export function useDraftLogic(initial: ProductDraft) {
   const router = useRouter();
+  const search = useSearchParams();
   const [draft, setDraft] = useState(initial);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -32,6 +35,7 @@ export function useDraftLogic(initial: ProductDraft) {
     },
   });
   const dirty = form.formState.isDirty;
+  useUnsavedChanges(dirty);
   async function run(work: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
@@ -159,7 +163,10 @@ export function useDraftLogic(initial: ProductDraft) {
         setMessage(publication.imageError);
         return;
       }
-      router.replace(`/admin/products/${publication.productId}`);
+      const returnTo = safeListReturn(search.get("returnTo"));
+      router.replace(
+        `/admin/products/${publication.productId}?returnTo=${encodeURIComponent(returnTo)}`,
+      );
       router.refresh();
     });
   return {

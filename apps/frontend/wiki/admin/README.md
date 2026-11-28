@@ -125,3 +125,13 @@ Apply migration `0004_variant_stock_snapshots.sql` before deploying this version
 Physical products require enabled stock tracking and a known sufficient quantity to order from this application. Set the actual quantity and enable tracking in the product's variant editor; publishing alone does not make stock available. Unknown and untracked physical stock block checkout. Digital products retain their provider-defined tracking behavior.
 
 Public commerce requests have database-backed global budgets (120 availability checks and 20 checkout attempts per minute). Checkout validates the browser Origin against `ADMIN_ORIGIN`; retain that setting for the storefront origin. Return URLs still use the configured HTTPS `HOSTINGER_STORE_URL`.
+
+## Admin tables and navigation (ISSU-6)
+
+Products has separate Catalogue and Drafts & publication follow-up views. Catalogue search/status/page state and draft name/state/page state are kept in the URL; opening a record and returning to Products preserves that context. Drafts are queried in pages of 25 and classified using durable publication receipts, including uncertain creation without a known product ID. A recovery record is not another unpublished product. Draft editors block fresh publication when a receipt needs reconciliation.
+
+The catalogue uses provider pagination/default order. Listed variant counts, prices, and stock summaries are explicitly partial where completeness cannot be established; open the product for all variants. Stock summaries distinguish tracked zero, positive, unknown, invalid, and untracked quantities and never add different SKUs into one stock balance. Price ranges are separate per currency.
+
+Categories uses full-collection name/slug search and name sorting before pages of 25. Its counts are local membership links, not published-product totals. Edit/create dialogs support field validation, Cancel, Escape, and focus restoration. Delete retains its confirmation and never deletes a product.
+
+Product detail keeps metadata, category, picture, and variant saves separate. Pricing & inventory is a read-only comparison table; Edit opens one variant form with currency-aware validation. Unknown quantities are blank rather than zero. Unsaved forms warn on ordinary in-app link navigation and browser close when supported; browser history navigation and forced termination cannot always be intercepted. Mobile tables retain horizontal scrolling for comparisons, and the navigation rail becomes a modal menu.

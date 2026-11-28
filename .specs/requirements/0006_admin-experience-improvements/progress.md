@@ -47,3 +47,13 @@
 - Storefront now uses the application API and keeps duplicate/uncertain checkout attempts under the same receipt. Admin stock saves refresh availability and distinguish remote save from local-refresh failures. Unknown edit quantities no longer default to zero.
 - Passed lint, typecheck, production build, diff checks, and 28 automated tests; three opt-in database suites skipped in the default run. A focused lock-overlap test verifies the application concurrency contract, not final hosted-payment stock enforcement.
 - No live stock changes, checkout creation, payment, deployment, or production migration performed. Provider atomic last-unit enforcement remains unverified.
+
+## Implementation checkpoint 2 — admin tables and editors
+
+- Stock checkpoint committed as `9a36dd2`. Migration 0004 applied to disposable PostgreSQL only; the existing opt-in admin database suite passed (29 tests passed in that run, two unrelated opt-in suites skipped).
+- Added a shared semantic DataTable and pagination, desktop navigation rail/mobile modal navigation, independent catalogue/drafts views, URL-backed list context, bounded receipt-aware draft summaries, and searchable/sortable category tables.
+- Added variant comparison and a focused validated editor, explicit unknown-stock fields, snapshot check times, dirty-form protection, scoped saves, and safe return links.
+- Browser-tested disposable fixture drafts/categories: sign-in, draft pagination, detail/back context, category search, edit dialog Escape/focus restoration, and navigation. Checked responsive widths 360/768/1440 with table overflow contained; no live commerce credentials enabled in preview.
+- Browser inspection exposed a receipt-only publication state that the old draft detail treated as private. Updated detail reads to recover known remote IDs from complete receipts and block fresh publication on uncertain receipts. Server publication safeguards remain intact.
+- Isolated PostgreSQL stock/draft suite passed: persistence, zero/null/untracked handling, refresh failures retaining successful timestamps, lock overlap, receipt classification, literal name search, and 25-row pagination/counts.
+- Full validation and final limitations will be recorded after review.

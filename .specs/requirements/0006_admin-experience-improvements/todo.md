@@ -11,13 +11,13 @@
 
 ## Application implementation — active
 
-- [ ] Read applicable installed Next.js guides; verify provider list completeness and publication receipt contracts.
-- [ ] Build shared semantic table UI and responsive admin navigation.
-- [ ] Implement catalogue/drafts views, validated URL state, independent error handling, and scoped pagination.
-- [ ] Add bounded local draft summaries with receipt-aware states and matching counts.
-- [ ] Convert categories to searchable, sortable, paginated rows with focused forms.
-- [ ] Add variant comparison and focused editor; retain exact currency and stock safeguards.
-- [ ] Reorganize detail sections, dirty-state warnings, independent saves, and picture/publication recovery feedback.
+- [x] Read applicable installed Next.js guides; verify provider list completeness and publication receipt contracts.
+- [x] Build shared semantic table UI and responsive admin navigation.
+- [x] Implement catalogue/drafts views, validated URL state, independent error handling, and scoped pagination.
+- [x] Add bounded local draft summaries with receipt-aware states and matching counts.
+- [x] Convert categories to searchable, sortable, paginated rows with focused forms.
+- [x] Add variant comparison and focused editor; retain exact currency and stock safeguards.
+- [x] Reorganize detail sections, dirty-state warnings, independent saves, and picture/publication recovery feedback.
 - [x] Add a forward-only variant stock snapshot migration and freshness/concurrency-safe persistence.
 - [x] Implement a server-only availability service and GET /api/stock/availability with public visibility checks and safe failure states.
 - [x] Implement POST /api/checkout with immediate server stock validation, trusted callbacks, and origin/rate controls.

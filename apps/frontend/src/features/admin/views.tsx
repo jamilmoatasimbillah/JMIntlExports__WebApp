@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { listDrafts } from "@/shared/database/drafts";
 import { DraftEditor } from "@/features/admin/components/DraftEditor";
 import { currentAdmin, requireAdminPage } from "@/shared/auth/session";
 import { StorefrontApi } from "@/shared/api/storefront.api";
@@ -33,9 +32,7 @@ export async function AdminLayout({ children }: { children: React.ReactNode }) {
 export async function ProductsView() {
   await requireAdminPage();
 
-  const drafts = await listDrafts();
-
-  return <Products drafts={drafts} />;
+  return <Products />;
 }
 
 export async function CategoriesView() {

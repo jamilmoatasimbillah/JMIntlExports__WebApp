@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { AdminBackLink } from "@/features/admin/components/AdminBackLink";
+
 import { Button } from "@/shared/ui/atoms/Button";
 import { Input, inputClass } from "@/shared/ui/atoms/Input";
 import { useCreateLogic } from "@/features/admin/useLogic";
@@ -18,9 +20,7 @@ export function CreateProduct({
 
   return (
     <main className="max-w-2xl">
-      <Link href="/admin/products" className="text-sm underline">
-        ← Products
-      </Link>
+      <AdminBackLink />
       <h1 className="mt-5 font-serif text-4xl">New physical product</h1>
       <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
         Save a private draft first. Add pictures and review the details before

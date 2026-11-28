@@ -34,6 +34,7 @@ import {
   saveDraftImage,
   setDraftPrimary,
   removeDraftPicture,
+  listDraftSummaries,
 } from "@/shared/database/drafts";
 import { publishDraft } from "@/shared/database/publish-draft";
 import { validateImage } from "@/shared/utils/product-image";
@@ -131,6 +132,20 @@ export async function productsAction(input: unknown) {
       .parse(input);
 
     return getAdminCatalogueApi().list(values.page, values.q, values.status);
+  });
+}
+
+export async function draftsAction(input: unknown) {
+  return result(async () => {
+    await requireAdmin();
+    const values = z
+      .object({
+        q: z.string().max(200),
+        page: z.number().int().min(1).max(10000),
+        state: z.enum(["all", "private", "review", "live"]),
+      })
+      .parse(input);
+    return listDraftSummaries(values);
   });
 }
 
@@ -328,7 +343,8 @@ export async function updateVariantAction(
     try {
       await checkAvailability({ variantId: values.id, quantity: 1 });
     } catch {
-      stockWarning = "Variant saved in Hostinger. Local availability could not be refreshed; reload and retry the availability check without repeating the save.";
+      stockWarning =
+        "Variant saved in Hostinger. Local availability could not be refreshed; reload and retry the availability check without repeating the save.";
     }
     const stock = await readProductStock(id).catch(() => []);
 

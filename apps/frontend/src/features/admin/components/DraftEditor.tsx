@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { AdminBackLink } from "@/features/admin/components/AdminBackLink";
+
 import type { ProductDraft } from "@/shared/database/drafts";
 import { Button } from "@/shared/ui/atoms/Button";
 import { Input, inputClass } from "@/shared/ui/atoms/Input";
@@ -10,13 +12,17 @@ import { useDraftLogic } from "@/features/admin/draft-useLogic";
 
 export function DraftEditor({ initial }: { initial: ProductDraft }) {
   const logic = useDraftLogic(initial);
+  const needsReview =
+    logic.draft.publication_started && !logic.draft.product_id;
   return (
     <main>
-      <Link href="/admin/products" className="text-sm underline">
-        ← Products
-      </Link>
+      <AdminBackLink />
       <h1 className="mt-5 font-serif text-4xl">
-        {logic.draft.product_id ? "Publication follow-up" : "Unpublished draft"}
+        {needsReview
+          ? "Publication needs review"
+          : logic.draft.product_id
+            ? "Publication follow-up"
+            : "Unpublished draft"}
       </h1>
       <p className="mt-3 text-sm text-stone-600">
         {logic.draft.product_id
@@ -38,7 +44,7 @@ export function DraftEditor({ initial }: { initial: ProductDraft }) {
           Open published product and review pictures
         </Link>
       )}
-      {!logic.draft.product_id && (
+      {!logic.draft.product_id && !needsReview && (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <form
             onSubmit={logic.save}
@@ -140,6 +146,16 @@ export function DraftEditor({ initial }: { initial: ProductDraft }) {
           ))}
         </ul>
       )}
+      {needsReview && (
+        <p
+          role="alert"
+          className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6"
+        >
+          Publication may already have reached Hostinger. Review the catalogue
+          and reconcile this draft with the site operator before publishing
+          another copy. Editing and fresh publication are blocked.
+        </p>
+      )}
       <section className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6">
         <h2 className="font-serif text-2xl">
           {logic.draft.product_id
@@ -154,14 +170,16 @@ export function DraftEditor({ initial }: { initial: ProductDraft }) {
         <Button
           className="mt-5"
           type="button"
-          disabled={logic.pending}
+          disabled={logic.pending || needsReview}
           onClick={logic.publish}
         >
           {logic.pending
             ? "Working…"
             : logic.draft.product_id
               ? "Retry picture attachment"
-              : "Publish product"}
+              : needsReview
+                ? "Review required before publishing"
+                : "Publish product"}
         </Button>
       </section>
     </main>

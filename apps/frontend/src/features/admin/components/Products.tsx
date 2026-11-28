@@ -2,192 +2,309 @@
 
 import Link from "next/link";
 
-import type { ProductDraft } from "@/shared/database/drafts";
 import { Button } from "@/shared/ui/atoms/Button";
 import { Input, inputClass } from "@/shared/ui/atoms/Input";
+import {
+  DataTable,
+  TablePagination,
+  type TableColumn,
+} from "@/shared/ui/organisms/DataTable";
+import type { AdminProduct } from "@/shared/types/admin";
+import type { DraftSummary } from "@/shared/database/drafts";
+import { productPrices, productStock } from "@/shared/utils/admin-table";
 import { safeImageUrl } from "@/shared/utils/storefront";
-import { displayUnits } from "@/shared/utils/admin-catalogue";
-import { useProductsLogic } from "@/features/admin/useLogic";
+import { useProductsTableLogic } from "@/features/admin/table-useLogic";
 
-export function Products({ drafts }: { drafts: ProductDraft[] }) {
-  const logic = useProductsLogic();
+export function Products() {
+  const logic = useProductsTableLogic();
+  const draftView = logic.query.view === "drafts";
+  const returnTo = encodeURIComponent(logic.href);
+  const data = draftView ? logic.drafts : logic.catalogue;
+  const catalogueColumns: TableColumn<AdminProduct>[] = [
+    {
+      id: "product",
+      label: "Product",
+      render: (product) => (
+        <div className="flex min-w-52 items-start gap-3">
+          {safeImageUrl(product.thumbnail ?? null) && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={safeImageUrl(product.thumbnail ?? null)}
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded object-cover"
+            />
+          )}
+          <div>
+            <Link
+              className="font-semibold text-[#244b3f] underline-offset-4 hover:underline"
+              href={`/admin/products/${product.id}?returnTo=${returnTo}`}
+            >
+              {product.title}
+            </Link>
+            <p className="mt-1 max-w-64 break-all text-xs text-stone-400">
+              {product.id}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      label: "Status",
+      render: (product) => (
+        <span className="whitespace-nowrap capitalize">{product.status}</span>
+      ),
+    },
+    {
+      id: "type",
+      label: "Type",
+      render: (product) => <span className="capitalize">{product.type}</span>,
+    },
+    {
+      id: "variants",
+      label: "Listed variants",
+      numeric: true,
+      render: (product) => product.variants?.length ?? "Unknown",
+    },
+    {
+      id: "price",
+      label: "Price",
+      numeric: true,
+      render: (product) =>
+        productPrices(product)
+          .map((value) => (
+            <p key={value} className="whitespace-nowrap">
+              {value}
+            </p>
+          ))
+          .concat(
+            productPrices(product).length
+              ? []
+              : [<span key="missing">Unavailable</span>],
+          ),
+    },
+    {
+      id: "stock",
+      label: "Stock · listed variants",
+      render: (product) =>
+        productStock(product).map((value) => (
+          <p key={value} className="whitespace-nowrap text-xs leading-5">
+            {value}
+          </p>
+        )),
+    },
+    {
+      id: "action",
+      label: "Action",
+      render: (product) => (
+        <Link
+          href={`/admin/products/${product.id}?returnTo=${returnTo}`}
+          className="inline-flex min-h-6 items-center text-[#244b3f] underline"
+          aria-label={`Manage ${product.title}`}
+        >
+          Manage
+        </Link>
+      ),
+    },
+  ];
+  const draftColumns: TableColumn<DraftSummary>[] = [
+    {
+      id: "name",
+      label: "Product",
+      render: (draft) => (
+        <div className="min-w-48">
+          <Link
+            className="font-semibold text-[#244b3f]"
+            href={`/admin/drafts/${draft.id}?returnTo=${returnTo}`}
+          >
+            {draft.name}
+          </Link>
+          <p className="mt-1 break-all text-xs text-stone-400">{draft.id}</p>
+        </div>
+      ),
+    },
+    {
+      id: "state",
+      label: "Publication state",
+      render: (draft) => (
+        <span className="whitespace-nowrap">
+          {draft.state === "private"
+            ? "Private draft"
+            : draft.state === "live"
+              ? "Live · picture follow-up"
+              : "Publication needs review"}
+        </span>
+      ),
+    },
+    {
+      id: "price",
+      label: "Initial price",
+      numeric: true,
+      render: (draft) => (
+        <span className="whitespace-nowrap">
+          {draft.currency.toUpperCase()} {draft.price}
+        </span>
+      ),
+    },
+    {
+      id: "pictures",
+      label: "Pictures",
+      numeric: true,
+      render: (draft) => `${draft.pictures} saved · ${draft.attached} attached`,
+    },
+    {
+      id: "action",
+      label: "Action",
+      render: (draft) => (
+        <Link
+          href={`/admin/drafts/${draft.id}?returnTo=${returnTo}`}
+          className="whitespace-nowrap text-[#244b3f] underline"
+        >
+          {draft.state === "private" ? "Edit draft" : "Review publication"}
+        </Link>
+      ),
+    },
+  ];
+  const footer = data && (
+    <TablePagination
+      page={logic.query.page}
+      pageSize={data.meta.per_page}
+      total={data.meta.total}
+      change={(page) => logic.update({ page })}
+      disabled={logic.loading}
+    />
+  );
+  const empty = (
+    <div className="space-y-2">
+      <p>
+        {logic.query.q || logic.query.status || logic.query.draftState !== "all"
+          ? "No matching records."
+          : draftView
+            ? "No private drafts or publication follow-up."
+            : "No catalogue products yet."}
+      </p>
+      <button type="button" onClick={logic.clear} className="underline">
+        Clear filters
+      </button>
+      <Link
+        className="ml-4 text-[#244b3f] underline"
+        href="/admin/products/new"
+      >
+        Create a product draft
+      </Link>
+    </div>
+  );
 
   return (
-    <main>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <main className="min-w-0">
+      <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-4xl">Products</h1>
-          <p className="mt-3 text-sm text-stone-600">
-            Manage the collection, variant prices, and available stock.
+          <h1 className="text-2xl font-semibold tracking-tight">Products</h1>
+          <p className="mt-2 text-sm text-stone-500">
+            Manage your catalogue, prices and stock.
           </p>
         </div>
         <Link
           href="/admin/products/new"
-          className="rounded-full bg-[#244b3f] px-6 py-3 text-sm font-semibold text-white"
+          className="rounded-lg bg-[#244b3f] px-4 py-3 text-sm font-semibold text-white"
         >
           New physical product
         </Link>
       </div>
-
-      {drafts.length > 0 && (
-        <section aria-labelledby="drafts-title" className="mt-8 space-y-3">
-          <h2 id="drafts-title" className="font-serif text-2xl">
-            Local drafts & publication follow-up
-          </h2>
-          {drafts.map((draft) => (
-            <article
-              key={draft.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5"
-            >
-              <div>
-                <h3 className="font-semibold">{draft.name}</h3>
-                <p className="mt-1 text-sm text-stone-500">
-                  {draft.product_id
-                    ? "Published · picture needs review"
-                    : "Unpublished · visible only to administrators"}
-                </p>
-              </div>
-              <Link
-                href={`/admin/drafts/${draft.id}`}
-                className="text-sm underline"
-              >
-                {draft.product_id ? "Review publication" : "Edit draft"}
-              </Link>
-            </article>
-          ))}
-        </section>
-      )}
-
+      <div
+        role="group"
+        aria-label="Product views"
+        className="mb-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3 text-sm"
+      >
+        {[
+          { view: "catalogue", label: "Catalogue" },
+          { view: "drafts", label: "Drafts & publication follow-up" },
+        ].map((item) => (
+          <button
+            key={item.view}
+            type="button"
+            aria-pressed={logic.query.view === item.view}
+            onClick={() => logic.switchView(item.view)}
+            className="rounded-lg px-4 py-2 font-medium text-stone-500 aria-pressed:bg-[#e7eee9] aria-pressed:text-[#244b3f]"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <form
         onSubmit={logic.submit}
-        className="my-8 flex flex-wrap items-end gap-4"
+        className="mb-4 flex flex-wrap items-end gap-3"
       >
-        <label className="min-w-48 flex-1 text-sm font-semibold">
-          Search name or SKU
-          <Input {...logic.form.register("q")} maxLength={200} />
+        <label className="min-w-44 flex-1 text-xs font-medium text-stone-600">
+          {draftView ? "Search draft name" : "Search name or SKU"}
+          <Input maxLength={200} {...logic.form.register("q")} />
         </label>
-        <label className="text-sm font-semibold">
-          Status
-          <select className={inputClass} {...logic.form.register("status")}>
-            <option value="">All statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
-          </select>
-        </label>
-        <Button disabled={logic.loading}>Search</Button>
-      </form>
-
-      {logic.loading && <p role="status">Loading products…</p>}
-      {logic.error && (
-        <div
-          role="alert"
-          className="my-5 rounded-xl bg-red-50 p-4 text-sm text-red-800"
-        >
-          {logic.error}
-          <button
-            type="button"
-            onClick={logic.retry}
-            className="ml-3 underline"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      {!logic.loading && !logic.error && logic.data?.data.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-stone-300 p-10">
-          No products match your search.
-        </p>
-      )}
-      {!logic.loading &&
-        !logic.error &&
-        logic.data?.data.map((product) => (
-          <article
-            key={product.id}
-            className="mb-4 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-stone-200 bg-white p-6"
-          >
-            <div className="flex items-start gap-4">
-              {safeImageUrl(product.thumbnail ?? null) && (
-                // Provider images have dynamic CDN hosts; keep the existing storefront image policy.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={safeImageUrl(product.thumbnail ?? null)}
-                  alt=""
-                  width={64}
-                  height={64}
-                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                />
-              )}
-              <div>
-                <Link
-                  href={`/admin/products/${product.id}`}
-                  className="text-lg font-semibold underline underline-offset-4"
-                >
-                  {product.title}
-                </Link>
-                <p className="mt-2 text-sm text-stone-500">
-                  {product.status} · {product.type}
-                </p>
-                <ul className="mt-3 space-y-1 text-sm text-stone-600">
-                  {product.variants?.map((variant) => (
-                    <li key={variant.id}>
-                      {variant.sku || variant.title || "Default variant"} ·{" "}
-                      {variant.prices
-                        .map(
-                          (price) =>
-                            `${price.currency_code.toUpperCase()} ${displayUnits(price.sale_amount ?? price.amount, price.currency_code)}`,
-                        )
-                        .join(" / ")}{" "}
-                      ·{" "}
-                      {variant.manage_inventory
-                        ? `${variant.inventory_quantity ?? 0} in stock`
-                        : "Stock untracked"}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <Link
-              href={`/admin/products/${product.id}`}
-              className="text-sm font-semibold text-[#244b3f] underline"
+        {draftView ? (
+          <label className="text-xs font-medium text-stone-600">
+            Publication state
+            <select
+              className={inputClass}
+              {...logic.form.register("draftState")}
             >
-              Manage product →
-            </Link>
-          </article>
-        ))}
-
-      {logic.data && !logic.loading && !logic.error && (
-        <nav
-          aria-label="Product pages"
-          className="mt-6 flex items-center justify-between text-sm"
+              <option value="all">All states</option>
+              <option value="private">Private drafts</option>
+              <option value="review">Publication needs review</option>
+              <option value="live">Live picture follow-up</option>
+            </select>
+          </label>
+        ) : (
+          <label className="text-xs font-medium text-stone-600">
+            Status
+            <select className={inputClass} {...logic.form.register("status")}>
+              <option value="">All statuses</option>
+              <option value="published">Published</option>
+              <option value="draft">Hostinger draft</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
+        )}
+        <Button className="rounded-lg" disabled={logic.loading}>
+          Search
+        </Button>
+        <button
+          type="button"
+          onClick={logic.clear}
+          className="min-h-12 px-2 text-sm underline"
         >
-          <button
-            type="button"
-            disabled={logic.filter.page <= 1}
-            onClick={() => logic.page(logic.filter.page - 1)}
-            className="underline disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span>
-            Page {logic.filter.page} of{" "}
-            {Math.max(
-              1,
-              Math.ceil(logic.data.meta.total / logic.data.meta.per_page),
-            )}
-          </span>
-          <button
-            type="button"
-            disabled={
-              logic.filter.page * logic.data.meta.per_page >=
-              logic.data.meta.total
-            }
-            onClick={() => logic.page(logic.filter.page + 1)}
-            className="underline disabled:opacity-40"
-          >
-            Next
-          </button>
-        </nav>
+          Clear filters
+        </button>
+      </form>
+      <p className="mb-4 text-xs leading-5 text-stone-500">
+        {draftView
+          ? "Private drafts are separate from Hostinger draft-status products. Initial prices are not current live prices."
+          : "Price and stock summaries reflect listed variants and may be partial. Open a product for all options and confirmed stock. Untracked physical stock cannot be ordered."}
+      </p>
+      {draftView ? (
+        <DataTable
+          label="Drafts and publication follow-up"
+          columns={draftColumns}
+          rows={logic.drafts?.data ?? []}
+          rowId={(row) => row.id}
+          loading={logic.loading}
+          error={logic.error}
+          retry={logic.retry}
+          empty={empty}
+          footer={footer}
+        />
+      ) : (
+        <DataTable
+          label="Product catalogue"
+          columns={catalogueColumns}
+          rows={logic.catalogue?.data ?? []}
+          rowId={(row) => row.id}
+          loading={logic.loading}
+          error={logic.error}
+          retry={logic.retry}
+          empty={empty}
+          footer={footer}
+        />
       )}
     </main>
   );
