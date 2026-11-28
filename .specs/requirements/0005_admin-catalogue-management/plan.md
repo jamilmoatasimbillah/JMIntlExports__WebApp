@@ -41,3 +41,7 @@ Inspect the running Docker configuration against source, rebuild only the fronte
 ## Startup connection diagnostics
 
 Use Next.js instrumentation.register with a Node.js/runtime guard. Share a small diagnostic runner with injected probes for outcome/redaction tests; concrete probes use the existing PostgreSQL pool and BaseApi providers. Add a lightweight public metadata probe, document messages/limitations, verify tests/lint/types/build and local container startup, then regenerate the source package.
+
+## Closure
+
+Completed on 2026-11-28 at the user's request. All implementation/follow-up work and local checks are complete. Added issue.md and pull-request.md as the complementary handoff documents. Production deployment and provisioning remain separate operational work.

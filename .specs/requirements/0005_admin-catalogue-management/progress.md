@@ -120,3 +120,9 @@ Started multi-picture drafts, batch selection, and public customer galleries. Re
 - Tests passed: 24 passed, three opt-in database suites skipped. New tests exercise parallel independent outcomes, synchronous/asynchronous failures, all-services-down behavior, and secret redaction. Lint, strict types, production build and source packaging passed.
 - Rebuilt/restarted the local frontend and observed connected messages for all three services. Reads only; no migrations or remote catalogue writes. Production hosting has not been deployed.
 - Documented messages/limits and clarified that Hostinger hosting still requires management credentials for custom admin writes, while public catalogue/checkout do not. Preserved the unrelated local Nginx edit.
+
+## Issue closure — 2026-11-28
+
+- User requested completion and complementary files. Marked ISSU-5 completed in the central tracker and reconciled spec/requirements/plan/todo acceptance status.
+- Added issue.md and pull-request.md summarizing the final scope, verification evidence, release requirements, and remaining operational work.
+- Closure changes are documentation only; prior implementation validation remains applicable. Checked local closure-document links and git diff --check. Preserved the pre-existing package.json version edit outside this commit.

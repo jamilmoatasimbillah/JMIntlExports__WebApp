@@ -104,3 +104,7 @@ The public storefront must load gallery images only from the public sales-channe
 ## Startup connection diagnostics
 
 Log read-only connectivity results for PostgreSQL, the public Hostinger sales channel, and Hostinger catalogue management when each Node.js server starts. Failures must be visible without stopping the public server. Never print connection settings, credentials, raw provider errors, or response data; do not probe unrelated infrastructure or perform writes.
+
+## Closure
+
+Completed at the user's request on 2026-11-28. Implementation and local verification are complete, including subsequent migration management, multiple pictures, explicit publication, customer gallery, and startup diagnostics. See [issue summary](issue.md), [pull request description](pull-request.md), and [verification record](progress.md). Production deployment, database release setup, real administrator provisioning, and live payment verification remain separate operational work.

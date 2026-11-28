@@ -16,7 +16,7 @@
 - [x] Run lint, types, production build, and git diff --check.
 - [x] Document setup/operations/limitations and update acceptance status.
 
-## Separate operational work
+## Deferred operational work (outside completed implementation scope)
 
 - [ ] Review and deploy the application when requested.
 - [ ] Configure reachable production PostgreSQL, apply migrations, and provision the real administrator using the documented hidden-password command.
@@ -65,3 +65,9 @@
 - [x] Implement read-only startup probes with safe independent result logging.
 - [x] Verify success/failure isolation and secret redaction; run required checks.
 - [x] Update operating documentation/package and verify local startup logs.
+
+## Closure
+
+- [x] Mark ISSU-5 completed at the user's request on 2026-11-28.
+- [x] Generate issue summary and pull request description.
+- [x] Validate closure documentation and commit it separately from unrelated local edits.

@@ -53,3 +53,7 @@ R1–R23 are implemented and locally verified as described in progress.md. Hosti
 - R30: Render an accessible customer gallery from public-channel images with safe deduplicated URLs, main-first order, thumbnails, previous/next and keyboard controls, count feedback, and missing/broken-image fallbacks. Category filtering and checkout continue to work; private/management-only images never feed the public gallery.
 
 - R31: At Node.js runtime startup, independently check PostgreSQL with SELECT 1, public-channel metadata, and authenticated catalogue reads. Log success or sanitized failure/configuration guidance per service. Checks use existing connection/request timeouts, run in parallel, and do not abort startup, mutate data, run during production builds, or expose secrets. Document that startup connectivity does not verify schema readiness or continuous health.
+
+## Acceptance status
+
+R1–R31 are implemented and locally verified; ISSU-5 was closed at the user's request on 2026-11-28. Verification evidence and provider limitations are recorded in progress.md. Production deployment and provisioning are separate operations, not implied by issue closure.
