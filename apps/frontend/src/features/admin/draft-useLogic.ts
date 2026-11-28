@@ -7,7 +7,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import type { ProductDraft } from "@/shared/database/drafts";
 import { createProductSchema } from "@/shared/types/admin";
+import type { PictureBatchResult } from "@/features/admin/image-useLogic";
 import {
+  draftAction,
+  manageDraftPictureAction,
   saveDraftAction,
   uploadDraftImageAction,
   publishDraftAction,
@@ -58,26 +61,63 @@ export function useDraftLogic(initial: ProductDraft) {
         setMessage("Draft details saved. Product is still unpublished.");
       }),
     )(event);
-  async function upload(file: File) {
-    let success = false;
+  async function upload(files: File[]): Promise<PictureBatchResult> {
+    const outcome: PictureBatchResult = { completed: 0 };
     await run(async () => {
-      const data = new FormData();
-      data.set("picture", file);
-      const result = await uploadDraftImageAction(
+      let latest = draft;
+      for (const file of files) {
+        const data = new FormData();
+        data.set("picture", file);
+        try {
+          const result = await uploadDraftImageAction(
+            latest.id,
+            latest.revision,
+            data,
+          );
+          if (!result.ok) {
+            setMessage(`${outcome.completed} pictures saved. ${result.error}`);
+            outcome.needsReview = result.requiresReview;
+            return;
+          }
+          latest = result.data;
+          setDraft(latest);
+          outcome.completed++;
+        } catch {
+          outcome.needsReview = true;
+          setMessage(
+            "Picture save could not be confirmed. Reload and review saved pictures before retrying.",
+          );
+          return;
+        }
+      }
+      setMessage(`${outcome.completed} draft pictures saved privately.`);
+    });
+    return outcome;
+  }
+  const managePicture = (imageId: string, operation: "primary" | "remove") =>
+    run(async () => {
+      if (
+        operation === "remove" &&
+        !window.confirm("Remove this picture from the private draft?")
+      )
+        return;
+      const result = await manageDraftPictureAction(
         draft.id,
         draft.revision,
-        data,
+        imageId,
+        operation,
       );
       if (!result.ok) {
         setMessage(result.error);
         return;
       }
       setDraft(result.data);
-      setMessage("Draft picture saved privately.");
-      success = true;
+      setMessage(
+        operation === "primary"
+          ? "Main picture updated."
+          : "Draft picture removed.",
+      );
     });
-    return success;
-  }
   const publish = () =>
     run(async () => {
       if (dirty) {
@@ -86,25 +126,50 @@ export function useDraftLogic(initial: ProductDraft) {
       }
       if (
         !window.confirm(
-          "Publish this product now? It becomes public immediately. Its saved picture will attach just after creation.",
+          "Publish this product now? It becomes public immediately. Its saved pictures will attach just after creation.",
         )
       )
         return;
-      const result = await publishDraftAction(draft.id, draft.revision);
+      let result = await publishDraftAction(draft.id, draft.revision);
+      while (
+        result.ok &&
+        !result.data.imageError &&
+        (result.data.remainingPictures ?? 0) > 0
+      ) {
+        const productId = result.data.productId;
+        setDraft((current) => ({ ...current, product_id: productId }));
+        setMessage(
+          `Product published. ${result.data.remainingPictures} pictures remaining to attach…`,
+        );
+        result = await publishDraftAction(draft.id, draft.revision);
+      }
       if (!result.ok) {
         setMessage(result.error);
         return;
       }
-      if (result.data.imageError) {
-        setDraft((current) => ({
-          ...current,
-          product_id: result.data.productId,
-        }));
-        setMessage(result.data.imageError);
+      const publication = result.data;
+      if (publication.imageError) {
+        const refreshed = await draftAction(draft.id);
+        if (refreshed.ok) setDraft(refreshed.data);
+        else
+          setDraft((current) => ({
+            ...current,
+            product_id: publication.productId,
+          }));
+        setMessage(publication.imageError);
         return;
       }
-      router.replace(`/admin/products/${result.data.productId}`);
+      router.replace(`/admin/products/${publication.productId}`);
       router.refresh();
     });
-  return { draft, form, save, upload, publish, message, pending };
+  return {
+    draft,
+    form,
+    save,
+    upload,
+    publish,
+    managePicture,
+    message,
+    pending,
+  };
 }

@@ -89,3 +89,20 @@ Started requested image uploads and explicit publication. Verified Hostinger's u
 - Final lint, strict types, production webpack build/standalone preparation, doc links, source ZIP contents, and git diff --check passed. Rebuilt the ZIP with migration 0002, private draft/image code, and updated separate admin/migration guides.
 - Local preview stopped and disposable test database removed. No existing project service, production database, live product, price, stock, picture, or payment data was changed.
 - Deployment requires applying migration 0002 before using the updated admin screens. New drafts have one private saved picture; additional gallery pictures can be uploaded after publication. Creation and image attachment are separate provider operations, so a failed attachment may leave the intentionally published product without its picture; the UI and guide explain recovery.
+
+## Multiple pictures and storefront gallery
+
+Started multi-picture drafts, batch selection, and public customer galleries. Read-only inspection confirmed public products provide images as objects with url/order/type; public galleries can use this data without management credentials. Implementation and validation in progress.
+
+- Added migration 0003 to backfill legacy pictures into separate draft picture records, preserving bytes/main selection/uncertain states. The repeatable isolated upgrade test passed.
+- Implemented draft gallery main selection/removal, ten-picture bounds, sequential multi-file uploads with remaining-file/review feedback, and per-picture publication progress. Publication attaches one picture per request and skips confirmed attachments on retry.
+- Added public image-field parsing, safe main-first deduplication, and customer thumbnail/previous-next/keyboard gallery controls. Public metadata remains sales-channel scoped.
+- Opt-in admin/database tests and gallery/checkout regressions passed (23 passed; two other opt-in suites skipped). Browser checks and final guides/package validation are next.
+
+## Multiple-picture delivery verification
+
+- Browser verified multi-file selection with two previews, sequential saving of both private pictures, successful authenticated preview loads, and choosing the second draft picture as main. Publishing remained explicit and no live test product or picture was created.
+- Customer gallery browser checks used a temporary local fixture page with three public image URLs; verified next/previous, Left-arrow navigation, thumbnail selection, picture counts, and 390px layout without horizontal overflow. Removed the fixture route before final builds/package validation.
+- Final opt-in admin/database and normal suite passed: 23 passed, two other opt-in database suites skipped. The dedicated legacy-gallery upgrade suite was separately enabled and passed. Tests include ten-picture bounds, main/removal constraints, cross-draft preview isolation, multi-picture partial publication recovery, no repeat of confirmed attachments, safe public URL normalization, malformed-gallery fallback, public API image parsing, and checkout regressions.
+- Lint, strict types, production build/standalone preparation, source ZIP creation, documentation links, package contents, and git diff --check passed. Migration 0003 and gallery code are present in the ZIP; the temporary fixture is absent.
+- Updated separate admin/migration guides and storefront/deployment instructions. Production requires migration 0003 in a controlled release; legacy single-picture columns are replaced after preserving existing picture data/states. No existing infrastructure definitions, production database, or live store records changed.

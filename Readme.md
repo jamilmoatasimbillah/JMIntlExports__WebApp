@@ -6,7 +6,7 @@ Run `npm --prefix apps/frontend run package:deploy` to create `apps/frontend/out
 
 The [deployment guide](apps/frontend/wiki/deployment/README.md) covers storefront settings, private admin configuration, migrations, initial account creation, and preview checks. The source ZIP excludes private environments, dependencies, builds, and infrastructure. Packaging does not publish the application.
 
-Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. The application includes a live Hostinger catalogue and hosted checkout, plus protected admin login, product/pricing/stock management, picture uploads, explicit draft publication, and local storefront categories. Next.js server code handles private integration and PostgreSQL access; no separate backend service is required.
+Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. The application includes a live Hostinger catalogue and hosted checkout, plus protected admin login, product/pricing/stock management, multi-picture uploads and customer galleries, explicit draft publication, and local storefront categories. Next.js server code handles private integration and PostgreSQL access; no separate backend service is required.
 
 ## Quick start
 

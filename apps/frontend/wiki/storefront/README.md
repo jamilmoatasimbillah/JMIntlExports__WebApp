@@ -14,6 +14,12 @@ ISSU-5 adds local PostgreSQL-backed category assignments and storefront category
 
 Manage categories and products at `/admin/login` on the deployed domain after configuring PostgreSQL, running migrations, and provisioning an account. Hostinger owns product prices and stock; categories are application-owned and do not synchronize with Hostinger collections. See [admin operations](../admin/README.md) and [connection setup](../integrations/README.md).
 
+## Product picture gallery
+
+Product cards show the main thumbnail first, followed by additional public-channel `images` in their provider order. Customers can choose thumbnails, use Previous/Next picture buttons, or press Left/Right while focused within the gallery. The selected thumbnail and picture count announce changes; the gallery fits mobile layouts.
+
+Only public sales-channel images feed this gallery. Admin credentials, local drafts, and private picture-preview URLs are not queried for it. Unsafe/non-HTTPS URLs, duplicate URLs, and nonimage media are filtered. Broken displayed pictures fall back to the remaining pictures; products without usable pictures show a placeholder. Checkout and category filtering remain available independently of the gallery.
+
 ## Purchase flow
 
 1. The server loads `/v2/channels/{id}/products` and paginates channel variants filtered to the visible product IDs. It also reads `/v2/store/{id}/metadata` for currency and payment readiness.

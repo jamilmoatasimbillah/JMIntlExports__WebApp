@@ -20,7 +20,8 @@ import {
   type VariantValues,
   type AdminVariant,
 } from "@/shared/types/admin";
-import { validateImageFile } from "@/shared/utils/product-image";
+import type { PictureBatchResult } from "@/features/admin/image-useLogic";
+import { validateImageSelection } from "@/shared/utils/product-image";
 import { usePicturePreview } from "@/features/admin/image-useLogic";
 import { displayUnits } from "@/shared/utils/admin-catalogue";
 import {
@@ -237,10 +238,10 @@ export function useCreateLogic(requestId: string) {
   });
   const submit = form.handleSubmit(async (values) => {
     setMessage("");
-    const file = values.picture?.[0];
-    if (file) {
+    const files = Array.from(values.picture ?? []);
+    if (files.length) {
       try {
-        validateImageFile(file);
+        validateImageSelection(files);
       } catch (error) {
         setMessage(
           error instanceof Error ? error.message : "Choose a valid picture.",
@@ -257,20 +258,22 @@ export function useCreateLogic(requestId: string) {
         return;
       }
       setCreatedId(result.data.id);
-      if (file) {
+      let latest = result.data;
+      for (const file of files) {
         const data = new FormData();
         data.set("picture", file);
         const upload = await uploadDraftImageAction(
           result.data.id,
-          result.data.revision,
+          latest.revision,
           data,
         );
         if (!upload.ok) {
           setMessage(
-            `Draft saved, but the picture was not saved. ${upload.error} Open the saved draft to retry.`,
+            `Draft saved with ${latest.images.length} pictures. Another picture could not be saved. ${upload.error} Open the saved draft to review the remaining uploads.`,
           );
           return;
         }
+        latest = upload.data;
       }
       router.replace(`/admin/drafts/${result.data.id}`);
     } catch {
@@ -404,22 +407,41 @@ export function useEditorLogic(
       setMessage("Variant price and stock saved and refreshed.");
     });
 
-  async function uploadPicture(file: File, primary: boolean) {
-    let success = false;
+  async function uploadPicture(
+    files: File[],
+    primary: boolean,
+  ): Promise<PictureBatchResult> {
+    const outcome: PictureBatchResult = { completed: 0 };
     await run(async () => {
-      const data = new FormData();
-      data.set("picture", file);
-      data.set("primary", String(primary));
-      const result = await uploadProductImageAction(snapshot.product.id, data);
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
+      for (const [index, file] of files.entries()) {
+        const data = new FormData();
+        data.set("picture", file);
+        data.set("primary", String(primary && index === 0));
+        try {
+          const result = await uploadProductImageAction(
+            snapshot.product.id,
+            data,
+          );
+          if (!result.ok) {
+            setMessage(
+              `${outcome.completed} pictures uploaded. ${result.error}`,
+            );
+            outcome.needsReview = result.requiresReview;
+            return;
+          }
+          setSnapshot(result.data);
+          outcome.completed++;
+        } catch {
+          outcome.needsReview = true;
+          setMessage(
+            "Upload response was lost. Reload and review pictures before retrying.",
+          );
+          return;
+        }
       }
-      setSnapshot(result.data);
-      setMessage("Picture uploaded. Product pictures refreshed.");
-      success = true;
+      setMessage(`${outcome.completed} pictures uploaded. Gallery refreshed.`);
     });
-    return success;
+    return outcome;
   }
 
   return {

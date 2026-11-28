@@ -6,7 +6,7 @@ import { currentAdmin } from "@/shared/auth/session";
 import { draftImage } from "@/shared/database/drafts";
 
 export async function serveDraftImage(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const headers = {
@@ -19,7 +19,10 @@ export async function serveDraftImage(
     const { id } = await params;
     const parsed = z.uuid().safeParse(id);
     if (!parsed.success) return new Response(null, { status: 404, headers });
-    const image = await draftImage(id);
+    const imageId = new URL(request.url).searchParams.get("image") ?? undefined;
+    if (imageId && !z.uuid().safeParse(imageId).success)
+      return new Response(null, { status: 404, headers });
+    const image = await draftImage(id, imageId);
     if (!image?.image_bytes || !image.image_type)
       return new Response(null, { status: 404, headers });
     return new Response(new Uint8Array(image.image_bytes), {

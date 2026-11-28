@@ -26,11 +26,21 @@ import {
   variantInputSchema,
   type ActionResult,
 } from "@/shared/types/admin";
-import { getDraft, saveDraft, saveDraftImage } from "@/shared/database/drafts";
+import {
+  getDraft,
+  saveDraft,
+  saveDraftImage,
+  setDraftPrimary,
+  removeDraftPicture,
+} from "@/shared/database/drafts";
 import { publishDraft } from "@/shared/database/publish-draft";
 import { validateImage } from "@/shared/utils/product-image";
 import { toMinorUnits, variantPayload } from "@/shared/utils/admin-catalogue";
-import { AdminError, CreationUncertainError } from "@/shared/utils/admin-error";
+import {
+  AdminError,
+  CreationUncertainError,
+  ImageAttachUncertainError,
+} from "@/shared/utils/admin-error";
 
 function revision(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -54,7 +64,9 @@ async function result<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
     return {
       ok: false,
       error: message,
-      requiresReview: error instanceof CreationUncertainError,
+      requiresReview:
+        error instanceof CreationUncertainError ||
+        error instanceof ImageAttachUncertainError,
     };
   }
 }
@@ -189,6 +201,23 @@ export async function uploadDraftImageAction(
   });
 }
 
+export async function manageDraftPictureAction(
+  id: string,
+  expected: string,
+  imageId: string,
+  operation: "primary" | "remove",
+) {
+  return result(async () => {
+    await authorizeWrite();
+    z.uuid().parse(id);
+    z.uuid().parse(expected);
+    z.uuid().parse(imageId);
+    return z.enum(["primary", "remove"]).parse(operation) === "primary"
+      ? setDraftPrimary(id, expected, imageId)
+      : removeDraftPicture(id, expected, imageId);
+  });
+}
+
 export async function publishDraftAction(id: string, expected: string) {
   return result(async () => {
     const admin = await authorizeWrite();
@@ -219,8 +248,14 @@ export async function uploadProductImageAction(id: string, form: FormData) {
     if (primary !== "true" && primary !== "false")
       throw new AdminError("Choose whether this is the main picture.");
     await api.uploadImage(id, file, primary === "true");
-    const refreshed = await api.product(id);
-    return { product: refreshed, revision: revision(refreshed) };
+    try {
+      const refreshed = await api.product(id);
+      return { product: refreshed, revision: revision(refreshed) };
+    } catch {
+      throw new ImageAttachUncertainError(
+        "Picture attachment succeeded but its gallery could not be reloaded. Reload and review pictures before another upload.",
+      );
+    }
   });
 }
 

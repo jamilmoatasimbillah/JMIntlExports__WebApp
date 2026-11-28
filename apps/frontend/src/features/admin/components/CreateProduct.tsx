@@ -13,7 +13,7 @@ export function CreateProduct({
   requestId: string;
   currency: string;
 }) {
-  const { form, submit, message, createdId, preview, choose } =
+  const { form, submit, message, createdId, previews, choose } =
     useCreateLogic(requestId);
 
   return (
@@ -23,7 +23,7 @@ export function CreateProduct({
       </Link>
       <h1 className="mt-5 font-serif text-4xl">New physical product</h1>
       <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-        Save a private draft first. Add a picture and review the details before
+        Save a private draft first. Add pictures and review the details before
         choosing Publish product. Saving a draft does not publish it.
       </p>
       <form
@@ -56,24 +56,28 @@ export function CreateProduct({
             />
           </label>
           <label className="block text-sm font-semibold">
-            Picture (optional)
+            Pictures (optional)
             <Input
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/gif,image/webp"
               {...form.register("picture", { onChange: choose })}
             />
           </label>
           <p className="text-xs text-stone-500">
-            JPEG, PNG, GIF, or WebP, up to 15 MiB.
+            Select up to 10 JPEG, PNG, GIF, or WebP pictures, up to 15 MiB each.
           </p>
-          {preview && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={preview}
-              alt="Selected picture preview"
-              className="max-h-64 max-w-full rounded-xl object-contain"
-            />
-          )}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {previews.map((picture, index) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={picture.url}
+                src={picture.url}
+                alt={`Selected picture ${index + 1}`}
+                className="h-28 w-full rounded-xl object-contain"
+              />
+            ))}
+          </div>
           {Object.keys(form.formState.errors).length > 0 && (
             <p role="alert" className="text-sm text-red-800">
               Enter a product name and a positive price.

@@ -30,7 +30,7 @@ For direct Next.js configuration, use `--env-file .env.local` and omit the host 
 
 ## Storage and rollback policy
 
-Migrations are SQL files under `migrations/`, recorded in `app_migrations`, serialized with an advisory lock, and applied transactionally. Re-running `migrate` skips applied files. Migration 0001 creates the admin/category tables and indexes. Migration 0002 adds private product drafts and bounded draft picture storage for explicit publishing. Apply 0002 before serving the updated admin screens; migration generation alone does not apply it. These migrations preserve existing products, categories, and accounts. There is no automatic down migration: back up the database before production changes and use a reviewed forward correction or restore. Removing these tables would remove admin access and category assignments. Migration commands need the source package and installed dependencies; the HTTP runtime uses standalone output.
+Migrations are SQL files under `migrations/`, recorded in `app_migrations`, serialized with an advisory lock, and applied transactionally. Re-running `migrate` skips applied files. Migration 0001 creates the admin/category tables and indexes. Migration 0002 adds private product drafts and bounded draft picture storage for explicit publishing. Migration 0003 moves legacy draft pictures to per-picture records, preserving bytes/main selection and uncertain attachment state, and removes the superseded single-picture columns. Apply migrations through 0003 before serving the updated admin screens; migration generation alone does not apply it. These migrations preserve existing products, categories, accounts, and draft pictures. Deploy 0003 as a controlled release: older admin versions expect the removed columns and must not continue writing drafts across the schema switch. There is no automatic down migration: back up the database before production changes and use a reviewed forward correction or restore. Removing these tables would remove admin access and category assignments. Migration commands need the source package and installed dependencies; the HTTP runtime uses standalone output.
 
 ## Commands
 
@@ -66,3 +66,6 @@ Concurrent `create` commands use an exclusive `.create-lock` file. If a command 
 
 The manager's disposable-database checks can be run with `MIGRATION_TEST_DATABASE=1`, a database named exactly `issu5_migrations_test`, and its connection variables using `node --conditions=react-server --import tsx --test tests/migrations.test.ts`. Those tests intentionally create/drop test tables and test failed migrations; do not use application data.
 
+
+
+The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database named exactly `issu5_gallery_upgrade_test`; run `node --conditions=react-server --import tsx --test tests/gallery-migration.test.ts` with that database's PG variables. It resets the disposable public schema, applies migrations 0001/0002, seeds legacy pictures, and verifies 0003 preserves bytes and ready/uncertain/uploading states. Never run it against application data.

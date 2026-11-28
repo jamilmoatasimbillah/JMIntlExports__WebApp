@@ -45,3 +45,11 @@
 - [x] Add draft editing, picture preview, primary image controls, and local draft lists.
 - [x] Verify publishing/image failures and security with mocked remote writes.
 - [x] Update guides, source package, lint/types/build/diff verification.
+
+## Multiple pictures and storefront gallery
+
+- [x] Migrate legacy draft pictures and implement per-picture draft management/publication.
+- [x] Add batch selection/previews with partial-upload safety.
+- [x] Build the public gallery using sales-channel image data.
+- [x] Verify migration, publication, gallery, privacy, and checkout behavior.
+- [x] Update guides/package and complete lint/types/build/diff checks.

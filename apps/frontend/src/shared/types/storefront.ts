@@ -27,6 +27,19 @@ export const productSchema = z.object({
   title: z.string(),
   subtitle: z.string().nullable(),
   thumbnail: z.string().nullable(),
+  images: z
+    .array(
+      z
+        .object({
+          url: z.string(),
+          order: z.number().nullable().optional(),
+          type: z.string().nullable().optional(),
+        })
+        .catch({ url: "" }),
+    )
+    .nullable()
+    .optional()
+    .catch([]),
   type: z.object({ value: z.string() }),
   is_available: z.boolean(),
   purchasable: z.boolean(),
@@ -35,7 +48,9 @@ export const productSchema = z.object({
 
 export type StorefrontPrice = z.infer<typeof priceSchema>;
 export type StorefrontVariant = z.infer<typeof variantSchema>;
-export type StorefrontProduct = z.infer<typeof productSchema> & { variants: StorefrontVariant[] };
+export type StorefrontProduct = z.infer<typeof productSchema> & {
+  variants: StorefrontVariant[];
+};
 
 export interface Catalog {
   products: StorefrontProduct[];
@@ -49,7 +64,11 @@ export interface Catalog {
 
 export const quickCheckoutSchema = z.object({
   variantId: z.string().min(1, "Choose a product option."),
-  quantity: z.number().int("Enter a whole number.").min(1, "Choose at least one.").max(10000, "Choose 10,000 or fewer."),
+  quantity: z
+    .number()
+    .int("Enter a whole number.")
+    .min(1, "Choose at least one.")
+    .max(10000, "Choose 10,000 or fewer."),
 });
 
 export type QuickCheckoutValues = z.infer<typeof quickCheckoutSchema>;

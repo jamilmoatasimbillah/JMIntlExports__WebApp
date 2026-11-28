@@ -5,6 +5,14 @@ import { randomUUID } from "node:crypto";
 import { getPostgresPool } from "@/shared/database/postgres";
 import { AdminError } from "@/shared/utils/admin-error";
 
+export interface DraftPicture {
+  id: string;
+  image_type: string;
+  position: number;
+  is_primary: boolean;
+  state: "ready" | "uploading" | "uncertain" | "attached";
+  has_bytes: boolean;
+}
 export interface ProductDraft {
   id: string;
   name: string;
@@ -15,13 +23,16 @@ export interface ProductDraft {
   product_id: string | null;
   has_image: boolean;
   image_attached: boolean;
+  images: DraftPicture[];
 }
-const columns =
-  "id,name,description,price,currency,revision,product_id,(image_bytes IS NOT NULL) AS has_image,image_attached";
+const columns = `d.id,d.name,d.description,d.price,d.currency,d.revision,d.product_id,
+ EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.image_bytes IS NOT NULL) AS has_image,
+ NOT EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached') AS image_attached,
+ COALESCE((SELECT json_agg(json_build_object('id',i.id,'image_type',i.image_type,'position',i.position,'is_primary',i.is_primary,'state',i.state,'has_bytes',i.image_bytes IS NOT NULL) ORDER BY i.position) FROM draft_product_images i WHERE i.draft_id=d.id),'[]') AS images`;
 
 export async function getDraft(id: string): Promise<ProductDraft> {
   const result = await getPostgresPool().query<ProductDraft>(
-    `SELECT ${columns} FROM product_drafts WHERE id=$1`,
+    `SELECT ${columns} FROM product_drafts d WHERE d.id=$1`,
     [id],
   );
   if (!result.rows[0]) throw new AdminError("Draft not found.");
@@ -31,7 +42,7 @@ export async function getDraft(id: string): Promise<ProductDraft> {
 export async function listDrafts() {
   return (
     await getPostgresPool().query<ProductDraft>(
-      `SELECT ${columns} FROM product_drafts WHERE product_id IS NULL OR (image_bytes IS NOT NULL AND NOT image_attached) ORDER BY updated_at DESC`,
+      `SELECT ${columns} FROM product_drafts d WHERE d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached') ORDER BY d.updated_at DESC`,
     )
   ).rows;
 }
@@ -98,11 +109,10 @@ export async function saveDraft(
   return getDraft(id);
 }
 
-export async function saveDraftImage(
+async function editPictures(
   id: string,
   expected: string,
-  bytes: Uint8Array,
-  type: string,
+  work: (client: import("pg").PoolClient) => Promise<void>,
 ) {
   const client = await getPostgresPool().connect();
   try {
@@ -121,12 +131,17 @@ export async function saveDraftImage(
       throw new AdminError(
         "Publication has started. Use the published product to upload another image.",
       );
-    const updated = await client.query(
-      "UPDATE product_drafts SET image_bytes=$1,image_type=$2,image_attached=false,revision=$3,updated_at=now() WHERE id=$4 AND revision=$5 AND product_id IS NULL",
-      [Buffer.from(bytes), type, randomUUID(), id, expected],
+    const draft = await client.query(
+      "SELECT 1 FROM product_drafts WHERE id=$1 AND revision=$2 AND product_id IS NULL FOR UPDATE",
+      [id, expected],
     );
-    if (!updated.rowCount)
-      throw new AdminError("Draft changed. Reload before uploading.");
+    if (!draft.rowCount)
+      throw new AdminError("Draft changed. Reload before changing pictures.");
+    await work(client);
+    await client.query(
+      "UPDATE product_drafts SET revision=$1,updated_at=now() WHERE id=$2",
+      [randomUUID(), id],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -137,11 +152,89 @@ export async function saveDraftImage(
   return getDraft(id);
 }
 
-export async function draftImage(id: string) {
+export async function saveDraftImage(
+  id: string,
+  expected: string,
+  bytes: Uint8Array,
+  type: string,
+) {
+  return editPictures(id, expected, async (client) => {
+    const images = await client.query<{ count: number; position: number }>(
+      "SELECT count(*)::int AS count,COALESCE(max(position),-1)+1 AS position FROM draft_product_images WHERE draft_id=$1",
+      [id],
+    );
+    const current = images.rows[0];
+    if (current.count >= 10)
+      throw new AdminError(
+        "A draft can have up to 10 pictures. Remove a draft picture before adding another.",
+      );
+    await client.query(
+      "INSERT INTO draft_product_images(id,draft_id,image_bytes,image_type,position,is_primary) VALUES($1,$2,$3,$4,$5,$6)",
+      [
+        randomUUID(),
+        id,
+        Buffer.from(bytes),
+        type,
+        current.position,
+        current.count === 0,
+      ],
+    );
+  });
+}
+
+export async function setDraftPrimary(
+  id: string,
+  expected: string,
+  imageId: string,
+) {
+  return editPictures(id, expected, async (client) => {
+    if (
+      !(
+        await client.query(
+          "SELECT 1 FROM draft_product_images WHERE id=$1 AND draft_id=$2",
+          [imageId, id],
+        )
+      ).rowCount
+    )
+      throw new AdminError("Draft picture not found.");
+    await client.query(
+      "UPDATE draft_product_images SET is_primary=false WHERE draft_id=$1",
+      [id],
+    );
+    await client.query(
+      "UPDATE draft_product_images SET is_primary=true WHERE id=$1 AND draft_id=$2",
+      [imageId, id],
+    );
+  });
+}
+
+export async function removeDraftPicture(
+  id: string,
+  expected: string,
+  imageId: string,
+) {
+  return editPictures(id, expected, async (client) => {
+    const removed = await client.query<{ is_primary: boolean }>(
+      "DELETE FROM draft_product_images WHERE id=$1 AND draft_id=$2 RETURNING is_primary",
+      [imageId, id],
+    );
+    if (!removed.rowCount) throw new AdminError("Draft picture not found.");
+    if (removed.rows[0].is_primary)
+      await client.query(
+        "UPDATE draft_product_images SET is_primary=true WHERE id=(SELECT id FROM draft_product_images WHERE draft_id=$1 ORDER BY position LIMIT 1)",
+        [id],
+      );
+  });
+}
+
+export async function draftImage(id: string, imageId?: string) {
   return (
     await getPostgresPool().query<{
       image_bytes: Buffer | null;
-      image_type: string | null;
-    }>("SELECT image_bytes,image_type FROM product_drafts WHERE id=$1", [id])
+      image_type: string;
+    }>(
+      "SELECT image_bytes,image_type FROM draft_product_images WHERE draft_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY is_primary DESC,position LIMIT 1",
+      [id, imageId ?? null],
+    )
   ).rows[0];
 }

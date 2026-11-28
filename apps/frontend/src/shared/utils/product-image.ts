@@ -42,3 +42,10 @@ export async function validateImage(file: File) {
 
   return { bytes, type };
 }
+
+export const maxDraftPictures = 10;
+export function validateImageSelection(files: File[]) {
+  if (!files.length || files.length > maxDraftPictures)
+    throw new AdminError("Choose between 1 and 10 pictures per upload batch.");
+  files.forEach(validateImageFile);
+}

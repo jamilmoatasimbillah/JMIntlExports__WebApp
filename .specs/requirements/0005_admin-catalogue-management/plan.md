@@ -29,3 +29,7 @@ Move schema lifecycle instructions into wiki/migrations/README.md; retain accoun
 ## Pictures and publication follow-up
 
 Add migration 0002 for local drafts/image bytes; extend providers for signed multipart upload and attach; add draft persistence and publish orchestration with existing durable creation receipts; implement draft/image forms and previews; update documentation and verify migration/security/provider/UI behavior. Completed locally.
+
+## Multiple pictures and storefront gallery
+
+Add migration 0003 with legacy picture backfill and per-picture records; extend private gallery management/publication and batch-selection forms; retain public API image fields and build accessible storefront gallery; verify migration preservation, partial retries, privacy, gallery behavior, docs, and release package. Completed locally.

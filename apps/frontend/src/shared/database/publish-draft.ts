@@ -39,10 +39,6 @@ export async function publishDraft(
       currency: string;
       revision: string;
       product_id: string | null;
-      image_bytes: Buffer | null;
-      image_type: string | null;
-      image_attached: boolean;
-      image_state: string;
     }>("SELECT * FROM product_drafts WHERE id=$1", [id]);
     const draft = found.rows[0];
     if (!draft) throw new AdminError("Draft not found.");
@@ -110,34 +106,54 @@ export async function publishDraft(
       }
     }
 
-    if (draft.image_bytes && !draft.image_attached) {
-      if (["uncertain", "uploading"].includes(draft.image_state))
+    const pictures = await client.query<{
+      id: string;
+      image_type: string;
+      is_primary: boolean;
+      state: string;
+    }>(
+      "SELECT id,image_type,is_primary,state FROM draft_product_images WHERE draft_id=$1 ORDER BY is_primary DESC,position",
+      [id],
+    );
+    for (const picture of pictures.rows) {
+      if (picture.state === "attached") continue;
+      if (["uncertain", "uploading"].includes(picture.state))
         return {
           productId,
           imageError:
-            "The product is published, but the picture attachment needs review. Open the published product and check its pictures before uploading again.",
+            "The product is published, but a picture attachment needs review. Open the published product and review its gallery before another upload.",
         };
+      const stored = await client.query<{ image_bytes: Buffer | null }>(
+        "SELECT image_bytes FROM draft_product_images WHERE id=$1",
+        [picture.id],
+      );
+      if (!stored.rows[0]?.image_bytes)
+        throw new AdminError(
+          "Draft picture data is unavailable. Review the published product.",
+        );
       await client.query(
-        "UPDATE product_drafts SET image_state='uploading' WHERE id=$1",
-        [id],
+        "UPDATE draft_product_images SET state='uploading' WHERE id=$1",
+        [picture.id],
       );
       try {
         const type = z
           .enum(["image/jpeg", "image/png", "image/gif", "image/webp"])
-          .parse(draft.image_type);
+          .parse(picture.image_type);
         await api.uploadImage(
           productId,
-          new File([new Uint8Array(draft.image_bytes)], "product-image", {
-            type,
-          }),
-          true,
+          new File(
+            [new Uint8Array(stored.rows[0].image_bytes)],
+            "product-image",
+            { type },
+          ),
+          picture.is_primary,
         );
       } catch (error) {
         await client.query(
-          "UPDATE product_drafts SET image_state=$1 WHERE id=$2",
+          "UPDATE draft_product_images SET state=$1 WHERE id=$2",
           [
             error instanceof ImageAttachUncertainError ? "uncertain" : "ready",
-            id,
+            picture.id,
           ],
         );
         return {
@@ -145,16 +161,22 @@ export async function publishDraft(
           imageError:
             error instanceof ImageAttachUncertainError
               ? error.message
-              : "The product is published, but its picture was not attached. Retry the picture upload here; the product will not be created again.",
+              : "The product is published, but some pictures were not attached. Retry here to finish only the remaining pictures.",
         };
       }
       await client.query(
-        "UPDATE product_drafts SET image_state='attached',image_attached=true,image_bytes=NULL,image_type=NULL,updated_at=now() WHERE id=$1",
+        "UPDATE draft_product_images SET state='attached',image_bytes=NULL WHERE id=$1",
+        [picture.id],
+      );
+      const pending = await client.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM draft_product_images WHERE draft_id=$1 AND state <> 'attached'",
         [id],
       );
+      // One picture per action keeps each upload within the host request timeout.
+      return { productId, remainingPictures: pending.rows[0].count };
     }
 
-    return { productId };
+    return { productId, remainingPictures: 0 };
   } finally {
     // A session lock spans provider requests; release it before returning the pooled connection.
     try {

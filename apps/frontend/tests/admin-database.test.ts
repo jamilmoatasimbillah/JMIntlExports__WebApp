@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
-import { getDraft, saveDraft, saveDraftImage } from "@/shared/database/drafts";
+import {
+  getDraft,
+  saveDraft,
+  saveDraftImage,
+  setDraftPrimary,
+  removeDraftPicture,
+} from "@/shared/database/drafts";
 import { publishDraft } from "@/shared/database/publish-draft";
 import { serveDraftImage } from "@/features/admin/draft-image";
 import { ImageAttachUncertainError } from "@/shared/utils/admin-error";
@@ -397,6 +403,172 @@ test(
         "uncertain attachments are not blindly repeated",
       );
 
+      let gallery = await saveDraft(randomUUID(), null, {
+        name: "Multiple pictures",
+        description: "",
+        price: "2",
+        currency: "inr",
+      });
+      for (let n = 0; n < 3; n++)
+        gallery = await saveDraftImage(
+          gallery.id,
+          gallery.revision,
+          new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, n]),
+          "image/png",
+        );
+      assert.equal(gallery.images.length, 3);
+      assert.equal(
+        gallery.images.filter((image) => image.is_primary).length,
+        1,
+      );
+      const oldRevision = gallery.revision;
+      gallery = await setDraftPrimary(
+        gallery.id,
+        gallery.revision,
+        gallery.images[1].id,
+      );
+      assert.equal(gallery.images[1].is_primary, true);
+      await assert.rejects(
+        removeDraftPicture(gallery.id, oldRevision, gallery.images[0].id),
+        /Draft changed/,
+      );
+      const deletedId = gallery.images[2].id;
+      gallery = await removeDraftPicture(
+        gallery.id,
+        gallery.revision,
+        deletedId,
+      );
+      assert.equal(gallery.images.length, 2);
+      gallery = await saveDraftImage(
+        gallery.id,
+        gallery.revision,
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 3]),
+        "image/png",
+      );
+      const forbiddenPreview = await serveDraftImage(
+        new Request(
+          `http://localhost:3055/admin/drafts/${gallery.id}/image?image=${photoDraft.images[0].id}`,
+        ),
+        { params: Promise.resolve({ id: gallery.id }) },
+      );
+      assert.equal(
+        forbiddenPreview.status,
+        404,
+        "a picture id cannot cross draft boundaries",
+      );
+      const uploadedMain: boolean[] = [];
+      let galleryCreates = 0;
+      let failSecond = true;
+      const galleryApi = {
+        create: async () => {
+          galleryCreates++;
+          return "prod_gallery";
+        },
+        uploadImage: async (_id: string, _file: File, primary: boolean) => {
+          uploadedMain.push(primary);
+          if (!primary && failSecond) {
+            failSecond = false;
+            throw new Error("storage interrupted");
+          }
+        },
+      };
+      const mainResult = await publishDraft(
+        pool,
+        galleryApi,
+        gallery.id,
+        gallery.revision,
+        accountId,
+      );
+      assert.equal(
+        mainResult.remainingPictures,
+        2,
+        "one confirmed picture is attached per request",
+      );
+      assert.equal(
+        (await getDraft(gallery.id)).images.filter(
+          (image) => image.state === "attached",
+        ).length,
+        1,
+      );
+      assert.ok(
+        (
+          await publishDraft(
+            pool,
+            galleryApi,
+            gallery.id,
+            gallery.revision,
+            accountId,
+          )
+        ).imageError,
+      );
+      assert.equal(
+        (
+          await publishDraft(
+            pool,
+            galleryApi,
+            gallery.id,
+            gallery.revision,
+            accountId,
+          )
+        ).remainingPictures,
+        1,
+      );
+      assert.equal(
+        (
+          await publishDraft(
+            pool,
+            galleryApi,
+            gallery.id,
+            gallery.revision,
+            accountId,
+          )
+        ).remainingPictures,
+        0,
+      );
+      assert.deepEqual(
+        uploadedMain,
+        [true, false, false, false],
+        "retries skip the confirmed main picture",
+      );
+      assert.equal(galleryCreates, 1);
+      assert.equal((await getDraft(gallery.id)).has_image, false);
+      await assert.rejects(
+        removeDraftPicture(gallery.id, gallery.revision, gallery.images[0].id),
+        /Publication has started/,
+      );
+      let limited = await saveDraft(randomUUID(), null, {
+        name: "Bounded gallery",
+        description: "",
+        price: "1",
+        currency: "inr",
+      });
+      for (let n = 0; n < 10; n++)
+        limited = await saveDraftImage(
+          limited.id,
+          limited.revision,
+          new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+          "image/png",
+        );
+      await assert.rejects(
+        saveDraftImage(
+          limited.id,
+          limited.revision,
+          new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+          "image/png",
+        ),
+        /10 pictures/,
+      );
+      const previousPrimary = limited.images.find((image) => image.is_primary)!;
+      limited = await removeDraftPicture(
+        limited.id,
+        limited.revision,
+        previousPrimary.id,
+      );
+      assert.equal(limited.images.length, 9);
+      assert.equal(
+        limited.images.filter((image) => image.is_primary).length,
+        1,
+      );
       const raced = await saveDraft(randomUUID(), null, {
         name: "Concurrent draft",
         description: "",
