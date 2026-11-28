@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { listDrafts } from "@/shared/database/drafts";
+import { DraftEditor } from "@/features/admin/components/DraftEditor";
 import { currentAdmin, requireAdminPage } from "@/shared/auth/session";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { AdminShell } from "@/features/admin/components/AdminShell";
@@ -10,7 +12,11 @@ import { Categories } from "@/features/admin/components/Categories";
 import { Products } from "@/features/admin/components/Products";
 import { CreateProduct } from "@/features/admin/components/CreateProduct";
 import { ProductEditor } from "@/features/admin/components/ProductEditor";
-import { categoriesAction, productAction } from "@/features/admin/actions";
+import {
+  categoriesAction,
+  productAction,
+  draftAction,
+} from "@/features/admin/actions";
 
 export async function LoginView() {
   if (await currentAdmin()) redirect("/admin/products");
@@ -27,7 +33,9 @@ export async function AdminLayout({ children }: { children: React.ReactNode }) {
 export async function ProductsView() {
   await requireAdminPage();
 
-  return <Products />;
+  const drafts = await listDrafts();
+
+  return <Products drafts={drafts} />;
 }
 
 export async function CategoriesView() {
@@ -81,6 +89,21 @@ export async function ProductView({
       categories={categories.ok ? categories.data : []}
       categoryError={!categories.ok}
     />
+  );
+}
+
+export async function DraftView({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requireAdminPage();
+  const { id } = await params;
+  const result = await draftAction(id);
+  return result.ok ? (
+    <DraftEditor initial={result.data} />
+  ) : (
+    <LoadError message={result.error} />
   );
 }
 

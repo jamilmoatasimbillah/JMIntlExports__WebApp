@@ -1,6 +1,6 @@
 # PostgreSQL and Hostinger connections
 
-PostgreSQL stores admin accounts/sessions, local storefront categories/assignments, migration history, and product-creation receipts. Hostinger owns product metadata, prices, and basic available stock. Hostinger Ecommerce supplies commerce order taking and payments. The application includes server-only management clients, public storefront integration, and a read-only connection verification command. The [storefront](../storefront/README.md) uses Hostinger’s public v2 API for product listing and quick checkout; orders, payments, and inventory are not synchronized locally.
+PostgreSQL stores admin accounts/sessions, local storefront categories/assignments, migration history, private product drafts/picture bytes, and publication receipts. Hostinger owns product metadata, prices, and basic available stock. Hostinger Ecommerce supplies commerce order taking and payments. The application includes server-only management clients, public storefront integration, and a read-only connection verification command. The [storefront](../storefront/README.md) uses Hostinger’s public v2 API for product listing and quick checkout; orders, payments, and inventory are not synchronized locally.
 
 ## Configuration
 

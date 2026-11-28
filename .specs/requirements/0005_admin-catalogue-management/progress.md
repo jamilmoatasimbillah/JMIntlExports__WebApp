@@ -71,3 +71,21 @@ Splitting migration/schema operations from admin/account/catalogue operations at
 - Kept login, account creation/reset/cleanup, session policy, and catalogue operations in wiki/admin/README.md with migration prerequisites linked separately.
 - Updated root/wiki/deployment/integration links and packaged README rewriting; regenerated the ZIP and verified both guides and all local/package document links.
 - Lint, types, production build/standalone preparation, and git diff --check passed. No runtime or database changes.
+
+## Pictures and publication follow-up
+
+Started requested image uploads and explicit publication. Verified Hostinger's upload contract without uploading/attaching an image: signed multipart POST to storage.googleapis.com, form fields/object_name/max_bytes. API upload grant permits 30 MiB; application remains capped at 15 MiB to match attachment guidance. New products will be local drafts until an explicit publish action because Hostinger physical creation publishes immediately. No live product records changed.
+
+- Implemented migration 0002 for private local drafts and bounded picture bytes, with revision checks, publication receipts, and per-draft locks.
+- Product creation now saves a local draft; only Publish product creates remotely. Publication records the remote ID before image attachment so safe retries cannot recreate the product. Ambiguous attachment results require review rather than automatic repetition.
+- Added validated signed multipart uploads through a separate credential-free storage provider, existing-product picture/main-image controls, local draft picture previews, and authenticated no-store draft image responses.
+- Added tests for MIME/signature/size validation, upload origin restrictions, credential isolation, failed uploads/attachments, local-only creation, explicit single publication, concurrent publishers, private previews, and picture failure recovery.
+- Applied both migrations to the disposable database; the opt-in admin suite and normal tests passed (20 passed, migration database suite skipped). Browser verification and final documentation/checks are in progress.
+
+## Pictures/publication delivery verification
+
+- Browser verified selecting a fixture picture, saving it with a private draft, loading the authenticated saved preview, editing draft details, blocking publication with unsaved edits, and displaying an explicit publication confirmation. The confirmation was dismissed; no live product was created or image attached. Phone-width layout had no horizontal overflow.
+- Final opt-in admin/picture/publication tests passed: 20 passed, the unrelated opt-in migration database suite skipped. Existing currency/checkout/provider tests also passed. Concurrency, uncertain creation, safe image retry, and no-repeat uncertain attachment behavior were tested with mocked Hostinger writes.
+- Final lint, strict types, production webpack build/standalone preparation, doc links, source ZIP contents, and git diff --check passed. Rebuilt the ZIP with migration 0002, private draft/image code, and updated separate admin/migration guides.
+- Local preview stopped and disposable test database removed. No existing project service, production database, live product, price, stock, picture, or payment data was changed.
+- Deployment requires applying migration 0002 before using the updated admin screens. New drafts have one private saved picture; additional gallery pictures can be uploaded after publication. Creation and image attachment are separate provider operations, so a failed attachment may leave the intentionally published product without its picture; the UI and guide explain recovery.

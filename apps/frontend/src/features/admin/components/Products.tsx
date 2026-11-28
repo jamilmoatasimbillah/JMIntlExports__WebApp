@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 
+import type { ProductDraft } from "@/shared/database/drafts";
 import { Button } from "@/shared/ui/atoms/Button";
 import { Input, inputClass } from "@/shared/ui/atoms/Input";
 import { safeImageUrl } from "@/shared/utils/storefront";
 import { displayUnits } from "@/shared/utils/admin-catalogue";
 import { useProductsLogic } from "@/features/admin/useLogic";
 
-export function Products() {
+export function Products({ drafts }: { drafts: ProductDraft[] }) {
   const logic = useProductsLogic();
 
   return (
@@ -27,6 +28,35 @@ export function Products() {
           New physical product
         </Link>
       </div>
+
+      {drafts.length > 0 && (
+        <section aria-labelledby="drafts-title" className="mt-8 space-y-3">
+          <h2 id="drafts-title" className="font-serif text-2xl">
+            Local drafts & publication follow-up
+          </h2>
+          {drafts.map((draft) => (
+            <article
+              key={draft.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5"
+            >
+              <div>
+                <h3 className="font-semibold">{draft.name}</h3>
+                <p className="mt-1 text-sm text-stone-500">
+                  {draft.product_id
+                    ? "Published · picture needs review"
+                    : "Unpublished · visible only to administrators"}
+                </p>
+              </div>
+              <Link
+                href={`/admin/drafts/${draft.id}`}
+                className="text-sm underline"
+              >
+                {draft.product_id ? "Review publication" : "Edit draft"}
+              </Link>
+            </article>
+          ))}
+        </section>
+      )}
 
       <form
         onSubmit={logic.submit}

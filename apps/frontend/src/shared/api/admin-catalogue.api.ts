@@ -1,9 +1,16 @@
 import "server-only";
 
-import { AdminError } from "@/shared/utils/admin-error";
+import {
+  AdminError,
+  ImageAttachUncertainError,
+} from "@/shared/utils/admin-error";
 
 import { z } from "zod";
 
+import {
+  ImageUploadApi,
+  imageUploadGrantSchema,
+} from "@/shared/api/image-upload.api";
 import { BaseApi } from "@/shared/api/_base.api";
 import {
   adminProductSchema,
@@ -51,6 +58,7 @@ export class AdminCatalogueApi extends BaseApi {
     const result = listSchema.parse(
       await this.get(`${this.path}/products`, {
         "product_ids[0]": identifierSchema.parse(id),
+        "include[1]": "media",
         "include[0]": "variants",
       }),
     );
@@ -96,6 +104,27 @@ export class AdminCatalogueApi extends BaseApi {
       `${this.path}/products/${identifierSchema.parse(id)}`,
       values,
     );
+  }
+
+  async uploadImage(id: string, file: File, primary: boolean) {
+    const path = `${this.path}/products/${identifierSchema.parse(id)}/images`;
+    const grant = imageUploadGrantSchema.parse(
+      await this.post(`${path}/upload-url`, {}),
+    );
+
+    if (file.size > grant.max_bytes)
+      throw new AdminError("Picture exceeds Hostinger's current upload limit.");
+    await new ImageUploadApi().upload(grant, file);
+    try {
+      await this.post(path, {
+        object_name: grant.object_name,
+        is_thumbnail: primary,
+      });
+    } catch {
+      throw new ImageAttachUncertainError(
+        "Picture attachment could not be confirmed. Reload the product and check its pictures before uploading again.",
+      );
+    }
   }
 
   async updateVariant(id: string, variant: unknown) {

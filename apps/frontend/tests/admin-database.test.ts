@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
+import { getDraft, saveDraft, saveDraftImage } from "@/shared/database/drafts";
+import { publishDraft } from "@/shared/database/publish-draft";
+import { serveDraftImage } from "@/features/admin/draft-image";
+import { ImageAttachUncertainError } from "@/shared/utils/admin-error";
 import nextHeaders from "next/headers";
 import axios, { AxiosHeaders } from "axios";
 
@@ -26,6 +30,9 @@ import {
   updateProductAction,
   updateVariantAction,
   assignCategoriesAction,
+  publishDraftAction,
+  uploadDraftImageAction,
+  uploadProductImageAction,
 } from "@/features/admin/actions";
 
 // Only run against an explicitly opted-in disposable database.
@@ -59,13 +66,25 @@ test(
 
     try {
       await pool.query(
-        "TRUNCATE admin_product_creations, admin_login_attempts, admin_sessions, admin_accounts, product_category_links, product_categories CASCADE",
+        "TRUNCATE product_drafts, admin_product_creations, admin_login_attempts, admin_sessions, admin_accounts, product_category_links, product_categories CASCADE",
       );
       await pool.query(
         "INSERT INTO admin_accounts(id,email,password_hash) VALUES($1,$2,$3)",
         [accountId, email, await hashPassword(password)],
       );
       await assert.rejects(requireAdmin(), /session has expired/);
+      assert.equal(
+        (await uploadProductImageAction("prod_test", new FormData())).ok,
+        false,
+      );
+      assert.equal(
+        (
+          await serveDraftImage(new Request("http://localhost:3055"), {
+            params: Promise.resolve({ id: randomUUID() }),
+          })
+        ).status,
+        401,
+      );
       assert.equal((await productAction("prod_test")).ok, false);
       assert.equal(
         (
@@ -212,36 +231,238 @@ test(
         description: "",
         price: "1",
       };
-      assert.ok((await createProductAction(creation)).ok);
+      const created = await createProductAction(creation);
+      assert.ok(created.ok);
       assert.ok((await createProductAction(creation)).ok);
       assert.equal(
         creates,
-        1,
-        "a durable receipt prevents duplicate remote creation",
+        0,
+        "saving a draft never creates or publishes a remote product",
       );
+      assert.equal((await getDraft(requestId)).product_id, null);
+      const published = await publishDraftAction(
+        requestId,
+        created.data.revision,
+      );
+      assert.ok(published.ok);
+      assert.ok(
+        (await publishDraftAction(requestId, created.data.revision)).ok,
+      );
+      assert.equal(creates, 1, "explicit publication creates exactly once");
       const partial = await assignCategoriesAction("prod_test", [randomUUID()]);
       assert.equal(partial.ok, false);
-      assert.equal(
-        creates,
-        1,
-        "failed assignment never repeats product creation",
-      );
-      await pool.query(
-        "INSERT INTO admin_product_creations(request_id,account_id,state) VALUES($1,$2,'uncertain')",
-        [randomUUID(), accountId],
-      );
+      assert.equal(creates, 1);
       const uncertainId = randomUUID();
+      const uncertainDraft = await createProductAction({
+        ...creation,
+        requestId: uncertainId,
+      });
+      assert.ok(uncertainDraft.ok);
       await pool.query(
         "INSERT INTO admin_product_creations(request_id,account_id,state) VALUES($1,$2,'pending')",
         [uncertainId, accountId],
       );
-      const uncertain = await createProductAction({
-        ...creation,
-        requestId: uncertainId,
-      });
-      assert.equal(uncertain.ok, false);
-      if (!uncertain.ok) assert.equal(uncertain.requiresReview, true);
+      assert.equal(
+        (await publishDraftAction(uncertainId, uncertainDraft.data.revision))
+          .ok,
+        false,
+      );
       assert.equal(creates, 1);
+
+      // Saved pictures stay private and are not sent to Hostinger while editing a draft.
+      const pictureId = randomUUID();
+      let photoDraft = await saveDraft(pictureId, null, {
+        name: "Picture draft",
+        description: "",
+        price: "1",
+        currency: "inr",
+      });
+      const file = new File(
+        [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])],
+        "fixture.png",
+        { type: "image/png" },
+      );
+      const data = new FormData();
+      data.set("picture", file);
+      const photo = await uploadDraftImageAction(
+        pictureId,
+        photoDraft.revision,
+        data,
+      );
+      assert.ok(photo.ok);
+      photoDraft = photo.data;
+      const response = await serveDraftImage(
+        new Request("http://localhost:3055"),
+        { params: Promise.resolve({ id: pictureId }) },
+      );
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+      assert.equal(response.headers.get("Content-Type"), "image/png");
+      assert.equal(creates, 1);
+      let draftCreates = 0;
+      let imageAttempts = 0;
+      const api = {
+        create: async () => {
+          draftCreates++;
+          return "prod_picture";
+        },
+        uploadImage: async () => {
+          imageAttempts++;
+          if (imageAttempts === 1) throw new Error("storage failed");
+        },
+      };
+      const first = await publishDraft(
+        pool,
+        api,
+        pictureId,
+        photoDraft.revision,
+        accountId,
+      );
+      assert.equal(first.productId, "prod_picture");
+      assert.ok(first.imageError);
+      assert.equal((await getDraft(pictureId)).product_id, "prod_picture");
+      const retried = await publishDraft(
+        pool,
+        api,
+        pictureId,
+        photoDraft.revision,
+        accountId,
+      );
+      assert.equal(retried.imageError, undefined);
+      assert.equal(draftCreates, 1);
+      assert.equal(imageAttempts, 2);
+      assert.equal(
+        (await getDraft(pictureId)).has_image,
+        false,
+        "uploaded draft bytes are released after confirmed attachment",
+      );
+      await assert.rejects(
+        saveDraft(pictureId, photoDraft.revision, {
+          name: "No",
+          description: "",
+          price: "1",
+          currency: "inr",
+        }),
+        /Publication has started/,
+      );
+
+      const ambiguousId = randomUUID();
+      let ambiguous = await saveDraft(ambiguousId, null, {
+        name: "Ambiguous picture",
+        description: "",
+        price: "1",
+        currency: "inr",
+      });
+      ambiguous = await saveDraftImage(
+        ambiguousId,
+        ambiguous.revision,
+        new Uint8Array(await file.arrayBuffer()),
+        file.type,
+      );
+      let attachAttempts = 0;
+      const ambiguousApi = {
+        create: async () => "prod_ambiguous",
+        uploadImage: async () => {
+          attachAttempts++;
+          throw new ImageAttachUncertainError(
+            "Check uploaded pictures before retrying.",
+          );
+        },
+      };
+      assert.ok(
+        (
+          await publishDraft(
+            pool,
+            ambiguousApi,
+            ambiguousId,
+            ambiguous.revision,
+            accountId,
+          )
+        ).imageError,
+      );
+      assert.ok(
+        (
+          await publishDraft(
+            pool,
+            ambiguousApi,
+            ambiguousId,
+            ambiguous.revision,
+            accountId,
+          )
+        ).imageError,
+      );
+      assert.equal(
+        attachAttempts,
+        1,
+        "uncertain attachments are not blindly repeated",
+      );
+
+      const raced = await saveDraft(randomUUID(), null, {
+        name: "Concurrent draft",
+        description: "",
+        price: "1",
+        currency: "inr",
+      });
+      let signalStart!: () => void;
+      let finishCreate!: () => void;
+      const started = new Promise<void>((resolve) => {
+        signalStart = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        finishCreate = resolve;
+      });
+      let racedCreates = 0;
+      const racingApi = {
+        create: async () => {
+          racedCreates++;
+          signalStart();
+          await gate;
+          return "prod_raced";
+        },
+        uploadImage: async () => {},
+      };
+      const firstPublish = publishDraft(
+        pool,
+        racingApi,
+        raced.id,
+        raced.revision,
+        accountId,
+      );
+      await started;
+      await assert.rejects(
+        publishDraft(pool, racingApi, raced.id, raced.revision, accountId),
+        /being saved or published/,
+      );
+      finishCreate();
+      await firstPublish;
+      assert.equal(racedCreates, 1);
+      const lost = await saveDraft(randomUUID(), null, {
+        name: "Lost publication response",
+        description: "",
+        price: "1",
+        currency: "inr",
+      });
+      let lostCreates = 0;
+      const lostApi = {
+        create: async () => {
+          lostCreates++;
+          throw new Error("response lost");
+        },
+        uploadImage: async () => {},
+      };
+      await assert.rejects(
+        publishDraft(pool, lostApi, lost.id, lost.revision, accountId),
+        /could not be confirmed/,
+      );
+      await assert.rejects(
+        publishDraft(pool, lostApi, lost.id, lost.revision, accountId),
+        /may already have reached/,
+      );
+      assert.equal(
+        lostCreates,
+        1,
+        "an ambiguous creation response cannot cause a second remote create",
+      );
 
       await deleteCategory(category.id);
       assert.equal((await listCategories()).length, 0);

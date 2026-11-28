@@ -25,3 +25,7 @@ Audit current root/wiki/mapping documents and environment examples; replace obso
 ## Separate operating guides
 
 Move schema lifecycle instructions into wiki/migrations/README.md; retain accounts/catalogue in wiki/admin/README.md, update entry points and packaged README links, then validate both document trees. Completed.
+
+## Pictures and publication follow-up
+
+Add migration 0002 for local drafts/image bytes; extend providers for signed multipart upload and attach; add draft persistence and publish orchestration with existing durable creation receipts; implement draft/image forms and previews; update documentation and verify migration/security/provider/UI behavior. Completed locally.

@@ -70,6 +70,16 @@ export const adminProductSchema = z.object({
   status: z.enum(["draft", "published", "archived"]),
   thumbnail: z.string().nullable().optional(),
   variants: z.array(adminVariantSchema).optional(),
+  media: z
+    .array(
+      z.object({
+        url: z.string(),
+        type: z.string(),
+        is_thumbnail: z.boolean(),
+      }),
+    )
+    .nullable()
+    .optional(),
 });
 export type Category = {
   id: string;

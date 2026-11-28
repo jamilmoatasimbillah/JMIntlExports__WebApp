@@ -26,6 +26,9 @@ import {
   variantInputSchema,
   type ActionResult,
 } from "@/shared/types/admin";
+import { getDraft, saveDraft, saveDraftImage } from "@/shared/database/drafts";
+import { publishDraft } from "@/shared/database/publish-draft";
+import { validateImage } from "@/shared/utils/product-image";
 import { toMinorUnits, variantPayload } from "@/shared/utils/admin-catalogue";
 import { AdminError, CreationUncertainError } from "@/shared/utils/admin-error";
 
@@ -130,72 +133,94 @@ export async function productAction(id: string) {
 
 export async function createProductAction(input: unknown) {
   return result(async () => {
-    const admin = await authorizeWrite();
+    await authorizeWrite();
     const values = createProductSchema.parse(input);
-    const pool = getPostgresPool();
-    const existing = await pool.query<{
-      state: string;
-      product_id: string | null;
-      account_id: string;
-    }>(
-      "SELECT state,product_id,account_id FROM admin_product_creations WHERE request_id=$1",
-      [values.requestId],
-    );
-
-    if (existing.rows.length) {
-      const receipt = existing.rows[0];
-
-      if (
-        receipt.account_id === admin.id &&
-        receipt.state === "complete" &&
-        receipt.product_id
-      )
-        return receipt.product_id;
-      throw new CreationUncertainError(
-        "Creation may already have reached Hostinger. Check the product list before attempting a new creation.",
-      );
-    }
-
     const metadata = await new StorefrontApi(
       process.env.HOSTINGER_SALES_CHANNEL_ID ?? "",
     ).getCatalog(1);
-    const amount = toMinorUnits(values.price, metadata.currencyCode);
-
-    if (amount <= 0)
+    if (toMinorUnits(values.price, metadata.currencyCode) <= 0)
       throw new AdminError("The initial price must be greater than zero.");
+    return saveDraft(values.requestId, null, {
+      ...values,
+      currency: metadata.currencyCode,
+    });
+  });
+}
 
-    const claimed = await pool.query(
-      "INSERT INTO admin_product_creations(request_id,account_id,state) VALUES($1,$2,'pending') ON CONFLICT DO NOTHING",
-      [values.requestId, admin.id],
+export async function draftAction(id: string) {
+  return result(async () => {
+    await requireAdmin();
+    return getDraft(z.uuid().parse(id));
+  });
+}
+
+export async function saveDraftAction(
+  id: string,
+  expected: string,
+  input: unknown,
+) {
+  return result(async () => {
+    await authorizeWrite();
+    const draft = await getDraft(z.uuid().parse(id));
+    const values = createProductSchema.parse(input);
+    if (toMinorUnits(values.price, draft.currency) <= 0)
+      throw new AdminError("The initial price must be greater than zero.");
+    return saveDraft(id, z.uuid().parse(expected), {
+      ...values,
+      currency: draft.currency,
+    });
+  });
+}
+
+export async function uploadDraftImageAction(
+  id: string,
+  expected: string,
+  form: FormData,
+) {
+  return result(async () => {
+    await authorizeWrite();
+    z.uuid().parse(id);
+    z.uuid().parse(expected);
+    const file = form.get("picture");
+    if (!(file instanceof File))
+      throw new AdminError("Choose a picture to upload.");
+    const image = await validateImage(file);
+    return saveDraftImage(id, expected, image.bytes, image.type);
+  });
+}
+
+export async function publishDraftAction(id: string, expected: string) {
+  return result(async () => {
+    const admin = await authorizeWrite();
+    return publishDraft(
+      getPostgresPool(),
+      getAdminCatalogueApi(),
+      z.uuid().parse(id),
+      z.uuid().parse(expected),
+      admin.id,
     );
+  });
+}
 
-    if (!claimed.rowCount)
-      throw new CreationUncertainError(
-        "This creation is already being processed. Reload the product list.",
+export async function uploadProductImageAction(id: string, form: FormData) {
+  return result(async () => {
+    await authorizeWrite();
+    const api = getAdminCatalogueApi();
+    const product = await api.product(identifierSchema.parse(id));
+    if (product.type !== "physical")
+      throw new AdminError(
+        "Pictures for this product type must be managed in Hostinger Store Manager.",
       );
-
-    try {
-      const id = await getAdminCatalogueApi().create({
-        name: values.name,
-        description: values.description,
-        price: amount,
-        currency: metadata.currencyCode,
-      });
-      await pool.query(
-        "UPDATE admin_product_creations SET state='complete',product_id=$1 WHERE request_id=$2",
-        [id, values.requestId],
-      );
-
-      return id;
-    } catch {
-      await pool.query(
-        "UPDATE admin_product_creations SET state='uncertain' WHERE request_id=$1",
-        [values.requestId],
-      );
-      throw new CreationUncertainError(
-        "Creation could not be confirmed. Check Hostinger and the product list before creating again.",
-      );
-    }
+    const file = form.get("picture");
+    if (!(file instanceof File))
+      throw new AdminError("Choose a picture to upload.");
+    await validateImage(file);
+    const primary = form.get("primary");
+    if (primary !== "true" && primary !== "false")
+      throw new AdminError("Choose whether this is the main picture.");
+    await api.uploadImage(id, file, primary === "true");
+    const refreshed = await api.product(id);
+    return { product: refreshed, revision: revision(refreshed) };
   });
 }
 

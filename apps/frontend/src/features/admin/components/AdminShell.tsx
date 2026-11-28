@@ -51,7 +51,13 @@ export function AdminShell({
             <Link
               key={link.href}
               href={link.href}
-              aria-current={pathname.startsWith(link.href) ? "page" : undefined}
+              aria-current={
+                pathname.startsWith(link.href) ||
+                (link.href === "/admin/products" &&
+                  pathname.startsWith("/admin/drafts"))
+                  ? "page"
+                  : undefined
+              }
               className="font-semibold aria-[current=page]:text-[#244b3f] aria-[current=page]:underline"
             >
               {link.label}

@@ -8,6 +8,8 @@ import type {
   Category,
   VariantValues,
 } from "@/shared/types/admin";
+import { safeImageUrl } from "@/shared/utils/storefront";
+import { ProductPictureForm } from "@/features/admin/components/ProductPictureForm";
 import { Input, inputClass } from "@/shared/ui/atoms/Input";
 import { Button } from "@/shared/ui/atoms/Button";
 import { useEditorLogic, useVariantLogic } from "@/features/admin/useLogic";
@@ -220,6 +222,47 @@ export function ProductEditor({
           </fieldset>
         </form>
       </div>
+
+      {editable && (
+        <section className="mt-8 space-y-5" aria-label="Product pictures">
+          <div className="flex flex-wrap gap-4">
+            {(logic.snapshot.product.media?.length
+              ? logic.snapshot.product.media
+                  .filter((item) => item.type === "image")
+                  .map((item) => ({
+                    url: item.url,
+                    primary: item.is_thumbnail,
+                  }))
+              : logic.snapshot.product.thumbnail
+                ? [{ url: logic.snapshot.product.thumbnail, primary: true }]
+                : []
+            )
+              .filter((item) => safeImageUrl(item.url))
+              .map((item, index) => (
+                <figure
+                  key={`${item.url}-${index}`}
+                  className="rounded-xl border border-stone-200 bg-white p-3"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={safeImageUrl(item.url)}
+                    alt={`${logic.snapshot.product.title} picture ${index + 1}`}
+                    className="h-36 w-36 rounded-lg object-contain"
+                  />
+                  {item.primary && (
+                    <figcaption className="mt-2 text-xs text-stone-500">
+                      Main picture
+                    </figcaption>
+                  )}
+                </figure>
+              ))}
+          </div>
+          <ProductPictureForm
+            upload={logic.uploadPicture}
+            pending={logic.pending}
+          />
+        </section>
+      )}
 
       {editable && (
         <section className="mt-8" aria-labelledby="variants-title">

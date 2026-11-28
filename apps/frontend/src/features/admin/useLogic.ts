@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import {
@@ -19,6 +20,8 @@ import {
   type VariantValues,
   type AdminVariant,
 } from "@/shared/types/admin";
+import { validateImageFile } from "@/shared/utils/product-image";
+import { usePicturePreview } from "@/features/admin/image-useLogic";
 import { displayUnits } from "@/shared/utils/admin-catalogue";
 import {
   loginAction,
@@ -31,6 +34,8 @@ import {
   updateProductAction,
   updateVariantAction,
   assignCategoriesAction,
+  uploadProductImageAction,
+  uploadDraftImageAction,
 } from "@/features/admin/actions";
 
 export function useLoginLogic() {
@@ -215,33 +220,67 @@ export function useProductsLogic() {
 
 export function useCreateLogic(requestId: string) {
   const router = useRouter();
+  const picture = usePicturePreview();
   const [message, setMessage] = useState("");
-  const [uncertain, setUncertain] = useState(false);
+  const [createdId, setCreatedId] = useState("");
   const form = useForm({
-    resolver: zodResolver(createProductSchema),
-    defaultValues: { name: "", description: "", price: "", requestId },
+    resolver: zodResolver(
+      createProductSchema.extend({ picture: z.custom<FileList>().optional() }),
+    ),
+    defaultValues: {
+      name: "",
+      description: "",
+      price: "",
+      requestId,
+      picture: undefined,
+    },
   });
   const submit = form.handleSubmit(async (values) => {
     setMessage("");
-
-    try {
-      const result = await createProductAction(values);
-
-      if (!result.ok) {
-        setMessage(result.error);
-        setUncertain(result.requiresReview ?? false);
+    const file = values.picture?.[0];
+    if (file) {
+      try {
+        validateImageFile(file);
+      } catch (error) {
+        setMessage(
+          error instanceof Error ? error.message : "Choose a valid picture.",
+        );
         return;
       }
-      router.replace(`/admin/products/${result.data}`);
+    }
+    try {
+      const { picture: _picture, ...details } = values;
+      void _picture;
+      const result = await createProductAction(details);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setCreatedId(result.data.id);
+      if (file) {
+        const data = new FormData();
+        data.set("picture", file);
+        const upload = await uploadDraftImageAction(
+          result.data.id,
+          result.data.revision,
+          data,
+        );
+        if (!upload.ok) {
+          setMessage(
+            `Draft saved, but the picture was not saved. ${upload.error} Open the saved draft to retry.`,
+          );
+          return;
+        }
+      }
+      router.replace(`/admin/drafts/${result.data.id}`);
     } catch {
       setMessage(
-        "Creation response was lost. Check the product list before starting another creation.",
+        "Draft or picture save could not be confirmed. Open the draft to review before retrying.",
       );
-      setUncertain(true);
+      setCreatedId(requestId);
     }
   });
-
-  return { form, submit, message, uncertain };
+  return { form, submit, message, createdId, ...picture };
 }
 
 export function useEditorLogic(
@@ -365,6 +404,24 @@ export function useEditorLogic(
       setMessage("Variant price and stock saved and refreshed.");
     });
 
+  async function uploadPicture(file: File, primary: boolean) {
+    let success = false;
+    await run(async () => {
+      const data = new FormData();
+      data.set("picture", file);
+      data.set("primary", String(primary));
+      const result = await uploadProductImageAction(snapshot.product.id, data);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setSnapshot(result.data);
+      setMessage("Picture uploaded. Product pictures refreshed.");
+      success = true;
+    });
+    return success;
+  }
+
   return {
     snapshot,
     form,
@@ -377,6 +434,7 @@ export function useEditorLogic(
     saveCategories,
     reload,
     saveVariant,
+    uploadPicture,
   };
 }
 

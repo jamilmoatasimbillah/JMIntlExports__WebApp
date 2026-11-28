@@ -81,4 +81,17 @@ export abstract class BaseApi {
       );
     }
   }
+  protected async postMultipart(path: string, data: FormData): Promise<void> {
+    try {
+      await this.client.post(path, data, {
+        headers: { "Content-Type": undefined },
+        timeout: 60_000,
+        maxBodyLength: 17 * 1024 * 1024,
+      });
+    } catch (error) {
+      throw new ApiConnectionError(
+        axios.isAxiosError(error) ? error.response?.status : undefined,
+      );
+    }
+  }
 }

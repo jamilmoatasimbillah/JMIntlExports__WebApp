@@ -30,7 +30,7 @@ For direct Next.js configuration, use `--env-file .env.local` and omit the host 
 
 ## Storage and rollback policy
 
-Migrations are SQL files under `migrations/`, recorded in `app_migrations`, serialized with an advisory lock, and applied transactionally. Re-running `migrate` skips applied files. Migration 0001 creates only the admin/category tables and indexes; it does not change existing business data. There is no automatic down migration: back up the database before production changes and use a reviewed forward correction or restore. Removing these tables would remove admin access and category assignments. Migration commands need the source package and installed dependencies; the HTTP runtime uses standalone output.
+Migrations are SQL files under `migrations/`, recorded in `app_migrations`, serialized with an advisory lock, and applied transactionally. Re-running `migrate` skips applied files. Migration 0001 creates the admin/category tables and indexes. Migration 0002 adds private product drafts and bounded draft picture storage for explicit publishing. Apply 0002 before serving the updated admin screens; migration generation alone does not apply it. These migrations preserve existing products, categories, and accounts. There is no automatic down migration: back up the database before production changes and use a reviewed forward correction or restore. Removing these tables would remove admin access and category assignments. Migration commands need the source package and installed dependencies; the HTTP runtime uses standalone output.
 
 ## Commands
 

@@ -18,7 +18,7 @@
 ## Product management
 
 - R10: `/admin/products` shows live product summaries with name, thumbnail when present, status, price/range, and stock summary. Search and status filters work with pagination; changing a filter resets the page.
-- R11: Physical product creation accepts name, optional description, store currency, and positive initial price. Explain that the provider creates it published. Disable duplicate submission and do not blindly retry an ambiguous creation response; reconcile with provider state before another creation attempt.
+- R11: New physical products are persisted as private local drafts with name, optional description, store currency, positive initial price, and optional picture. Saving a draft never publishes it. A separate confirmed Publish product action creates the Hostinger product once. Disable duplicate submission and reconcile ambiguous publication responses before any new remote creation.
 - R12: Product editing updates supported name, description, draft/published/archived status, and local category memberships. Archive requires confirmation. Unsupported types/configurations are shown explicitly without a misleading save action. Permanent delete and variant creation/deletion are excluded.
 - R13: Handle provider and local database saves as separate outcomes. If category assignment fails after product creation, keep the returned product ID and retry assignment without recreating the product. Reload successful saves from their owning system before showing confirmation.
 
@@ -45,3 +45,6 @@ R1–R23 are implemented and locally verified as described in progress.md. Hosti
 - R25: Reconcile current README/wiki/project mappings and environment examples with ISSU-5. Document login URLs, PG variables (DATABASE_URL is not supported), migration lifecycle and transactional limits, admin provisioning, and exact ADMIN_ORIGIN for direct and proxy access. Check documentation links and packaged instructions; preserve historical issue records.
 
 - R26: Separate migration management from admin management, retain all operating instructions, and update current cross-links and packaged README links to the appropriate guide.
+
+- R27: Support authenticated image upload for existing physical products and local drafts, with accessible file controls, local preview, pending/error feedback, safe retry, 15 MiB limits, and server-side format/content checks. Use server-only Hostinger signed multipart uploads and scan/attach, preserve existing images, and offer main-image selection. No secrets or signed fields reach browsers.
+- R28: Save new products only as persistent local drafts until explicit publication. Allow draft detail/image editing and show drafts separately. Publish via durable single-creation receipts and retain the resulting remote ID during image failures; retry only attachment after confirmed creation. Disclose the remote creation/attachment sequence and avoid duplicate creates following uncertain responses. Preserve published-product editing and validate these behaviors with mocked remote writes and isolated PostgreSQL.

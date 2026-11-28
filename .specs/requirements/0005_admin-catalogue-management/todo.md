@@ -37,3 +37,11 @@
 
 - [x] Split admin and migration guides and update references.
 - [x] Verify source/package links and required checks.
+
+## Pictures and publication follow-up
+
+- [x] Add local draft/image persistence and explicit publication orchestration.
+- [x] Implement signed upload/attachment provider and server validation.
+- [x] Add draft editing, picture preview, primary image controls, and local draft lists.
+- [x] Verify publishing/image failures and security with mocked remote writes.
+- [x] Update guides, source package, lint/types/build/diff verification.

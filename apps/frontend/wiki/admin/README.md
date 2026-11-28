@@ -67,10 +67,28 @@ A local workstation database is not automatically reachable from a hosted applic
 - Assignments are saved separately from product details. If assignment fails, retry that save on the same product. Products and categories do not participate in a shared transaction across Hostinger and PostgreSQL.
 - Public filters intersect assignments with the public sales channel and paginate across all matching public products. Private drafts and archived products are never loaded through the management API into the storefront. Stale external product IDs are ignored in public filters.
 - When category storage or indexing is unavailable, the unfiltered public catalogue still loads and shows a recoverable category warning. Public indexing is bounded at 20,000 products; exceeding the bound falls back to the unfiltered catalogue.
-- Physical creation publishes immediately; the creation button states this. Add categories and stock settings after creation. Existing nonphysical products are listed, but their metadata/prices/stock are edited through Hostinger Store Manager.
+- New products are saved as private local drafts. Add details and a picture, save your changes, then choose Publish product and confirm. Saving or editing a draft never creates a Hostinger product. Categories and detailed variant stock/prices are managed on the published product. Existing nonphysical products are listed, but their metadata/prices/stock are edited through Hostinger Store Manager.
 - Existing descriptions are preserved by default because the management list endpoint omits them. Explicit replacement overwrites the entire description; an empty replacement clears it.
 - Prices use exact integer minor units and the currency's precision. Every variant save preserves the full set of currency entries. A blank sale price clears the sale; a specified sale must be lower than the regular price. Initial product prices must be positive.
 - Stock quantities are nonnegative whole units up to 2,147,483,647. Untracked stock is different from a tracked quantity of zero. Hostinger owns stock; the application does not maintain balances, reservations, warehouses, or order synchronization.
+
+## Drafts, pictures, and publishing
+
+Apply migration `0002_product_drafts.sql` using the [migration manager](../migrations/README.md) before deploying this version. Product lists show local drafts and publication follow-up separately from Hostinger's catalogue. Local drafts live at `/admin/drafts/{id}` and are never included in public shopping results.
+
+1. Choose New physical product, enter the name/description/positive price, and optionally select a picture.
+2. Choose Save draft. Details and the draft picture are stored in PostgreSQL without creating a remote product. If picture saving fails after details are saved, open the saved draft and retry its picture; do not create another draft copy.
+3. Review or edit the draft. Save detail changes before publishing. The draft supports one saved picture; saving another replaces that private draft picture. Draft previews require an active admin session and are served with private/no-store caching.
+4. Choose Publish product and confirm. This is the only new-product workflow that creates a live Hostinger product. Hostinger's creation endpoint publishes immediately, so the saved picture attaches just after creation. The product can briefly be visible without its picture, or remain so if attachment fails; creation and attachment are not atomic.
+5. After success, the published product editor opens. Use it for category assignments, variant inventory/prices, and additional pictures.
+
+For an existing physical product, open its management page and use Upload a product picture. JPEG, PNG, GIF, and WebP files from 1 byte through 15 MiB are accepted. The server checks MIME and file signatures; Hostinger scans/validates attachments before adding them to its CDN. SVG/HEIC and mismatched formats are rejected. There is no image resizing or conversion. Picture deletion/reordering is outside this change.
+
+Uploads show a local selection preview. Keep Use as main picture selected to make the new upload the product thumbnail, or clear it to add another gallery picture. Existing pictures remain present. The editor reloads the gallery/main picture after a confirmed attachment. Draft pictures become the main picture on publication.
+
+The server requests a signed multipart upload grant, posts the file to the verified Hostinger quarantine bucket, and calls the scan/attach endpoint with its object name. Neither management tokens nor signed upload fields are sent to the browser. The application caps individual files at 15 MiB even when a provider grant allows more. Next.js Server Actions accept 16 MiB request bodies to leave room for form metadata. Any upstream hosting/proxy body limits must permit the same request size; a 413 response means the request was rejected before the upload handler. The existing local proxy already allows larger bodies. Uploads use a bounded 60-second storage request timeout; do not blindly retry after a lost attachment response.
+
+Private picture bytes are persisted in PostgreSQL for drafts and released after confirmed publication attachment. Include these bytes in normal database capacity planning/backups. Published pictures remain in Hostinger's CDN; no application filesystem storage or new storage service is required.
 
 ## Save failures and concurrency
 
@@ -78,7 +96,9 @@ The server reloads the product/variants immediately before a mutation and compar
 
 The provider exposes no conditional-write contract verified by this implementation. A stock/order update can still occur between the read and write. Description changes are not detectable in summaries. This is basic stock administration with a documented remaining race; it is not an atomic warehouse ledger or reservation system.
 
-Creation requests have unique durable receipts in PostgreSQL. Repeating a successful request returns its existing product ID. Pending or uncertain requests require inspection of the product list and Hostinger before starting a new creation. If a server restarts after Hostinger accepted creation but before the receipt is completed, the receipt remains pending. An operator must reconcile that record; do not delete it and blindly retry.
+Publication requests use the draft ID as a durable creation receipt. The server records the resulting Hostinger product ID before attaching its saved picture. A retry with a known product ID only finishes the picture step; it cannot create a second product. Per-draft locks reject concurrent publishers, and details/pictures cannot be changed once publication has started.
+
+If picture transfer fails before attachment, the draft retains its picture and known remote ID so Retry picture attachment can finish it. If an attachment response is lost, or the process stops while attachment is in progress, review the published product's gallery before another upload; the app does not repeat an uncertain attachment. When remote creation itself has an uncertain outcome, an operator must locate the actual product in Hostinger and reconcile its receipt/draft mapping. Do not delete pending/uncertain receipts or create another copy blindly.
 
 Provider requests have bounded timeouts and no automatic mutation retries. HTTP 429 responses show Retry-After when available; wait before manually retrying. Failed or lost write responses can mean that Hostinger accepted the change: reload before retrying. Management secrets and raw provider errors are not returned to browsers.
 

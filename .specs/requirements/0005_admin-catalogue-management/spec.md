@@ -42,7 +42,7 @@ Expose these same category assignments as optional filters on the existing publi
 
 At `/admin/products`, show name, thumbnail where available, status, price or price range, and stock-tracking summary. Support text search, pagination, and status filters. Open a product to edit its name, description, status, category membership, and existing variant prices/stock. Existing digital products can be listed; unsupported edit configurations must be identified clearly.
 
-Create physical products with name, optional description, initial price, and store currency. Hostinger currently creates these products published; label the action clearly as creating and publishing a product. Do not imply that creation is an atomic draft workflow. Use archive to retire a product; permanent product deletion and image uploads are outside this initial scope.
+Save new physical products as private local drafts with name, optional description, positive initial price in the store currency, and an optional picture. Draft changes do not call Hostinger product creation. Publish product is a separate confirmed action. The provider creates the product live and then attaches its saved picture; those operations are not atomic. Use archive to retire a published product; permanent deletion is excluded.
 
 Hostinger product changes and local category assignments are separate writes. Report their outcomes separately, preserve unsaved work when one fails, and allow retry of the failed portion without repeating a successful product creation.
 
@@ -69,7 +69,7 @@ Use the existing PostgreSQL connection and preserve all infrastructure services.
 
 ## Exclusions
 
-Multiple roles, public admin registration, two-factor authentication, email delivery, advanced warehouse/batch/lot tracking, stock movement ledgers, purchase orders, reservations, order/payment synchronization, bulk imports, variant creation/deletion, digital product creation, product image management, permanent product deletion, deployment, and live store mutations during implementation verification.
+Multiple roles, public admin registration, two-factor authentication, email delivery, advanced warehouse/batch/lot tracking, stock movement ledgers, purchase orders, reservations, order/payment synchronization, bulk imports, variant creation/deletion, digital product creation, image deletion/reordering, permanent product deletion, deployment, and live store mutations during implementation verification.
 
 ## API evidence from discovery (2026-11-27)
 
@@ -90,3 +90,7 @@ Update current project documentation and frontend mappings to match the delivere
 ## Separate operating guides
 
 Maintain distinct durable guides for admin management and migration management. Admin documentation owns login, account creation/reset/cleanup, sessions, and catalogue operations. Migration documentation owns schema setup, connection options, generation/status/check/run, integrity/legacy adoption, transaction rollback, and recovery. Link each guide from setup/deployment entry points and include both in the source package.
+
+## Product pictures and explicit publishing
+
+New products must remain unpublished until an administrator explicitly chooses Publish product. Hostinger's physical creation endpoint publishes immediately, so save new products as PostgreSQL-backed local drafts. Drafts include product details, price/store currency, and an optional product image kept in PostgreSQL until publication; do not silently create remote products while saving drafts. Show local drafts separately in admin product lists. Publishing creates the Hostinger product exactly once via durable receipts, then attaches any saved draft image. Handle partially completed publication with the known remote ID; do not recreate a product on image failure or ambiguous responses. Hostinger creation and image attachment are separate operations, so disclose that the product becomes public before the picture finishes attaching. Existing product image uploads use Hostinger's signed upload/scan/attach flow, optionally making the new image primary. Validate JPEG/PNG/GIF/WebP content and size (15 MiB maximum) on the server, keep credentials/signed upload fields server-only, and refresh product images after attachment. Image deletion/reordering and scheduling remain excluded.

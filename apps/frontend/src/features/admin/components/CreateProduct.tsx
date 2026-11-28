@@ -13,7 +13,8 @@ export function CreateProduct({
   requestId: string;
   currency: string;
 }) {
-  const { form, submit, message, uncertain } = useCreateLogic(requestId);
+  const { form, submit, message, createdId, preview, choose } =
+    useCreateLogic(requestId);
 
   return (
     <main className="max-w-2xl">
@@ -22,8 +23,8 @@ export function CreateProduct({
       </Link>
       <h1 className="mt-5 font-serif text-4xl">New physical product</h1>
       <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-        Creating this product publishes it immediately. After creation, add
-        categories and adjust stock on its management page.
+        Save a private draft first. Add a picture and review the details before
+        choosing Publish product. Saving a draft does not publish it.
       </p>
       <form
         onSubmit={submit}
@@ -31,7 +32,7 @@ export function CreateProduct({
         className="mt-6 space-y-5 rounded-2xl border border-stone-200 bg-white p-6"
       >
         <fieldset
-          disabled={form.formState.isSubmitting || uncertain}
+          disabled={form.formState.isSubmitting || !!createdId}
           className="space-y-5"
         >
           <label className="block text-sm font-semibold">
@@ -54,15 +55,32 @@ export function CreateProduct({
               {...form.register("price")}
             />
           </label>
+          <label className="block text-sm font-semibold">
+            Picture (optional)
+            <Input
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              {...form.register("picture", { onChange: choose })}
+            />
+          </label>
+          <p className="text-xs text-stone-500">
+            JPEG, PNG, GIF, or WebP, up to 15 MiB.
+          </p>
+          {preview && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview}
+              alt="Selected picture preview"
+              className="max-h-64 max-w-full rounded-xl object-contain"
+            />
+          )}
           {Object.keys(form.formState.errors).length > 0 && (
             <p role="alert" className="text-sm text-red-800">
               Enter a product name and a positive price.
             </p>
           )}
           <Button>
-            {form.formState.isSubmitting
-              ? "Creating…"
-              : "Create and publish product"}
+            {form.formState.isSubmitting ? "Saving draft…" : "Save draft"}
           </Button>
         </fieldset>
         {message && (
@@ -70,9 +88,12 @@ export function CreateProduct({
             {message}
           </p>
         )}
-        {uncertain && (
-          <Link href="/admin/products" className="block text-sm underline">
-            Check the product list
+        {createdId && (
+          <Link
+            href={`/admin/drafts/${createdId}`}
+            className="block text-sm underline"
+          >
+            Open saved draft
           </Link>
         )}
       </form>
