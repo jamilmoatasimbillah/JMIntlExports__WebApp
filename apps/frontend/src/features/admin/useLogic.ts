@@ -421,6 +421,7 @@ export function useEditorLogic(
 
   return {
     snapshot,
+    clearMessage: () => setMessage(""),
     form,
     categoryForm,
     replaceDescription,

@@ -9,7 +9,10 @@
 - [x] Create progress.md and todo.md; register ISSU-6 as Planned.
 - [x] Finish documentation consistency/link checks and record available project check results.
 
-## Application implementation — active
+## Application implementation — delivered
+
+- [x] Refine product detail, new-product, and draft form arrangement under R35; record final visual verification limits.
+- [x] Revamp image selection/review/upload/gallery flow under R36; add UI state coverage.
 
 - [x] Read applicable installed Next.js guides; verify provider list completeness and publication receipt contracts.
 - [x] Build shared semantic table UI and responsive admin navigation.
@@ -23,12 +26,16 @@
 - [x] Implement POST /api/checkout with immediate server stock validation, trusted callbacks, and origin/rate controls.
 - [x] Route storefront availability/checkout through the application API; block zero, insufficient, unknown, and untracked physical stock.
 - [x] Refresh snapshots after confirmed admin stock writes and report local-refresh failures separately.
-- [ ] Verify stock/API edge cases and document provider atomic-enforcement/concurrency limits; never decrement on checkout redirects.
-- [ ] Verify edge cases, keyboard/focus behavior, responsive widths/zoom, auth, conflicts, partial failures, and public regressions.
-- [ ] Run lint, types, build, meaningful tests, and git diff checks; record limitations.
-- [ ] Update wiki/admin documentation and lifecycle status to reflect actual delivery.
+- [x] Verify available stock/API edge cases and document provider atomic-enforcement/concurrency limits; never decrement on checkout redirects.
+- [x] Verify available edge cases, keyboard/focus behavior, responsive widths, auth, partial failures, and public regressions; record unavailable checks.
+- [x] Run lint, types, build, meaningful tests, and git diff checks; record limitations.
+- [x] Update wiki/admin documentation and lifecycle status to reflect actual delivery.
 
-## Deferred
+## Deferred verification and separate work
+
+- [ ] Finish the revised file-picker/select/save/clear interaction in a working browser session; automation expired during this check.
+- [ ] Verify final layouts at 200% zoom and with assistive technology.
+- [ ] Establish hosted checkout atomic last-unit enforcement before claiming overselling prevention.
 
 - [ ] Address excluded commerce modules, bulk tools, advanced inventory, or new roles only under separate requirements.
 - [ ] Deploy or perform live-store verification only when separately requested.

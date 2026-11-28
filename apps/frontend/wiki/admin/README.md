@@ -135,3 +135,11 @@ The catalogue uses provider pagination/default order. Listed variant counts, pri
 Categories uses full-collection name/slug search and name sorting before pages of 25. Its counts are local membership links, not published-product totals. Edit/create dialogs support field validation, Cancel, Escape, and focus restoration. Delete retains its confirmation and never deletes a product.
 
 Product detail keeps metadata, category, picture, and variant saves separate. Pricing & inventory is a read-only comparison table; Edit opens one variant form with currency-aware validation. Unknown quantities are blank rather than zero. Unsaved forms warn on ordinary in-app link navigation and browser close when supported; browser history navigation and forced termination cannot always be intercepted. Mobile tables retain horizontal scrolling for comparisons, and the navigation rail becomes a modal menu.
+
+### Product forms and image workflow
+
+Product, draft, and creation pages now share a compact header, main editing column, supporting overview/publication panels, and consistently placed section actions. Detail, category, image, and publication operations retain separate save boundaries. Descriptions are shown as safe text before an explicit replacement; visibility remains separate from stock eligibility.
+
+Images follow Select → Review → Save/upload → Saved gallery. The picker states formats, file-size limits, and remaining private-draft capacity. Selected filenames/previews are queued separately from saved images, with Clear selection before sending. Drafts show capacity out of ten; the first image is initially main and can be changed in the private gallery. Published image uploads offer an explicit first-selected-as-main checkbox. Saved tiles show main status and attachment/review state; unavailable previews have a fallback. Removal and main-selection controls are offered only for private drafts. Published removal/reordering remain unsupported.
+
+Known failed uploads retain only the remaining queue. Ambiguous uploads disable further attempts until the saved gallery is reviewed. Completed files are not blindly uploaded again. Double submission is guarded synchronously as well as by the pending UI. `npm run test:ui` covers rendered image queue/capacity/error states and private versus published gallery controls without contacting the store.

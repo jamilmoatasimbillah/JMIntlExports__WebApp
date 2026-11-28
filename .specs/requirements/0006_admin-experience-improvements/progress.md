@@ -57,3 +57,32 @@
 - Browser inspection exposed a receipt-only publication state that the old draft detail treated as private. Updated detail reads to recover known remote IDs from complete receipts and block fresh publication on uncertain receipts. Server publication safeguards remain intact.
 - Isolated PostgreSQL stock/draft suite passed: persistence, zero/null/untracked handling, refresh failures retaining successful timestamps, lock overlap, receipt classification, literal name search, and 25-row pagination/counts.
 - Full validation and final limitations will be recorded after review.
+
+## Implementation checkpoint 3 — product form arrangement and images (2026-11-29)
+
+- User requested a more professional product detail/edit arrangement, especially the image flow; added R35–R36 before these changes.
+- Added a shared editor header and section layout with main/supporting columns, scoped action footers, product overview/category panels, and draft publication/recovery panels. Updated existing/new product and draft screens.
+- Reworked images into select/review/save and saved-gallery stages, with capacity hints, a clear-selection action, main-image labels, private-only main/remove controls, attachment states, and missing-preview fallbacks. Existing durable partial/uncertain upload handling is preserved and duplicate upload submission is guarded synchronously.
+- Browser checks confirmed the earlier unknown-stock variant form and field validation. Browser automation expired/stalled during later image file-picker verification; the final revised end-to-end picker flow and final layout screenshots are unverified. No claim of complete visual or assistive-technology coverage.
+- Added three passing UI markup tests for queued versus saved images, capacity/errors, main ordering, private versus published controls, empty galleries, and scoped section actions. The tests use installed React tooling; no package dependency was added.
+- Temporary preview routes have been removed. Only disposable records were used; live commerce credentials were disabled for preview.
+
+## Final verification record — 2026-11-29
+
+- Plan checkpoint: `b5521a5`; stock/checkout checkpoint: `9a36dd2`; admin tables/editors checkpoint: `8272c08`. Product form/image refinement is the next commit.
+- Final checks passed: lint, typecheck, production build including standalone preparation, 30 default automated tests (four opt-in suites skipped in that default run), and all three UI markup tests. Separately, the admin database suite and ISSU-6 stock/draft database suite passed against explicitly disposable databases, and migration 0004 applied successfully there.
+- Final diff whitespace and documentation-link checks passed. No new runtime/package dependency was added; only a separate test:ui script uses installed React tooling. Pre-existing `.agent` changes were left untouched.
+- The preview server was stopped. Temporary preview routes were removed; disposable database/container cleanup is performed after verification. No production migrations, deployment, live checkout creation, stock edits, or payments were performed.
+
+| Review area | Result | Evidence / limit |
+| --- | --- | --- |
+| Table patterns, identity, counts, typed money/stock semantics | Pass | Shared semantic table; summary/query tests and isolated draft pagination/receipt tests |
+| Permissions and mutation integrity | Pass for exercised contracts | Existing admin DB suite, stock/API origin/replay tests, server-only provider validation; no live account changes |
+| Stock snapshot persistence/freshness/concurrency | Pass for application contract | Isolated PostgreSQL stock suite and overlapping-lock tests; stale data never authorizes checkout |
+| Price precision and unknown quantity | Pass for exercised cases | Exact-money tests; variant validation observed in browser; stable field labels/error associations |
+| Image states and action permissions | Pass for rendered states | UI markup tests cover queued/saved separation, capacity, errors, main order, private actions, published recovery, empty gallery |
+| Browser navigation/category focus and narrow table overflow | Pass for earlier table checkpoint | Disposable fixture checks at 360/768/1440px; category Escape returned focus to invoking Edit control |
+| Final form/image layout and picker interaction | Unverified end to end | Browser session expired/stalled during later picker verification; final screenshots not obtained |
+| 200% zoom, screen reader coverage | Unverified | Must be checked in a functioning interactive browser/assistive-technology session |
+| Provider atomic checkout stock enforcement | Unverified | Preflight is not a reservation; direct provider endpoints remain separate |
+| Orders/payments/warehouse ledgers, deployment | Not applicable | Explicitly excluded from ISSU-6 |

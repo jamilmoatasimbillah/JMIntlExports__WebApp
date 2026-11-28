@@ -1,93 +1,82 @@
 "use client";
 
-import { Input } from "@/shared/ui/atoms/Input";
 import { Button } from "@/shared/ui/atoms/Button";
 import type { PictureBatchResult } from "@/features/admin/image-useLogic";
 import { useImageLogic } from "@/features/admin/image-useLogic";
+import { ImageSelection } from "@/features/admin/components/ImageSelection";
 
 export function ProductPictureForm({
   upload,
   pending = false,
   draft = false,
+  savedCount = 0,
 }: {
   upload: (files: File[], primary: boolean) => Promise<PictureBatchResult>;
   pending?: boolean;
   draft?: boolean;
+  savedCount?: number;
 }) {
-  const logic = useImageLogic(upload);
+  const capacity = draft ? Math.max(0, 10 - savedCount) : undefined;
+  const logic = useImageLogic(upload, capacity);
+  const busy = pending || logic.form.formState.isSubmitting;
+
   return (
     <form
       onSubmit={logic.submit}
       noValidate
-      className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6"
+      className="space-y-4 border-t border-stone-100 pt-5"
     >
-      <h2 className="font-serif text-2xl">
-        {draft ? "Draft pictures" : "Upload product pictures"}
-      </h2>
-      <p className="text-sm leading-6 text-stone-600">
-        JPEG, PNG, GIF, or WebP. Up to 10 pictures per batch, 15 MiB each.{" "}
-        {draft
-          ? "Pictures stay private until you publish. A draft can hold up to 10 pictures."
-          : "New pictures are added without deleting existing pictures."}
-      </p>
-      <fieldset
-        disabled={
-          pending || logic.form.formState.isSubmitting || logic.needsReview
-        }
-        className="space-y-5"
-      >
-        <label className="block text-sm font-semibold">
-          Pictures
-          <Input
-            type="file"
-            multiple
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            aria-invalid={!!logic.form.formState.errors.picture}
-            {...logic.form.register("picture", { onChange: logic.choose })}
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {logic.previews.map((picture, index) => (
-            <figure key={picture.url}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={picture.url}
-                alt={`Selected picture ${index + 1}`}
-                className="h-28 w-full rounded-lg object-contain"
-              />
-              <figcaption className="mt-1 truncate text-xs text-stone-500">
-                {picture.name}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-        {logic.previews.length > 0 && (
-          <p role="status" className="text-xs text-stone-500">
-            {logic.previews.length} pictures waiting to upload.
-          </p>
-        )}
-        {!draft && (
-          <label className="flex items-center gap-3 text-sm">
+      <div>
+        <h3 className="text-sm font-semibold">Add images</h3>
+        <p className="mt-1 text-xs leading-5 text-stone-500">
+          {draft
+            ? "Select and review your images, then save them to this private draft."
+            : "Select and review new images before uploading them to the live product."}
+        </p>
+      </div>
+      <fieldset disabled={busy || logic.needsReview} className="space-y-4">
+        <ImageSelection
+          registration={logic.form.register("picture", {
+            onChange: logic.choose,
+          })}
+          previews={logic.previews}
+          clear={logic.clearSelection}
+          capacity={capacity}
+          error={logic.form.formState.errors.picture?.message}
+        />
+        {!draft && logic.previews.length > 0 && (
+          <label className="flex items-center gap-3 rounded-lg bg-stone-50 p-3 text-xs leading-5">
             <input type="checkbox" {...logic.form.register("primary")} />
-            Use the first selected picture as main picture
+            Use the first selected image as the main product image
           </label>
         )}
-        {logic.form.formState.errors.picture && (
-          <p role="alert" className="text-sm text-red-800">
-            {logic.form.formState.errors.picture.message}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50 px-4 py-3">
+          <p role="status" className="text-xs text-stone-500">
+            {busy
+              ? "Saving images… Keep this page open."
+              : logic.previews.length
+                ? `${logic.previews.length} images ready to ${draft ? "save" : "upload"}`
+                : "No images selected"}
           </p>
-        )}
-        <Button>
-          {logic.form.formState.isSubmitting
-            ? "Uploading…"
-            : draft
-              ? "Add draft pictures"
-              : "Upload pictures"}
-        </Button>
+          <Button
+            className="min-h-10 rounded-lg px-4 py-2 text-xs"
+            disabled={!logic.previews.length}
+          >
+            {busy
+              ? "Saving…"
+              : draft
+                ? "Save selected images"
+                : "Upload selected images"}
+          </Button>
+        </div>
       </fieldset>
       {logic.needsReview && (
-        <p role="alert" className="text-sm text-red-800">
-          Reload this page and review saved pictures before another upload.
+        <p
+          role="alert"
+          className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900"
+        >
+          An upload could not be confirmed. Reload and review the saved gallery
+          before another upload. Confirmed images will not be repeated.
         </p>
       )}
     </form>

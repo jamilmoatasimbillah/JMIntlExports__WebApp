@@ -79,11 +79,18 @@ export function VariantEditor({
                 Regular price ({price.currency_code.toUpperCase()})
                 <Input
                   inputMode="decimal"
+                  aria-label={`Regular price (${price.currency_code.toUpperCase()})`}
                   aria-invalid={!!form.formState.errors.prices?.[index]?.amount}
+                  aria-describedby={
+                    form.formState.errors.prices?.[index]?.amount
+                      ? `variant-amount-${index}-error`
+                      : undefined
+                  }
                   {...form.register(`prices.${index}.amount`)}
                 />
                 {form.formState.errors.prices?.[index]?.amount && (
                   <span
+                    id={`variant-amount-${index}-error`}
                     role="alert"
                     className="mt-1 block text-xs text-red-800"
                   >
@@ -95,10 +102,18 @@ export function VariantEditor({
                 Sale price (optional)
                 <Input
                   inputMode="decimal"
+                  aria-label={`Sale price (${price.currency_code.toUpperCase()}, optional)`}
+                  aria-invalid={!!form.formState.errors.prices?.[index]?.sale}
+                  aria-describedby={
+                    form.formState.errors.prices?.[index]?.sale
+                      ? `variant-sale-${index}-error`
+                      : undefined
+                  }
                   {...form.register(`prices.${index}.sale`)}
                 />
                 {form.formState.errors.prices?.[index]?.sale && (
                   <span
+                    id={`variant-sale-${index}-error`}
                     role="alert"
                     className="mt-1 block text-xs text-red-800"
                   >
@@ -120,11 +135,19 @@ export function VariantEditor({
               id="variant-quantity"
               inputMode="numeric"
               aria-invalid={!!quantityError}
-              aria-describedby="variant-stock-help"
+              aria-describedby={
+                quantityError
+                  ? "variant-quantity-error variant-stock-help"
+                  : "variant-stock-help"
+              }
               {...form.register("inventoryQuantity")}
             />
             {quantityError && (
-              <p role="alert" className="mt-1 text-xs text-red-800">
+              <p
+                id="variant-quantity-error"
+                role="alert"
+                className="mt-1 text-xs text-red-800"
+              >
                 {quantityError}
               </p>
             )}

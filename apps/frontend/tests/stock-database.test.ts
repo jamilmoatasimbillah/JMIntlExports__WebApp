@@ -6,7 +6,7 @@ import axios, { AxiosHeaders } from "axios";
 import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
 import { withStockLock } from "@/shared/database/stock";
 import { checkAvailability } from "@/shared/services/stock-availability";
-import { listDraftSummaries } from "@/shared/database/drafts";
+import { listDraftSummaries, getDraft } from "@/shared/database/drafts";
 
 // This suite owns only the named, explicitly opted-in disposable database.
 test(
@@ -152,6 +152,9 @@ test(
         "INSERT INTO admin_product_creations(request_id,account_id,state,product_id) VALUES($1,$2,'complete','prod_live')",
         [ids[1], account],
       );
+      assert.equal((await getDraft(ids[0])).publication_started, true);
+      assert.equal((await getDraft(ids[0])).product_id, null);
+      assert.equal((await getDraft(ids[1])).product_id, "prod_live");
       const all = await listDraftSummaries({
         q: "Fixture",
         state: "all",

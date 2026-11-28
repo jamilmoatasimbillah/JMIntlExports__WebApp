@@ -2,7 +2,7 @@
 
 ## Delivery stages
 
-This session delivers planning files only. The application work below remains pending.
+The plan was committed before implementation. Stock and admin table checkpoints are committed; the subsequent product form/image refinement and final verification are recorded in progress.md.
 
 1. Confirm source contracts and installed Next.js guidance. Check provider pagination and whether list variants are complete; verify remote operation schemas before changing provider behavior. Define safe list DTOs for local draft and publication-receipt summaries. Do not assume new remote sort/filter capabilities.
 2. Establish the shared semantic table anatomy and responsive admin shell. Reuse current Input/Button primitives and palette. Keep domain renderers and mutations outside the table primitive.
@@ -11,6 +11,7 @@ This session delivers planning files only. The application work below remains pe
 5. Reorganize product and draft editors. Add a read-only variant comparison table and one focused variant form, scoped save feedback, safe unknown-stock handling, dirty-state protection, and preserved list context.
 6. Add the stock snapshot migration and server-only availability service. Implement the availability endpoint and server-mediated checkout with public-visibility checks, fresh provider reads, safe snapshot persistence, and no-store responses. Route the storefront through the application provider; refresh snapshots after confirmed admin stock updates.
 7. Verify representative behavior and regressions, including zero/unknown/untracked physical stock, unavailable services, and stock changing before checkout. Establish the limits of provider concurrency enforcement, document delivered behavior, and update lifecycle files. Mark ISSU-6 complete only after implementation and its checks are actually done.
+8. User follow-up: refine product detail/create/draft arrangement under R35. Use a consistent main form column and supporting side column, ordered sections, compact identity/status header, and section-level save/cancel footers. Reuse the existing forms and actions; keep publish and category writes separate.
 
 ## Planned file map
 
@@ -66,3 +67,7 @@ No public visual redesign, package/dependency change, or global stylesheet chang
 The current source already blocks known tracked zero stock in the client. Inspect actual tracking flags and responses to diagnose the reported production behavior; do not claim that inspection has occurred. Read installed Next.js route-handler/server guidance before adding endpoints, and verify provider inventory enforcement using authoritative contracts. No assumption of atomic reservation is permitted.
 
 Run frontend lint, typecheck, production build, relevant tests, and repository `git diff --check` before implementation completion. Automated checks alone do not prove visual quality or live provider behavior.
+
+## Image refinement files
+
+`AdminEditorLayout.tsx` supplies the consistent header/section hierarchy. `ImageSelection.tsx` separates the local queue from `SavedImageGallery.tsx`; `ProductPictureForm.tsx` owns explicit upload intent via the existing image hook. Existing/new product and draft editors compose these pieces while retaining their own domain saves. `tests/admin-image-ui.test.tsx` runs separately without React server conditions using `npm run test:ui`.

@@ -4,7 +4,7 @@
 
 Make the existing JM International Exports administration area easier to navigate, scan, compare, and update. Replace oversized record cards with consistent operational tables, separate live catalogue work from private drafts and publication recovery, and organize editors around clearly scoped saves. Also persist variant stock availability in the existing application backend and enforce a fresh server-side availability check before opening checkout.
 
-Status: Planned. The requested deliverable is specification and requirement files only; application implementation has not started.
+Status: Implemented across the stock, admin table, and product form/image checkpoints. Automated checks and isolated database tests passed; final image-picker browser verification, 200% zoom, and assistive-technology coverage remain unverified. Production release is separate.
 
 ## Existing application
 
@@ -18,7 +18,7 @@ These findings come from repository source inspection, not a running-screen or u
 - Separate Catalogue and Drafts & publication follow-up views within `/admin/products`.
 - Compact product, draft, category, and read-only variant tables with appropriate columns, scoped counts, and recoverable states.
 - Search/filter/pagination state that survives detail navigation and browser Back.
-- Focused product, draft, category, pricing/stock, and picture workflows using existing management operations.
+- Focused product, draft, category, pricing/stock, and picture workflows using existing management operations. Product forms use consistent main/supporting columns and section actions; image selection, review, upload, and saved galleries are distinct stages.
 - Keyboard access, usable narrow-screen layouts, field-level validation, and explicit pending/saved/conflict feedback.
 - PostgreSQL stock snapshots, a stock-availability API, and a server-mediated checkout entry point that rejects unavailable or insufficient stock.
 
