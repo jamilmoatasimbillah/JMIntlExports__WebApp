@@ -31,8 +31,7 @@ const entries = [
   "public",
   "scripts",
   "migrations",
-  "wiki/admin/README.md",
-  "wiki/deployment/README.md",
+  "wiki",
 ];
 
 try {

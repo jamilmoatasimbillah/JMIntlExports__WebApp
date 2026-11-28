@@ -17,3 +17,7 @@ Steps 1–7 are implemented and verified locally. See progress.md for evidence a
 ## Migration manager follow-up
 
 Extract the runner to shared/database/migrations.ts; add scripts/migrations.ts and npm commands, preserve admin migrate compatibility, add isolated verification, and update operating instructions. Completed locally.
+
+## Documentation reconciliation
+
+Audit current root/wiki/mapping documents and environment examples; replace obsolete foundation-only claims, align admin/connection/migration instructions, validate local links and the rebuilt source package. Completed.

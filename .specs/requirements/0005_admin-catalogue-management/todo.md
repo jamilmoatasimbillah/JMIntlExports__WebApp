@@ -27,3 +27,8 @@
 - [x] Add dedicated commands and preserve the admin migrate alias.
 - [x] Verify migration history, drift, rollback-on-failure, and compatibility.
 - [x] Update documentation and run lint/types/build/diff checks.
+
+## Documentation reconciliation
+
+- [x] Update root/wiki/project mappings and environment examples.
+- [x] Validate links, setup commands, and packaged documentation.

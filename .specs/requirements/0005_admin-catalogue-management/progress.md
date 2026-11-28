@@ -52,3 +52,13 @@ Started the requested extension of the existing migration runner: dedicated gene
 - Verified real CLI status -> run -> check -> admin migrate against the disposable database using the repository's actual initial migration.
 - Default suite passed 15 tests with the two opt-in database suites skipped. The migration database suite was separately enabled and passed. Existing admin/session behavior was unchanged.
 - Lint, types, production build, whitespace checks, and source ZIP inclusion checks passed. No production schema was changed.
+
+## Documentation reconciliation
+
+Found obsolete foundation-only claims in the root README, foundation wiki, and frontend project mappings. Connection instructions omit explicit DATABASE_URL limitations; direct and Compose admin origins need separate examples. Updating current documentation without rewriting completed historical issues.
+
+- Updated the root README, wiki index/foundation/integrations/storefront/deployment/admin guides, and frontend project mappings to reflect the implemented application.
+- Added explicit login URLs, five-variable PG connection examples, DATABASE_URL limitations, migration release commands/rollback restrictions, initial admin provisioning, and production database reachability requirements.
+- Added missing ADMIN_ORIGIN to the direct-development template and corrected the Compose example to port 7880. Ignored local environments were not changed. Documented production-mode HTTPS requirements.
+- Packaged the complete wiki so cross-guide links resolve in the source ZIP. Checked local links in nine current documentation files and links in seven packaged documentation files; all passed.
+- Lint, strict type checking, production build/standalone preparation, source packaging, and git diff --check passed. No runtime behavior, deployed configuration, database, or live store records changed.

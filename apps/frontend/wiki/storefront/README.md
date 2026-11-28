@@ -8,6 +8,12 @@ Add `HOSTINGER_SALES_CHANNEL_ID` to the existing ignored `env_files/.env.fronten
 
 ISSU-3 created custom channel `scha_01M8CC1PGJ7MRRKEME6J5J2BXP` on the existing store, named “JM International Exports storefront”, with URL `https://jm-store.codeken.app`. Existing Horizons and Checkout Links channels were retained. The channel ID has been added to the ignored Compose environment; recreate the frontend after rebuilding to load the code and configuration. For a direct local run, copy the channel ID into `.env.local` as well.
 
+## Categories and admin access
+
+ISSU-5 adds local PostgreSQL-backed category assignments and storefront category filters. Filtering is applied across all matching products from the public sales channel, then paginated; unpublished management data is not exposed. Empty categories are hidden, and stale product IDs are ignored. If category storage or indexing fails, the unfiltered catalogue remains available with a retry notice.
+
+Manage categories and products at `/admin/login` on the deployed domain after configuring PostgreSQL, running migrations, and provisioning an account. Hostinger owns product prices and stock; categories are application-owned and do not synchronize with Hostinger collections. See [admin operations](../admin/README.md) and [connection setup](../integrations/README.md).
+
 ## Purchase flow
 
 1. The server loads `/v2/channels/{id}/products` and paginates channel variants filtered to the visible product IDs. It also reads `/v2/store/{id}/metadata` for currency and payment readiness.
@@ -18,9 +24,9 @@ ISSU-3 created custom channel `scha_01M8CC1PGJ7MRRKEME6J5J2BXP` on the existing 
 
 Hostinger permits callbacks only to active store-channel domains. Local preview uses the configured public return origin, so checkout returns to that public domain. To return to newly added pages, deploy this frontend at the configured address. Changing the address also requires updating the custom channel domain in Hostinger. No deployment was performed in ISSU-3.
 
-## Current payment readiness
+## Last verified payment readiness
 
-The verified store reports `is_test_payment_enabled=true` and `has_payment_methods=false`. The catalog displays a test-mode notice and permits test checkout sessions. Live payments require the merchant to configure an appropriate payment method and disable test mode in Hostinger. When neither test mode nor live payment methods are available, Buy now is disabled. No payment or shipping settings were changed, and no order was placed during verification.
+During ISSU-3 verification, the store reported `is_test_payment_enabled=true` and `has_payment_methods=false`. The catalog displays a test-mode notice and permits test checkout sessions. Verify current payment readiness in Hostinger before release. Live payments require the merchant to configure an appropriate payment method and disable test mode in Hostinger. When neither test mode nor live payment methods are available, Buy now is disabled. No payment or shipping settings were changed, and no order was placed during verification.
 
 ## Validation
 

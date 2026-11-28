@@ -82,3 +82,7 @@ Recheck authoritative operation schemas before implementation; remote support an
 ## Migration manager follow-up
 
 Extend the existing SQL runner with dedicated create/status/check/run commands, ordered migration generation, SHA-256 integrity checks, transactional execution under an advisory lock, and clear failures for missing/edited/out-of-order migrations. Retain `admin migrate` as an alias. Status/check must not mutate the database. Legacy applied rows without checksums require explicit operator adoption before new changes; never silently certify historical contents. Keep migrations forward-only, as already specified; no automatic schema synchronization or destructive rollback is introduced.
+
+## Documentation reconciliation
+
+Update current project documentation and frontend mappings to match the delivered application: public catalogue/checkout, private admin routes, PostgreSQL-backed identity/categories, migration manager commands and rollback limits, supported PG connection variables, local origin/port differences, and production provisioning requirements. Preserve prior issues' historical delivery records.

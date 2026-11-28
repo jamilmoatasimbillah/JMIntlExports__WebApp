@@ -1,6 +1,6 @@
 # Deploy the frontend package
 
-This package contains the existing Next.js catalogue and guest Buy now storefront. It targets Node.js/Next.js hosting, including Hostinger Node.js Web Apps. It does not convert the app into a Horizons project or publish it automatically.
+This package contains the Next.js catalogue, guest Buy now storefront, and protected admin catalogue tools. It targets Node.js/Next.js hosting, including Hostinger Node.js Web Apps. It does not convert the app into a Horizons project or publish it automatically.
 
 ## Create the ZIP
 
@@ -53,7 +53,25 @@ For an already uploaded source, adding `NPM_CONFIG_INCLUDE=dev` in Hostinger and
 
 ISSU-5 adds `/admin/login`, local categories, and product/price/stock management. Follow [admin operations](../admin/README.md) for the private Hostinger management token, explicit store ID, PostgreSQL settings, migrations, and initial account provisioning. Set `ADMIN_ORIGIN` to the exact HTTPS origin where administrators sign in. Public catalogue fallback remains available if category storage fails.
 
+The current app reads `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; `DATABASE_URL` alone is not supported. Hostinger's native MySQL database is not interchangeable with PostgreSQL; use a reachable PostgreSQL service or VPS. See [Hostinger database guidance](https://www.hostinger.com/support/connecting-a-hostinger-mysql-database-to-a-node-js-application/).
+
 The database must be reachable from the deployed application; a PostgreSQL service running on a workstation is not automatically accessible to a hosted app. Apply migrations and provision the first administrator through a private terminal before using the admin area. Source archives now include migrations and admin operating instructions. Packaging does not run migrations, create accounts, or deploy changes.
+
+From the extracted source package, with production environment variables supplied to the terminal, run this release setup before using admin:
+
+```sh
+npm ci --include=dev
+npm run migration:status
+npm run migration:run
+npm run migration:check
+npm run admin -- create --email admin@example.com
+```
+
+Create the administrator only on initial setup; use the documented reset command for an existing account. Passwords are entered through hidden prompts. If the host does not expose a suitable interactive terminal, run the operator command from a trusted machine with a secure connection to the same production database. Web-app environment settings are not automatically inherited by unrelated local terminals; supply the same connection settings privately there.
+
+Migration status/check do not modify the database. A failing transactional migration run rolls back all pending scripts attempted in that run, while previous successful runs remain applied. Files must not contain their own transaction control or nontransactional commands. History without checksums requires reviewed `--adopt-legacy`; see the admin guide. The build and start commands do not automatically apply migrations or create accounts.
+
+After setup, open `/admin/login` on the deployed HTTPS domain (for the configured store address, `https://jm-store.codeken.app/admin/login`). Check login/logout, product reads, and categories before making intentional live price/stock changes.
 
 ## Verify before changing the live domain
 

@@ -2,7 +2,17 @@
 
 ## Configuration
 
-Open `/admin/login`. The admin area uses its own accounts; a Hostinger account password or API token is never entered into the login form.
+The login path is `/admin/login` on the application's domain:
+
+| Environment | Login address | ADMIN_ORIGIN |
+| --- | --- | --- |
+| Direct Next.js development | `http://localhost:3000/admin/login` | `http://localhost:3000` |
+| Compose proxy | `http://localhost:7880/admin/login` | `http://localhost:7880` |
+| Deployed site | `https://your-domain/admin/login` | `https://your-domain` |
+
+If deployed at the configured store address, the login URL is `https://jm-store.codeken.app/admin/login`. Uploading the source ZIP alone does not enable login: database connectivity, applied migrations, and an operator-created account are required.
+
+The admin area uses its own accounts; a Hostinger account password or API token is never entered into the login form.
 
 Set server-only configuration in the local ignored environment file or your application host's environment settings:
 
@@ -15,6 +25,8 @@ Set server-only configuration in the local ignored environment file or your appl
 | `HOSTINGER_SALES_CHANNEL_ID` | Existing public custom channel; used for store currency and public catalogue visibility. |
 | `HOSTINGER_STORE_URL` | Existing HTTPS checkout return address. |
 
+The connection configuration uses the five `PG*` variables above. `DATABASE_URL` is not currently supported; supplying that URL alone does not configure the app or migration manager. For a copyable environment example and host-versus-Compose settings, see [connection configuration](../integrations/README.md).
+
 Production login requires HTTPS and uses a Secure, HttpOnly, SameSite=Lax host-only session cookie. Local development uses the corresponding non-Secure cookie. Sessions expire eight hours after login. Logout and operator password reset revoke sessions. Passwords use Node's scrypt with random 32-byte salts, N=32768, r=8, p=3, and 64-byte derived keys; only hashes are stored. Session token hashes are stored in PostgreSQL.
 
 There is no public registration, default password, emailed reset, or user-management screen. Only the admin role exists. Login throttling is shared in PostgreSQL: five attempts per normalized email and 100 globally per 15-minute window. Successful attempts count too. After reaching the limit, wait for the window to expire. The global gate also limits attempts using changing email addresses.
@@ -26,7 +38,7 @@ Next.js development Server Function argument logging is disabled in `next.config
 Run commands from `apps/frontend/` with Node.js 22 or 24 and dependencies installed:
 
 ```sh
-npm run admin -- migrate --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+npm run migration:run -- --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
 npm run admin -- create --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
 ```
 
@@ -35,7 +47,8 @@ Replace the example email with the intended administrator address. The account c
 On a deployed server, supply its configured database environment and omit the local env-file and host override:
 
 ```sh
-npm run admin -- migrate
+npm run migration:run
+npm run migration:check
 npm run admin -- create --email admin@example.com
 npm run admin -- reset --email admin@example.com
 npm run admin -- cleanup
@@ -60,7 +73,7 @@ npm run migration:run
 
 `create` generates the next numbered SQL file without needing a database. Edit and review that file before running it. The manager owns the transaction: do not put BEGIN/COMMIT/ROLLBACK or nontransactional operations such as CREATE INDEX CONCURRENTLY inside a migration. It does not infer schema changes from entity classes.
 
-`status` reports pending/applied files and any history integrity problems without changing the database. `check` also exits unsuccessfully when migrations are pending, making it suitable for a deployment readiness check. `run` applies pending files once, under an advisory lock, and records each SHA-256 checksum. All pending files in a run share a transaction; failure rolls back that entire run. Repeating a successful run does nothing. Edited, missing, duplicate-version, or out-of-order history blocks execution. Keep applied files unchanged and add a new numbered migration for corrections.
+`status` reports pending/applied files and any history integrity problems without changing the database. `check` also exits unsuccessfully when migrations are pending, making it suitable for a deployment readiness check. `run` applies pending files once, under an advisory lock, and records each SHA-256 checksum. All pending files in a run share a transaction; failure rolls back that entire run. Scripts applied by earlier successful runs remain applied. Repeating a successful run does nothing. Edited, missing, duplicate-version, or out-of-order history blocks execution. Keep applied files unchanged and add a new numbered migration for corrections.
 
 Pass connection options after `--` when needed, for example:
 
