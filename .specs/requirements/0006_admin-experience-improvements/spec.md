@@ -1,6 +1,12 @@
 # ISSU-6: Independent catalogue, inventory and admin experience
 
-## Current outcome
+## Automatic provisioning revision — current work
+
+Normal creation saves PostgreSQL first and automatically creates/updates each variant’s Hostinger physical product with the name `{product_name} - {variant_name}`. Operator-entered provider IDs are removed from the ordinary forms. Product galleries remain in PostgreSQL and are copied to physical products with durable per-image receipts. Provider failures preserve local saves and expose continuation/review states.
+
+Requested category creation/rename is blocked by the absence of a documented Hostinger category/collection CRUD API in the connector and official SDK. This is an explicit incomplete part of the request; no guessed endpoint or fake category association is acceptable. Historical catalogue IDs are preserved separately, not reinterpreted as category IDs. R47–R51 supersede earlier manual-first journeys below.
+
+## Previous delivered outcome
 
 The application owns its catalogue and packaged SKU inventory in PostgreSQL. Hostinger holds mapped physical SKU records, their checkout prices/quantities, and hosted checkout/orders. The admin area supports independent products, variants, image galleries, reasoned inventory adjustments, movement history, and explicit provider adoption/linking/provisioning/synchronization.
 

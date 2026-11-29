@@ -90,3 +90,13 @@ Independent catalogue delivery is implemented and committed at `6ba2e19`, follow
 Remove the operator-entered external variant field. Change the link action/service to accept only a Hostinger product ID, read its single internal checkout record on the server, and retain that reference privately for inventory/order/checkout calls. Update SKU controls, external listing labels, operating guidance and mapping tests; no database migration is needed.
 
 User clarified the desired association: Hostinger catalogue ID → PostgreSQL products; Hostinger physical product ID → PostgreSQL variants. Add migration 0007 for the product's store-scoped catalogue reference and rename external mapping columns to `hostinger_product_id` / internal `checkout_reference_id`. Keep UUID primary keys and all existing associations unchanged. Expose only catalogue/product business references in the forms; do not invent an external catalogue endpoint or claim remote verification of an opaque catalogue reference.
+
+
+## Automatic provisioning revision
+
+1. Record R47–R51 and provider evidence; commit the revised plan before implementation.
+2. Add forward-only migration for automation state, store-bound receipts and per-image copy receipts; preserve legacy catalogue reference data.
+3. Add bounded local-first orchestration, generated names, creation replay safeguards and automatic image copies using existing BaseApi uploads.
+4. Wire authorized save actions, remove normal ID/link forms, expose saved/pending/review and continuation states using existing UI.
+5. Exercise fixture-only PostgreSQL/provider integration, UI contracts and required checks; update operating guide and commit implementation.
+6. Leave category creation/rename explicitly blocked pending a supported provider operation. No live provider writes or deployment are included.

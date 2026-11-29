@@ -150,3 +150,10 @@
 - Removed operator entry/display of the provider's internal checkout reference. Linking a physical product resolves its single tracked checkout item automatically and rejects ambiguous mappings.
 - Passed the isolated PostgreSQL/provider-fixture suite, including migration mapping preservation, reference persistence/uniqueness/validation, product-only linking, ambiguous checkout rejection, creation recovery and trusted checkout mapping. No live Hostinger writes or production migration were performed.
 - Passed lint, types, 30 default tests (five optional database suites skipped), all five UI tests, production build and whitespace checks. Release requires migration 0007 in addition to earlier migrations. Existing broader visual/live-provider verification limits remain as recorded above.
+
+
+## Automatic provisioning revision — started 2026-11-29
+
+- User authorized the category/product automation flow and PostgreSQL-owned image gallery. Applied ecommerce-development and data-table-design guidance and read the local frontend/server-action rules.
+- Verified official connector operation schemas and Hostinger SDK endpoint inventory: physical creation, product update/collection assignment and image upload/attachment are documented; category creation/rename and media delete/reorder are not exposed. Product update requires collection IDs to already exist. Sources: https://github.com/hostinger/api-php-sdk/blob/main/README.md and https://github.com/hostinger/api-php-sdk/blob/main/docs/Api/EcommerceProductsApi.md .
+- Implementing supported automatic physical-product provisioning and gallery copying with persistent local-first recovery. Category creation remains an explicit blocker, rather than a fabricated integration. No live account mutation is needed for implementation.
