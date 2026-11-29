@@ -21,11 +21,14 @@ export interface ProductDraft {
   currency: string;
   revision: string;
   product_id: string | null;
+  publication_started: boolean;
   has_image: boolean;
   image_attached: boolean;
   images: DraftPicture[];
 }
-const columns = `d.id,d.name,d.description,d.price,d.currency,d.revision,d.product_id,
+const columns = `d.id,d.name,d.description,d.price,d.currency,d.revision,
+ COALESCE(d.product_id,(SELECT r.product_id FROM admin_product_creations r WHERE r.request_id=d.id AND r.state='complete')) AS product_id,
+ EXISTS(SELECT 1 FROM admin_product_creations r WHERE r.request_id=d.id) AS publication_started,
  EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.image_bytes IS NOT NULL) AS has_image,
  NOT EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached') AS image_attached,
  COALESCE((SELECT json_agg(json_build_object('id',i.id,'image_type',i.image_type,'position',i.position,'is_primary',i.is_primary,'state',i.state,'has_bytes',i.image_bytes IS NOT NULL) ORDER BY i.position) FROM draft_product_images i WHERE i.draft_id=d.id),'[]') AS images`;
@@ -237,4 +240,49 @@ export async function draftImage(id: string, imageId?: string) {
       [id, imageId ?? null],
     )
   ).rows[0];
+}
+
+export type DraftSummary = {
+  id: string;
+  name: string;
+  price: string;
+  currency: string;
+  state: "private" | "review" | "live";
+  pictures: number;
+  attached: number;
+};
+
+export async function listDraftSummaries(input: {
+  q: string;
+  state: string;
+  page: number;
+}) {
+  const pool = getPostgresPool();
+  const source = `WITH summaries AS (
+    SELECT d.id,d.name,d.price,d.currency,d.updated_at,
+      CASE WHEN COALESCE(d.product_id,r.product_id) IS NOT NULL THEN 'live'
+           WHEN r.request_id IS NOT NULL THEN 'review' ELSE 'private' END AS state,
+      (SELECT count(*)::int FROM draft_product_images i WHERE i.draft_id=d.id) AS pictures,
+      (SELECT count(*)::int FROM draft_product_images i WHERE i.draft_id=d.id AND i.state='attached') AS attached
+    FROM product_drafts d LEFT JOIN admin_product_creations r ON r.request_id=d.id
+    WHERE d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached')
+  ), filtered AS (SELECT * FROM summaries WHERE position(lower($1) in lower(name)) > 0 AND ($2='all' OR state=$2))`;
+  // One statement keeps count and rows on the same database snapshot.
+  const result = await pool.query<{ total: number; data: DraftSummary[] }>(
+    `${source} SELECT (SELECT count(*)::int FROM filtered) AS total,
+     COALESCE((SELECT json_agg(row_to_json(p)) FROM (
+       SELECT id,name,price,currency,state,pictures,attached FROM filtered ORDER BY updated_at DESC,id
+       LIMIT 25 OFFSET (LEAST($3::int,GREATEST(1,CEIL((SELECT count(*) FROM filtered)/25.0)::int))-1)*25
+     ) p),'[]') AS data`,
+    [input.q, input.state, input.page],
+  );
+  const { total, data } = result.rows[0];
+  return {
+    data,
+    meta: {
+      total,
+      per_page: 25,
+      current_page: Math.min(input.page, Math.max(1, Math.ceil(total / 25))),
+    },
+  };
 }

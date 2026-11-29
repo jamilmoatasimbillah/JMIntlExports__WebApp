@@ -69,3 +69,27 @@ The manager's disposable-database checks can be run with `MIGRATION_TEST_DATABAS
 
 
 The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database named exactly `issu5_gallery_upgrade_test`; run `node --conditions=react-server --import tsx --test tests/gallery-migration.test.ts` with that database's PG variables. It resets the disposable public schema, applies migrations 0001/0002, seeds legacy pictures, and verifies 0003 preserves bytes and ready/uncertain/uploading states. Never run it against application data.
+
+### ISSU-6 stock migration
+
+`0004_variant_stock_snapshots.sql` adds synchronized variant stock snapshots, bounded public API rate counters, and durable checkout creation receipts. Apply it through the existing migration manager before deploying the stock-aware checkout code. It does not alter provider stock or migrate existing products into a new inventory authority. New observations populate snapshots on demand. Keep checkout receipts while attempts may still be retried; review retention operationally rather than deleting uncertain receipts automatically.
+
+### Independent catalogue migration
+
+`0005_independent_catalogue_inventory.sql` adds independent products, packaged SKUs, local images/category links, immutable inventory movements, permanent external mappings, provisioning receipts, order-line baselines and review records. It neither imports nor mutates live Hostinger data. Adopt existing items explicitly using the admin Hostinger SKUs page; new local products start private. Apply before deploying this revision and retain earlier migrations unchanged.
+
+`0006_inventory_posting_sequence.sql` gives inventory movements a monotonic posting sequence and wall-clock posting timestamps. Recent history uses this sequence so balances remain ordered when one reconciliation transaction posts several movements. Apply 0005 and 0006 together before enabling the independent catalogue workflow.
+
+`0007_hostinger_business_references.sql` adds a store-scoped Hostinger catalogue reference to local products and renames variant mappings to `hostinger_product_id` and internal `checkout_reference_id`. It preserves existing mapping values. Operators link only a physical product ID; the checkout reference is automatically resolved. Existing catalogue references remain empty until explicitly provided.
+
+
+`0008_catalogue_automation_receipts.sql` adds persistent product synchronization feedback, store-bound physical-product creation receipts and per-variant/image attachment receipts. Known legacy receipt stores are backfilled from existing mappings; unmapped receipts remain unscoped and cannot be replayed automatically. Image-copy receipts intentionally survive local image removal. Apply before using automatic catalogue saves; migrations do not create or alter live Hostinger records.
+
+
+`0009_payment_first_confirmation.sql` changes current/new catalogue variants to payment before admin confirmation, records observed provider enforcement mode and adds audited order decisions. Already-applied sales and historical baselines remain confirmed; migration does not reverse inventory history. Synchronize existing physical products afterward to disable provider stock enforcement while retaining quantity mirrors. Only the admin confirmation transaction allocates stock for new paid orders. The migration itself makes no provider calls or customer payments.
+
+
+`0010_order_payment_readiness.sql` retains provider order/paid totals and cached payment readiness on imported lines. Captured history is initialized as ready; other statuses require a fresh authenticated order read. A `not_required` order is ready only when both validated totals are known and paid total covers total. This migration neither confirms an order nor allocates stock. Refresh Orders afterward to populate the live totals and readiness.
+
+
+`0011_order_history_refund_followup.sql` adds store-scoped operational order snapshots, append-only timeline events, refund follow-up cases and durable update receipts. Known imports, decisions and inventory allocations are backfilled with their recorded times; unknown historical transitions, placement and refund amounts remain unknown. Provider refresh later adds authenticated observations and opens follow-up for rejected orders with a known refundable paid balance. Customer contact/address payloads are not persisted. Timeline events are immutable; corrections are new events. Apply before serving the order detail route. This migration performs no provider operation, refund transfer, order decision or stock movement.

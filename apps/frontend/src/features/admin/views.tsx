@@ -1,16 +1,17 @@
+import { HostingerItems } from "@/features/admin/components/HostingerItems";
+import { z } from "zod";
+import { localProductAction } from "@/features/admin/catalogue-actions";
+import { LocalCatalogueEditor } from "@/features/admin/components/LocalCatalogueEditor";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { listDrafts } from "@/shared/database/drafts";
 import { DraftEditor } from "@/features/admin/components/DraftEditor";
 import { currentAdmin, requireAdminPage } from "@/shared/auth/session";
-import { StorefrontApi } from "@/shared/api/storefront.api";
 import { AdminShell } from "@/features/admin/components/AdminShell";
 import { Login } from "@/features/admin/components/Login";
 import { Categories } from "@/features/admin/components/Categories";
 import { Products } from "@/features/admin/components/Products";
-import { CreateProduct } from "@/features/admin/components/CreateProduct";
 import { ProductEditor } from "@/features/admin/components/ProductEditor";
 import {
   categoriesAction,
@@ -33,9 +34,7 @@ export async function AdminLayout({ children }: { children: React.ReactNode }) {
 export async function ProductsView() {
   await requireAdminPage();
 
-  const drafts = await listDrafts();
-
-  return <Products drafts={drafts} />;
+  return <Products />;
 }
 
 export async function CategoriesView() {
@@ -49,23 +48,14 @@ export async function CategoriesView() {
 
 export async function CreateProductView() {
   await requireAdminPage();
-
-  let currency = "";
-
-  try {
-    const metadata = await new StorefrontApi(
-      process.env.HOSTINGER_SALES_CHANNEL_ID ?? "",
-    ).getCatalog(1);
-
-    currency = metadata.currencyCode;
-  } catch {
-    currency = "";
-  }
-
-  return currency ? (
-    <CreateProduct requestId={randomUUID()} currency={currency} />
-  ) : (
-    <LoadError message="Store currency could not be loaded. Please try again later." />
+  const categories = await categoriesAction();
+  return (
+    <LocalCatalogueEditor
+      initial={null}
+      newId={randomUUID()}
+      categories={categories.ok ? categories.data : []}
+      categoryError={!categories.ok}
+    />
   );
 }
 
@@ -76,6 +66,21 @@ export async function ProductView({
 }) {
   await requireAdminPage();
   const { id } = await params;
+  if (z.uuid().safeParse(id).success) {
+    const [product, categories] = await Promise.all([
+      localProductAction(id),
+      categoriesAction(),
+    ]);
+    if (!product.ok) return <LoadError message={product.error} />;
+    return (
+      <LocalCatalogueEditor
+        initial={product.data}
+        newId={product.data.id}
+        categories={categories.ok ? categories.data : []}
+        categoryError={!categories.ok}
+      />
+    );
+  }
   const [product, categories] = await Promise.all([
     productAction(id),
     categoriesAction(),
@@ -119,4 +124,9 @@ function LoadError({ message }: { message: string }) {
       </Link>
     </main>
   );
+}
+
+export async function HostingerItemsView() {
+  await requireAdminPage();
+  return <HostingerItems />;
 }

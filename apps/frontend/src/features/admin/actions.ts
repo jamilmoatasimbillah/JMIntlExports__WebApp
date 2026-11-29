@@ -12,7 +12,10 @@ import {
 import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { ApiConnectionError } from "@/shared/api/_base.api";
+import { listCatalogueProducts } from "@/shared/database/catalogue";
 import { getPostgresPool } from "@/shared/database/postgres";
+import { readProductStock } from "@/shared/database/stock";
+import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import {
   listCategories,
   saveCategory,
@@ -32,6 +35,7 @@ import {
   saveDraftImage,
   setDraftPrimary,
   removeDraftPicture,
+  listDraftSummaries,
 } from "@/shared/database/drafts";
 import { publishDraft } from "@/shared/database/publish-draft";
 import { validateImage } from "@/shared/utils/product-image";
@@ -128,7 +132,21 @@ export async function productsAction(input: unknown) {
       })
       .parse(input);
 
-    return getAdminCatalogueApi().list(values.page, values.q, values.status);
+    return listCatalogueProducts(values.page, values.q, values.status);
+  });
+}
+
+export async function draftsAction(input: unknown) {
+  return result(async () => {
+    await requireAdmin();
+    const values = z
+      .object({
+        q: z.string().max(200),
+        page: z.number().int().min(1).max(10000),
+        state: z.enum(["all", "private", "review", "live"]),
+      })
+      .parse(input);
+    return listDraftSummaries(values);
   });
 }
 
@@ -139,7 +157,8 @@ export async function productAction(id: string) {
       identifierSchema.parse(id),
     );
 
-    return { product, revision: revision(product) };
+    const stock = await readProductStock(product.id).catch(() => []);
+    return { product, revision: revision(product), stock };
   });
 }
 
@@ -319,10 +338,29 @@ export async function updateVariantAction(
     if (!variant)
       throw new AdminError("Variant no longer exists. Reload the product.");
 
+    if (
+      (
+        await getPostgresPool().query(
+          "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id=$2",
+          [process.env.HOSTINGER_STORE_ID, values.id],
+        )
+      ).rowCount
+    )
+      throw new AdminError(
+        "Manage this mapped SKU through its local catalogue inventory and synchronization controls.",
+      );
     await api.updateVariant(id, variantPayload(values, variant));
     const product = await api.product(id);
+    let stockWarning = "";
+    try {
+      await checkAvailability({ variantId: values.id, quantity: 1 });
+    } catch {
+      stockWarning =
+        "Variant saved in Hostinger. Local availability could not be refreshed; reload and retry the availability check without repeating the save.";
+    }
+    const stock = await readProductStock(id).catch(() => []);
 
-    return { product, revision: revision(product) };
+    return { product, revision: revision(product), stock, stockWarning };
   });
 }
 

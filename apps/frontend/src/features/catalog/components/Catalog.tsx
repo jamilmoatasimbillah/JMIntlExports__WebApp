@@ -162,7 +162,10 @@ export function Catalog({
               product={product}
               channelId={channelId}
               returnOrigin={returnOrigin}
-              currencyCode={catalog.currencyCode}
+              currencyCode={
+                product.variants[0]?.prices[0]?.currency_code ??
+                catalog.currencyCode
+              }
               checkoutEnabled={catalog.paymentsAvailable || catalog.testMode}
               testMode={catalog.testMode}
             />

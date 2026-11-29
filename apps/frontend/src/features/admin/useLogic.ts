@@ -21,15 +21,15 @@ import {
   type AdminVariant,
 } from "@/shared/types/admin";
 import type { PictureBatchResult } from "@/features/admin/image-useLogic";
+import { useUnsavedChanges } from "@/shared/hooks/useUnsavedChanges";
 import { validateImageSelection } from "@/shared/utils/product-image";
 import { usePicturePreview } from "@/features/admin/image-useLogic";
-import { displayUnits } from "@/shared/utils/admin-catalogue";
+import { displayUnits, toMinorUnits } from "@/shared/utils/admin-catalogue";
 import {
   loginAction,
   logoutAction,
   saveCategoryAction,
   deleteCategoryAction,
-  productsAction,
   productAction,
   createProductAction,
   updateProductAction,
@@ -98,6 +98,7 @@ export function useCategoryLogic(initial: Category[]) {
   const [editing, setEditing] = useState<string>();
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [saveCount, setSaveCount] = useState(0);
   const form = useForm<CategoryValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: { name: "", slug: "" },
@@ -116,6 +117,7 @@ export function useCategoryLogic(initial: Category[]) {
       setEditing(undefined);
       form.reset({ name: "", slug: "" });
       setMessage("Category saved.");
+      setSaveCount((value) => value + 1);
     } catch {
       setMessage("Category could not be saved. Please retry.");
     }
@@ -157,6 +159,7 @@ export function useCategoryLogic(initial: Category[]) {
 
   return {
     categories,
+    saveCount,
     editing,
     message,
     form,
@@ -164,58 +167,6 @@ export function useCategoryLogic(initial: Category[]) {
     remove,
     edit,
     pending: deleting || form.formState.isSubmitting,
-  };
-}
-
-export function useProductsLogic() {
-  const form = useForm<{ q: string; status: string }>({
-    defaultValues: { q: "", status: "" },
-  });
-  const [filter, setFilter] = useState({ q: "", status: "", page: 1 });
-  const [data, setData] = useState<{
-    data: AdminProduct[];
-    meta: { total: number; per_page: number; current_page: number };
-  }>();
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [refresh, setRefresh] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      setLoading(true);
-      setError("");
-
-      try {
-        const result = await productsAction(filter);
-
-        if (!active) return;
-        if (result.ok) setData(result.data);
-        else setError(result.error);
-      } catch {
-        if (active) setError("Products could not be loaded.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void load();
-
-    return () => {
-      active = false;
-    };
-  }, [filter, refresh]);
-
-  return {
-    form,
-    data,
-    error,
-    loading,
-    filter,
-    submit: form.handleSubmit((values) => setFilter({ ...values, page: 1 })),
-    page: (page: number) => setFilter((current) => ({ ...current, page })),
-    retry: () => setRefresh((value) => value + 1),
   };
 }
 
@@ -287,7 +238,16 @@ export function useCreateLogic(requestId: string) {
 }
 
 export function useEditorLogic(
-  initial: { product: AdminProduct; revision: string },
+  initial: {
+    product: AdminProduct;
+    revision: string;
+    stock?: {
+      variantId: string;
+      quantity: number | null;
+      checkedAt: string | null;
+      stale: boolean;
+    }[];
+  },
   categories: Category[],
 ) {
   const [snapshot, setSnapshot] = useState(initial);
@@ -363,6 +323,8 @@ export function useEditorLogic(
         );
       }),
     )(event);
+  useUnsavedChanges(form.formState.isDirty || categoryForm.formState.isDirty);
+
   const saveCategories = (event?: React.BaseSyntheticEvent) =>
     categoryForm.handleSubmit((values) =>
       run(async () => {
@@ -371,11 +333,17 @@ export function useEditorLogic(
           values.ids,
         );
 
+        if (result.ok) categoryForm.reset(values);
         setMessage(result.ok ? "Category assignments saved." : result.error);
       }),
     )(event);
   const reload = () =>
     run(async () => {
+      if (
+        (form.formState.isDirty || categoryForm.formState.isDirty) &&
+        !window.confirm("Reload and discard unsaved changes?")
+      )
+        return;
       const result = await productAction(snapshot.product.id);
 
       if (!result.ok) {
@@ -391,8 +359,9 @@ export function useEditorLogic(
       setReplaceDescription(false);
       setMessage("Latest product values loaded.");
     });
-  const saveVariant = (values: VariantValues) =>
-    run(async () => {
+  const saveVariant = async (values: VariantValues) => {
+    let saved = false;
+    await run(async () => {
       const result = await updateVariantAction(
         snapshot.product.id,
         snapshot.revision,
@@ -404,8 +373,14 @@ export function useEditorLogic(
         return;
       }
       setSnapshot(result.data);
-      setMessage("Variant price and stock saved and refreshed.");
+      setMessage(
+        result.data.stockWarning ||
+          "Variant price and stock saved and refreshed.",
+      );
+      saved = true;
     });
+    return saved;
+  };
 
   async function uploadPicture(
     files: File[],
@@ -446,6 +421,7 @@ export function useEditorLogic(
 
   return {
     snapshot,
+    clearMessage: () => setMessage(""),
     form,
     categoryForm,
     replaceDescription,
@@ -467,7 +443,10 @@ export function useVariantLogic(
   const defaults = useCallback(
     () => ({
       id: variant.id,
-      inventoryQuantity: String(Math.max(0, variant.inventory_quantity ?? 0)),
+      inventoryQuantity:
+        variant.inventory_quantity !== null && variant.inventory_quantity >= 0
+          ? String(variant.inventory_quantity)
+          : "",
       manageInventory: variant.manage_inventory,
       prices: variant.prices.map((price) => ({
         currency: price.currency_code.toUpperCase(),
@@ -481,7 +460,30 @@ export function useVariantLogic(
     [variant],
   );
   const form = useForm<VariantValues>({
-    resolver: zodResolver(variantInputSchema),
+    resolver: zodResolver(
+      variantInputSchema.superRefine((values, context) => {
+        for (const [index, price] of values.prices.entries()) {
+          for (const field of ["amount", "sale"] as const) {
+            if (field === "sale" && price.sale === "") continue;
+            try {
+              toMinorUnits(price[field], price.currency);
+            } catch {
+              context.addIssue({
+                code: "custom",
+                path: ["prices", index, field],
+                message: "Enter a valid price with this currency's precision.",
+              });
+            }
+          }
+        }
+        if (Number(values.inventoryQuantity) > 2147483647)
+          context.addIssue({
+            code: "custom",
+            path: ["inventoryQuantity"],
+            message: "Stock quantity is too large.",
+          });
+      }),
+    ),
     defaultValues: defaults(),
   });
 

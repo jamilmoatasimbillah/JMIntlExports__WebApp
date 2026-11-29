@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -51,41 +51,61 @@ const schema = z.object({
 });
 export function useImageLogic(
   upload: (files: File[], primary: boolean) => Promise<PictureBatchResult>,
+  capacity?: number,
 ) {
   const picture = usePicturePreview();
   const [remaining, setRemaining] = useState<File[] | null>(null);
   const [needsReview, setNeedsReview] = useState(false);
+  const uploadBusy = useRef(false);
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { primary: true },
   });
-  const submit = form.handleSubmit(async (values) => {
-    if (needsReview) return;
-    const files = remaining ?? Array.from(values.picture);
-    try {
-      const result = await upload(files, values.primary);
-      const pending = files.slice(result.completed);
-      setNeedsReview(!!result.needsReview);
-      if (!pending.length) {
-        form.reset();
-        setRemaining(null);
-        picture.clear();
+  const submit = (event?: React.BaseSyntheticEvent) =>
+    form.handleSubmit(async (values) => {
+      if (needsReview || uploadBusy.current) return;
+      const files = remaining ?? Array.from(values.picture);
+      if (capacity !== undefined && files.length > capacity) {
+        form.setError("picture", {
+          message: `Choose ${capacity} or fewer images for the remaining draft slots.`,
+        });
         return;
       }
-      setRemaining(pending);
-      picture.select(pending);
-      if (result.completed) form.setValue("primary", false);
-    } catch {
-      setNeedsReview(true);
-      form.setError("picture", {
-        message:
-          "Upload could not be confirmed. Reload and review saved pictures before retrying.",
-      });
-    }
-  });
+      uploadBusy.current = true;
+      try {
+        const result = await upload(files, values.primary);
+        const pending = files.slice(result.completed);
+        setNeedsReview(!!result.needsReview);
+        if (!pending.length) {
+          form.reset();
+          setRemaining(null);
+          picture.clear();
+          return;
+        }
+        setRemaining(pending);
+        picture.select(pending);
+        if (result.completed) form.setValue("primary", false);
+      } catch {
+        setNeedsReview(true);
+        form.setError("picture", {
+          message:
+            "Upload could not be confirmed. Reload and review saved pictures before retrying.",
+        });
+      } finally {
+        uploadBusy.current = false;
+      }
+    })(event);
   function choose(event: { target: { files: FileList | null } }) {
     setRemaining(null);
+    form.clearErrors("picture");
     picture.choose(event);
   }
-  return { form, submit, ...picture, choose, needsReview };
+  function clearSelection() {
+    if (needsReview || uploadBusy.current || form.formState.isSubmitting)
+      return;
+    form.reset({ primary: true });
+    setRemaining(null);
+    picture.clear();
+  }
+  return { form, submit, ...picture, choose, clearSelection, needsReview };
 }

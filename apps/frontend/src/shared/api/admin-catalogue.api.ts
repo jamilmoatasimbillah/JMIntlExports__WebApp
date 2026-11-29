@@ -35,6 +35,42 @@ const variantListSchema = z.object({
   }),
 });
 
+const variantUpdateSchema = z.object({
+  variant_id: identifierSchema,
+  title: z.string().max(200).optional(),
+  sku: z.string().max(100).optional(),
+  inventory_quantity: z.number().int().min(0).max(2147483647).optional(),
+  manage_inventory: z.boolean().optional(),
+  prices: z
+    .array(
+      z
+        .object({
+          currency: z
+            .string()
+            .regex(/^[a-zA-Z]{3}$/)
+            .transform((value) => value.toLowerCase()),
+          amount: z.number().int().nonnegative().safe(),
+          sale_amount: z
+            .number()
+            .int()
+            .nonnegative()
+            .safe()
+            .nullable()
+            .optional(),
+        })
+        .refine(
+          (value) =>
+            value.sale_amount == null || value.sale_amount < value.amount,
+        )
+        .transform(({ sale_amount, ...price }) =>
+          sale_amount == null ? price : { ...price, sale_amount },
+        ),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
+});
+
 export class AdminCatalogueApi extends BaseApi {
   private readonly path: string;
 
@@ -130,7 +166,7 @@ export class AdminCatalogueApi extends BaseApi {
   async updateVariant(id: string, variant: unknown) {
     await this.patch(
       `${this.path}/products/${identifierSchema.parse(id)}/variants/batch`,
-      { variants: [variant] },
+      { variants: [variantUpdateSchema.parse(variant)] },
     );
   }
 }

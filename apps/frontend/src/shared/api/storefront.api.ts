@@ -115,6 +115,31 @@ export class StorefrontApi extends BaseApi {
     metadataSchema.parse(await this.get(`/store/${this.channelId}/metadata`));
   }
 
+  async checkoutContext(variantId: string) {
+    let variant: z.infer<typeof variantSchema> | undefined;
+    let complete = false;
+
+    // Use the existing documented list contract, not an assumed variant-ID filter.
+    for (let offset = 0; offset < 10000; offset += 100) {
+      const response = variantsSchema.parse(await this.get(`${this.channelPath}/variants`, { offset, limit: 100 }));
+      variant = response.data.find((item) => item.id === variantId);
+      complete = offset + response.data.length >= response.count;
+      if (variant || complete) break;
+      if (!response.data.length) throw new Error("Incomplete public variant list.");
+    }
+    if (!variant) {
+      if (!complete) throw new Error("Public variant lookup exceeded its safe limit.");
+      return null;
+    }
+
+    const product = (await this.getPublicProducts()).find((item) => item.id === variant.product_id);
+    if (!product) return null;
+
+    const metadata = metadataSchema.parse(await this.get(`/store/${this.channelId}/metadata`));
+
+    return { product, variant, metadata: metadata.store };
+  }
+
   async getPublicProducts() {
     const products: z.infer<typeof productSchema>[] = [];
 

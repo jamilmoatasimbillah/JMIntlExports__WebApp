@@ -1,4 +1,8 @@
-# Admin management (ISSU-5)
+# Admin management
+
+Current catalogue/inventory ownership is documented in [Independent catalogue and packaged SKU inventory](catalogue-inventory.md). PostgreSQL now owns product listings, variants, images and inventory history; Hostinger holds mapped physical checkout SKUs. Product/variant saves automatically provision physical products and copy saved galleries. Category creation remains blocked by the missing documented provider API; see the independent-catalogue guide. The current storefront takes payment before admin stock confirmation; use Orders to approve inventory allocation or record rejection. Apply migrations 0005–0011 before deploying this revision. Earlier ISSU-5/ISSU-6 operating notes below remain useful for legacy remote/draft recovery, but the independent-catalogue guide takes precedence where ownership differs.
+
+Order details, timeline provenance and refund follow-up instructions are in [Order management](order-management.md). Refund progress is tracked locally; actual refunds are processed externally.
 
 ## Configuration
 
@@ -117,3 +121,29 @@ Browser verification used a disposable database for category writes and read-onl
 
 
 Batch selection is limited to ten files by this application, with a ten-picture total limit on private drafts; this is not a claim about Hostinger's maximum product gallery size. Each file is sent in a separate request, preserving the 15 MiB per-file and 16 MiB request limits. Partial uploads retain the not-yet-confirmed selection for review/retry. An uncertain response disables another upload until you reload and review saved pictures; successful files are not silently resubmitted.
+
+## Stock availability (ISSU-6)
+
+Apply migration `0004_variant_stock_snapshots.sql` before deploying this version. Hostinger remains the stock authority; PostgreSQL stores a per-store/per-variant snapshot with quantity, tracking, provider availability, last successful check, and refresh outcome. It is not a local reservation or editable balance. Stock snapshots refresh on availability reads, immediately before checkout, and after confirmed admin stock changes. A local refresh failure after a remote save is reported separately; do not repeat a successful stock mutation to repair the snapshot.
+
+Physical products require enabled stock tracking and a known sufficient quantity to order from this application. Set the actual quantity and enable tracking in the product's variant editor; publishing alone does not make stock available. Unknown and untracked physical stock block checkout. Digital products retain their provider-defined tracking behavior.
+
+Public commerce requests have database-backed global budgets (120 availability checks and 20 checkout attempts per minute). Checkout validates the browser Origin against `ADMIN_ORIGIN`; retain that setting for the storefront origin. Return URLs still use the configured HTTPS `HOSTINGER_STORE_URL`.
+
+## Admin tables and navigation (ISSU-6)
+
+Products has separate Catalogue and Drafts & publication follow-up views. Catalogue search/status/page state and draft name/state/page state are kept in the URL; opening a record and returning to Products preserves that context. Drafts are queried in pages of 25 and classified using durable publication receipts, including uncertain creation without a known product ID. A recovery record is not another unpublished product. Draft editors block fresh publication when a receipt needs reconciliation.
+
+The catalogue uses provider pagination/default order. Listed variant counts, prices, and stock summaries are explicitly partial where completeness cannot be established; open the product for all variants. Stock summaries distinguish tracked zero, positive, unknown, invalid, and untracked quantities and never add different SKUs into one stock balance. Price ranges are separate per currency.
+
+Categories uses full-collection name/slug search and name sorting before pages of 25. Its counts are local membership links, not published-product totals. Edit/create dialogs support field validation, Cancel, Escape, and focus restoration. Delete retains its confirmation and never deletes a product.
+
+Product detail keeps metadata, category, picture, and variant saves separate. Pricing & inventory is a read-only comparison table; Edit opens one variant form with currency-aware validation. Unknown quantities are blank rather than zero. Unsaved forms warn on ordinary in-app link navigation and browser close when supported; browser history navigation and forced termination cannot always be intercepted. Mobile tables retain horizontal scrolling for comparisons, and the navigation rail becomes a modal menu.
+
+### Product forms and image workflow
+
+Product, draft, and creation pages now share a compact header, main editing column, supporting overview/publication panels, and consistently placed section actions. Detail, category, image, and publication operations retain separate save boundaries. Descriptions are shown as safe text before an explicit replacement; visibility remains separate from stock eligibility.
+
+Images follow Select → Review → Save/upload → Saved gallery. The picker states formats, file-size limits, and remaining private-draft capacity. Selected filenames/previews are queued separately from saved images, with Clear selection before sending. Drafts show capacity out of ten; the first image is initially main and can be changed in the private gallery. Published image uploads offer an explicit first-selected-as-main checkbox. Saved tiles show main status and attachment/review state; unavailable previews have a fallback. Removal and main-selection controls are offered only for private drafts. Published removal/reordering remain unsupported.
+
+Known failed uploads retain only the remaining queue. Ambiguous uploads disable further attempts until the saved gallery is reviewed. Completed files are not blindly uploaded again. Double submission is guarded synchronously as well as by the pending UI. `npm run test:ui` covers rendered image queue/capacity/error states and private versus published gallery controls without contacting the store.

@@ -158,6 +158,55 @@ test("management reads observed title/type contracts, paginates variants, and se
     requests.at(-1)?.url ?? "",
     /stores\/store_test\/products\/prod_test\/variants\/batch$/,
   );
+  assert.deepEqual(
+    requests.at(-1)?.data,
+    {
+      variants: [
+        {
+          variant_id: variant.id,
+          inventory_quantity: 0,
+          manage_inventory: false,
+          prices: [
+            { currency: "inr", amount: 1200, sale_amount: 1000 },
+            { currency: "usd", amount: 200 },
+          ],
+        },
+      ],
+    },
+    "optional absent sale prices must not be serialized as null",
+  );
+  await api.updateVariant("prod_test", {
+    variant_id: variant.id,
+    prices: [{ currency: "INR", amount: 100, sale_amount: 0 }],
+  });
+  assert.deepEqual(requests.at(-1)?.data, {
+    variants: [
+      {
+        variant_id: variant.id,
+        prices: [{ currency: "inr", amount: 100, sale_amount: 0 }],
+      },
+    ],
+  });
+  await api.updateVariant("prod_test", {
+    variant_id: variant.id,
+    sku: "SETUP",
+    inventory_quantity: 0,
+    manage_inventory: true,
+  });
+  assert.deepEqual(
+    requests.at(-1)?.data,
+    {
+      variants: [
+        {
+          variant_id: variant.id,
+          sku: "SETUP",
+          inventory_quantity: 0,
+          manage_inventory: true,
+        },
+      ],
+    },
+    "tracking setup preserves existing prices by omitting price replacement",
+  );
   assert.equal(
     await api.create({
       name: "New",
