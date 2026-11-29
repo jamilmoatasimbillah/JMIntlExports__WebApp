@@ -14,6 +14,7 @@ import {
   getCommerceOrdersApi,
   type ProviderOrder,
 } from "@/shared/api/commerce-orders.api";
+import { observeOrder } from "@/shared/database/order-history";
 import { orderPaymentReady } from "@/shared/utils/order-payment";
 import { AdminError } from "@/shared/utils/admin-error";
 import type { CatalogueVariant } from "@/shared/types/catalogue";
@@ -107,6 +108,16 @@ export async function reconcileCatalogueOrders(
         [storeId],
       )
     ).rows;
+    const mapped = new Set(
+      variants.map((variant) => variant.checkout_reference_id),
+    );
+    for (const order of orders)
+      if (
+        order.items.some(
+          (item) => item.variant_id && mapped.has(item.variant_id),
+        )
+      )
+        await observeOrder(client, storeId, order);
     for (const initial of variants) {
       for (const order of orders)
         for (const line of order.items.filter(

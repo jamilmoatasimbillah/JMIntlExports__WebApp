@@ -41,6 +41,11 @@ import {
   paidOrdersQueue,
   decidePaidOrder,
 } from "@/shared/services/order-confirmation";
+import {
+  orderDetails,
+  updateRefundProgress,
+} from "@/shared/services/order-details";
+import { appendOrderEvent } from "@/shared/database/order-history";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
 
 test(
@@ -73,7 +78,7 @@ test(
         "forward-only renaming preserves every existing mapping",
       );
     await pool.query(
-      "TRUNCATE catalogue_products,catalogue_variants,catalogue_images,catalogue_product_categories,catalogue_order_lines,catalogue_provisioning,inventory_movements,catalogue_sync_reviews,product_categories,admin_accounts CASCADE",
+      "TRUNCATE order_snapshots,catalogue_products,catalogue_variants,catalogue_images,catalogue_product_categories,catalogue_order_lines,catalogue_provisioning,inventory_movements,catalogue_sync_reviews,product_categories,admin_accounts CASCADE",
     );
     const actor = randomUUID();
     await pool.query(
@@ -1289,6 +1294,274 @@ test(
         ),
         /payment, cancellation or return review/,
       );
+
+      const refundOrder = makePaid("refund_followup", 2);
+      Object.assign(refundOrder, {
+        total: 69800,
+        paid_total: 69800,
+        display_id: 1001,
+        created_at: "2026-11-29T10:00:00Z",
+        fulfillment_status: "not_fulfilled",
+        customer_email: "private-customer@example.test",
+        shipping_address: {
+          name: "Fixture customer",
+          address_1: "Private fixture address",
+          city: "Fixture city",
+          phone: "fixture-phone",
+        },
+        fulfillments: [
+          { id: "fulfillment_fixture", created_at: "2026-11-29T10:05:00Z" },
+        ],
+      });
+      orders.push(refundOrder);
+      const refundReview = (await paidOrdersQueue()).find(
+        (o) => o.id === refundOrder.id,
+      )!;
+      const stockBeforeRefund = (
+        await catalogueProduct(automatic.id)
+      ).variants.find((v) => v.id === autoId)!.on_hand;
+      await decidePaidOrder(
+        refundOrder.id,
+        refundReview.revision,
+        "rejected",
+        "Cannot supply requested quantity",
+        actor,
+      );
+      let detail = await orderDetails(refundOrder.id);
+      assert.equal(
+        detail.refund.state,
+        "requested",
+        "rejection opens a refund follow-up without moving money",
+      );
+      assert.equal(detail.refund.requestedAmount, 69800);
+      assert.equal(detail.refund.recordedAmount, 0);
+      assert.equal(detail.customer?.email, "private-customer@example.test");
+      assert.ok(
+        detail.events.some(
+          (event) =>
+            event.kind === "order_created" &&
+            event.occurredAt === "2026-11-29T10:00:00.000Z",
+        ),
+      );
+      assert.ok(
+        detail.events.some(
+          (event) =>
+            event.kind === "order_rejected" &&
+            event.details.reason === "Cannot supply requested quantity",
+        ),
+      );
+      assert.ok(
+        detail.events.some((event) => event.kind === "refund_requested"),
+      );
+      assert.ok(
+        detail.events.some((event) => event.kind === "shipment_created"),
+      );
+      const eventCount = detail.timelineTotal;
+      detail = await orderDetails(refundOrder.id);
+      assert.equal(
+        detail.timelineTotal,
+        eventCount,
+        "unchanged refreshes do not repeat timeline events",
+      );
+      const stored =
+        JSON.stringify(
+          (
+            await pool.query(
+              "SELECT to_jsonb(s) AS value FROM order_snapshots s WHERE order_id=$1",
+              [refundOrder.id],
+            )
+          ).rows,
+        ) +
+        JSON.stringify(
+          (
+            await pool.query(
+              "SELECT details,summary FROM order_events WHERE order_id=$1",
+              [refundOrder.id],
+            )
+          ).rows,
+        );
+      assert.doesNotMatch(
+        stored,
+        /private-customer|Private fixture address|fixture-phone/,
+        "contact data is not copied to operational snapshots/history",
+      );
+      const updates = ["A", "B"].map((suffix) => ({
+        orderId: refundOrder.id,
+        currency: "INR",
+        revision: detail.refund.revision,
+        requestId: randomUUID(),
+        state: "processing" as const,
+        requestedAmount: "698.00",
+        recordedAmount: "0.00",
+        reference: "",
+        reason: `External refund started ${suffix}`,
+      }));
+      const refundOverlap = await Promise.allSettled(
+        updates.map((input) => updateRefundProgress(input, actor)),
+      );
+      const winner = refundOverlap.findIndex(
+        (result) => result.status === "fulfilled",
+      );
+      assert.ok(winner >= 0);
+      assert.equal(
+        refundOverlap.filter((result) => result.status === "fulfilled").length,
+        1,
+      );
+      detail = await orderDetails(refundOrder.id, 1, false);
+      assert.equal(detail.refund.state, "processing");
+      const afterProcessing = detail.timelineTotal;
+      const replayRequests = requests;
+      await updateRefundProgress(updates[winner], actor);
+      assert.equal(
+        requests,
+        replayRequests,
+        "accepted request replay does not issue another provider read",
+      );
+      assert.equal(
+        (await orderDetails(refundOrder.id, 1, false)).timelineTotal,
+        afterProcessing,
+      );
+      await assert.rejects(
+        updateRefundProgress(
+          { ...updates[winner], reason: "Different replay" },
+          actor,
+        ),
+        /different refund update/,
+      );
+      await assert.rejects(
+        updateRefundProgress(
+          {
+            ...updates[winner],
+            requestId: randomUUID(),
+            state: "partially_refunded",
+            recordedAmount: "100.00",
+            reference: "bank-reference",
+          },
+          actor,
+        ),
+        /changed/,
+      );
+      detail = await updateRefundProgress(
+        {
+          ...updates[winner],
+          revision: detail.refund.revision,
+          requestId: randomUUID(),
+          state: "partially_refunded",
+          recordedAmount: "100.00",
+          reference: "bank-partial",
+          reason: "Partial refund recorded from bank evidence",
+        },
+        actor,
+      );
+      assert.equal(detail.refund.recordedAmount, 10000);
+      assert.equal(
+        detail.providerRefundedTotal,
+        0,
+        "operator reports do not fabricate a provider refund",
+      );
+      await assert.rejects(
+        updateRefundProgress(
+          {
+            ...updates[winner],
+            revision: detail.refund.revision,
+            requestId: randomUUID(),
+            state: "partially_refunded",
+            recordedAmount: "50.00",
+            reference: "bank-decrease",
+          },
+          actor,
+        ),
+        /must not decrease/,
+      );
+      await assert.rejects(
+        updateRefundProgress(
+          {
+            ...updates[winner],
+            revision: detail.refund.revision,
+            requestId: randomUUID(),
+            state: "refunded",
+            requestedAmount: "699.00",
+            recordedAmount: "699.00",
+            reference: "bank-too-large",
+          },
+          actor,
+        ),
+        /exceeds/,
+      );
+      detail = await updateRefundProgress(
+        {
+          ...updates[winner],
+          revision: detail.refund.revision,
+          requestId: randomUUID(),
+          state: "refunded",
+          recordedAmount: "698.00",
+          reference: "bank-complete",
+          reason: "Full requested refund recorded externally",
+        },
+        actor,
+      );
+      assert.equal(detail.refund.state, "refunded");
+      assert.equal(detail.refund.recordedAmount, 69800);
+      refundOrder.refunded_total = 10000;
+      detail = await orderDetails(refundOrder.id);
+      assert.equal(detail.providerRefundedTotal, 10000);
+      assert.equal(
+        detail.refund.recordedAmount,
+        69800,
+        "provider observations never rewrite operator evidence",
+      );
+      assert.ok(
+        detail.events.some(
+          (event) => event.kind === "provider_refund_observed",
+        ),
+      );
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        stockBeforeRefund,
+        "refund follow-up and observations do not restock or allocate inventory",
+      );
+      await assert.rejects(
+        pool.query(
+          "UPDATE order_events SET summary='rewrite' WHERE order_id=$1",
+          [refundOrder.id],
+        ),
+        /immutable/,
+      );
+      await assert.rejects(
+        pool.query("DELETE FROM order_events WHERE order_id=$1", [
+          refundOrder.id,
+        ]),
+        /immutable/,
+      );
+      for (let n = 0; n < 30; n++)
+        await appendOrderEvent(pool, "store_test", refundOrder.id, {
+          key: `fixture-page-${n}`,
+          kind: "fixture_note",
+          source: "system",
+          summary: `Fixture pagination event ${n}`,
+        });
+      const secondPage = await orderDetails(refundOrder.id, 2, false);
+      assert.equal(secondPage.timelinePage, 2);
+      assert.ok(secondPage.events.length > 0 && secondPage.events.length <= 25);
+      assert.equal(
+        new Set(secondPage.events.map((event) => event.id)).size,
+        secondPage.events.length,
+      );
+      outage = true;
+      const cached = await orderDetails(refundOrder.id);
+      assert.match(cached.refreshError, /Cached/);
+      assert.equal(
+        cached.customer,
+        null,
+        "provider outages do not return cached contact data",
+      );
+      assert.equal(cached.refund.recordedAmount, 69800);
+      outage = false;
+      process.env.HOSTINGER_STORE_ID = "other_store";
+      await assert.rejects(orderDetails(refundOrder.id, 1, false), /not found/);
+      process.env.HOSTINGER_STORE_ID = "store_test";
     } finally {
       axios.defaults.adapter = original;
       await closePostgresPool();

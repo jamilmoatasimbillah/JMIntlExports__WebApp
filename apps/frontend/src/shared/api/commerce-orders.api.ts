@@ -4,12 +4,44 @@ import { z } from "zod";
 import { BaseApi } from "@/shared/api/_base.api";
 import { identifierSchema } from "@/shared/types/admin";
 
+const addressSchema = z.object({
+  name: z.string().max(500).nullable().optional(),
+  company: z.string().max(500).nullable().optional(),
+  address_1: z.string().max(1000).nullable().optional(),
+  address_2: z.string().max(1000).nullable().optional(),
+  city: z.string().max(500).nullable().optional(),
+  province_code: z.string().max(100).nullable().optional(),
+  postal_code: z.string().max(100).nullable().optional(),
+  country_code: z.string().max(10).nullable().optional(),
+  phone: z.string().max(100).nullable().optional(),
+});
+
 // The SDK uses camelCase properties for the API's snake_case JSON fields.
 export const providerOrderSchema = z.object({
   id: identifierSchema,
   status: z.string(),
   payment_status: z.string(),
   currency_code: z.string().regex(/^[a-zA-Z]{3}$/),
+  display_id: z.number().int().nonnegative().safe().optional(),
+  created_at: z.iso.datetime({ offset: true }).optional(),
+  fulfillment_status: z.string().max(100).optional(),
+  subtotal: z.number().int().nonnegative().safe().optional(),
+  discount_total: z.number().int().nonnegative().safe().optional(),
+  tax_total: z.number().int().nonnegative().safe().optional(),
+  shipping_total: z.number().int().nonnegative().safe().optional(),
+  customer_email: z.string().max(254).nullable().optional(),
+  shipping_address: addressSchema.nullable().optional(),
+  billing_address: addressSchema.nullable().optional(),
+  fulfillments: z
+    .array(
+      z.object({
+        id: identifierSchema,
+        created_at: z.iso.datetime({ offset: true }).nullable().optional(),
+        shipped_at: z.iso.datetime({ offset: true }).nullable().optional(),
+        canceled_at: z.iso.datetime({ offset: true }).nullable().optional(),
+      }),
+    )
+    .optional(),
   total: z.number().int().nonnegative().safe().optional(),
   paid_total: z.number().int().nonnegative().safe().optional(),
   refunded_total: z.number().int().nonnegative().safe(),
@@ -20,6 +52,10 @@ export const providerOrderSchema = z.object({
       quantity: z.number().int().positive().max(2147483647),
       unit_price: z.number().int().nonnegative().safe(),
       returned_quantity: z.number().int().nonnegative(),
+      title: z.string().max(1000).nullable().optional(),
+      sku: z.string().max(200).nullable().optional(),
+      fulfilled_quantity: z.number().int().nonnegative().optional(),
+      total: z.number().int().nonnegative().safe().optional(),
     }),
   ),
 });
@@ -30,6 +66,13 @@ export class CommerceOrdersApi extends BaseApi {
   constructor(token: string, storeId: string) {
     super("https://developers.hostinger.com/api/ecommerce/v1", token);
     this.path = `/stores/${identifierSchema.parse(storeId)}/orders`;
+  }
+  async one(id: string) {
+    const order = z
+      .object({ data: providerOrderSchema })
+      .parse(await this.get(`${this.path}/${identifierSchema.parse(id)}`)).data;
+    if (order.id !== id) throw new Error("Unexpected order response.");
+    return order;
   }
   async all(): Promise<ProviderOrder[]> {
     const ids = new Set<string>();
@@ -63,11 +106,7 @@ export class CommerceOrdersApi extends BaseApi {
       result.push(
         ...(await Promise.all(
           list.slice(index, index + 4).map(async (id) => {
-            const order = z
-              .object({ data: providerOrderSchema })
-              .parse(await this.get(`${this.path}/${id}`)).data;
-            if (order.id !== id) throw new Error("Unexpected order response.");
-            return order;
+            return this.one(id);
           }),
         )),
       );

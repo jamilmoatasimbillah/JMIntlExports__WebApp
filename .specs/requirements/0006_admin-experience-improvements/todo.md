@@ -98,8 +98,8 @@
 ## Order details, timeline and refund tracking
 
 - [x] Define requirements, provider/local ownership and refund-execution boundary.
-- [ ] Add operational snapshots, immutable timeline, refund case and request receipt migration/backfill.
-- [ ] Implement scoped detail reads, deduplicated observations, decision events and validated refund updates.
-- [ ] Add detail route, order links, relevant summaries/items/timeline and refund form.
-- [ ] Verify integration/privacy/migration/UI checks and required project checks; update docs and commit.
-- [ ] Apply local migration and inspect real order details without changing an order/refund decision.
+- [x] Add operational snapshots, immutable timeline, refund case and request receipt migration/backfill.
+- [x] Implement scoped detail reads, deduplicated observations, decision events and validated refund updates.
+- [x] Add detail route, order links, relevant summaries/items/timeline and refund form.
+- [x] Verify integration/privacy/migration/UI checks and required project checks; update docs and commit.
+- [x] Apply local migration and inspect real order details without changing an order/refund decision.

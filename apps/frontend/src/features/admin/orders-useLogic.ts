@@ -101,7 +101,7 @@ export function useOrders() {
         setMessage(
           result.data.decision === "confirmed"
             ? "Order confirmed and local stock allocated. Fulfillment remains in Hostinger."
-            : "Order rejected locally. Review and refund its captured payment separately in Hostinger.",
+            : "Order rejected locally. Open its details to track refund follow-up; process the refund externally.",
         );
         await load();
       } catch {

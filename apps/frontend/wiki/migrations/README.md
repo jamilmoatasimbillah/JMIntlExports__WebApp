@@ -90,3 +90,6 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 
 
 `0010_order_payment_readiness.sql` retains provider order/paid totals and cached payment readiness on imported lines. Captured history is initialized as ready; other statuses require a fresh authenticated order read. A `not_required` order is ready only when both validated totals are known and paid total covers total. This migration neither confirms an order nor allocates stock. Refresh Orders afterward to populate the live totals and readiness.
+
+
+`0011_order_history_refund_followup.sql` adds store-scoped operational order snapshots, append-only timeline events, refund follow-up cases and durable update receipts. Known imports, decisions and inventory allocations are backfilled with their recorded times; unknown historical transitions, placement and refund amounts remain unknown. Provider refresh later adds authenticated observations and opens follow-up for rejected orders with a known refundable paid balance. Customer contact/address payloads are not persisted. Timeline events are immutable; corrections are new events. Apply before serving the order detail route. This migration performs no provider operation, refund transfer, order decision or stock movement.

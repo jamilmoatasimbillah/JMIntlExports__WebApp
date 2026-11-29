@@ -7,6 +7,11 @@ import {
   paidOrdersQueue,
   decidePaidOrder,
 } from "@/shared/services/order-confirmation";
+import {
+  orderDetails,
+  updateRefundProgress,
+} from "@/shared/services/order-details";
+import { refundUpdateSchema } from "@/shared/types/order-details";
 import { identifierSchema, type ActionResult } from "@/shared/types/admin";
 import { AdminError } from "@/shared/utils/admin-error";
 
@@ -50,5 +55,23 @@ export async function decidePaidOrderAction(input: unknown) {
       values.reason,
       admin.id,
     );
+  });
+}
+
+export async function orderDetailsAction(id: string, page = 1) {
+  return result(async () => {
+    await requireAdmin();
+    return orderDetails(
+      identifierSchema.parse(id),
+      z.number().int().min(1).max(100000).parse(page),
+    );
+  });
+}
+
+export async function updateRefundAction(input: unknown) {
+  return result(async () => {
+    await assertSameOrigin();
+    const admin = await requireAdmin();
+    return updateRefundProgress(refundUpdateSchema.parse(input), admin.id);
   });
 }

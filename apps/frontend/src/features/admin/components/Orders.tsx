@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { OrderDecisionControls } from "@/features/admin/components/OrderDecisionControls";
@@ -90,7 +91,13 @@ export function Orders() {
             label: "Order / imported",
             render: (row) => (
               <div className="max-w-60">
-                <p className="break-all font-mono text-xs">{row.id}</p>
+                <Link
+                  href={`/admin/orders/${row.id}`}
+                  className="break-all font-mono text-xs text-[#244b3f] underline"
+                  aria-label={`View order ${row.id}`}
+                >
+                  {row.id}
+                </Link>
                 <p className="mt-1 text-xs text-stone-400">
                   {new Date(row.importedAt).toLocaleString("en-IN", {
                     timeZone: "Asia/Kolkata",

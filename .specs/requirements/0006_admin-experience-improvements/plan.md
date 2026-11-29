@@ -147,3 +147,6 @@ Disabled-action result: checkout labels now reflect selection/quantity/checking/
 4. Add thin detail route, editor page, items/totals/customer sections, paginated timeline and focused refund form; link order IDs from listing.
 5. Test migrations, privacy, stale/replay/concurrent updates, transitions, observations and recovery; run required checks and commit checkpoints.
 6. Apply local migration and verify the existing order details in the browser read-only. No live refund/order decision or provider write is part of verification.
+
+
+Delivered: migration 0011, scoped order details, durable provenance-aware timeline and audited external-refund progress tracking. Local schema and real detail-page readback were verified without a real refund/order decision. Integration, upgrade, UI and project validation evidence is recorded in progress.md. Actual refund execution remains external.

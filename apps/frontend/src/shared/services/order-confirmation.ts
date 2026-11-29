@@ -11,6 +11,10 @@ import {
   reconcileCatalogueOrders,
   withCatalogueStoreLock,
 } from "@/shared/services/catalogue-sync";
+import {
+  appendOrderEvent,
+  ensureRefundFollowup,
+} from "@/shared/database/order-history";
 import { orderPaymentReady } from "@/shared/utils/order-payment";
 import { AdminError } from "@/shared/utils/admin-error";
 import type { CatalogueVariant } from "@/shared/types/catalogue";
@@ -258,6 +262,33 @@ export async function decidePaidOrder(
         WHERE store_id=$1 AND order_id=$2 AND NOT baseline`,
         [storeId, id, decision, reason, actor, decision === "confirmed"],
       );
+      await appendOrderEvent(client, storeId, id, {
+        key: `decision:${decision}`,
+        kind: `order_${decision}`,
+        source: "admin",
+        actor,
+        summary:
+          decision === "confirmed"
+            ? "Order confirmed by admin."
+            : "Order rejected by admin.",
+        details: { reason },
+      });
+      if (decision === "confirmed")
+        await appendOrderEvent(client, storeId, id, {
+          key: "admin-inventory-allocation",
+          kind: "inventory_allocated",
+          source: "admin",
+          actor,
+          summary: "Local stock allocated for the confirmed order.",
+          details: {
+            reason,
+            items: rows.map((row) => ({
+              variantId: row.variant_id,
+              quantity: row.quantity,
+            })),
+          },
+        });
+      await ensureRefundFollowup(client, storeId, id);
       const result = groupOrders(await reviewRows(storeId, id, client))[0];
       await client.query("COMMIT");
       return result;
@@ -266,4 +297,11 @@ export async function decidePaidOrder(
       throw error;
     }
   });
+}
+
+export async function reviewedOrder(
+  id: string,
+  db?: Pick<PoolClient, "query">,
+) {
+  return groupOrders(await reviewRows(configuredStore(), id, db))[0] ?? null;
 }

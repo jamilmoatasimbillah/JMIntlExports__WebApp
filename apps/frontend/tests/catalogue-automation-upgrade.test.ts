@@ -74,6 +74,29 @@ test(
         "confirmed",
         "already-applied sales are not deducted twice",
       );
+      const historicalSnapshot = (
+        await pool.query(
+          "SELECT provider_created_at,refunded_total FROM order_snapshots WHERE order_id='ord_historical'",
+        )
+      ).rows[0];
+      assert.equal(
+        historicalSnapshot.provider_created_at,
+        null,
+        "upgrade never fabricates provider placement time",
+      );
+      assert.equal(
+        historicalSnapshot.refunded_total,
+        null,
+        "unknown historical refund amount is not invented as zero",
+      );
+      const historicalEvents = (
+        await pool.query(
+          "SELECT kind,source FROM order_events WHERE order_id='ord_historical'",
+        )
+      ).rows;
+      assert.deepEqual(historicalEvents, [
+        { kind: "order_imported", source: "migration" },
+      ]);
       const receipts = (
         await pool.query(
           "SELECT variant_id,store_id,remote_product_id,state FROM catalogue_provisioning ORDER BY variant_id",

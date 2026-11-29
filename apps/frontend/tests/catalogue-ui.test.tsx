@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 
+import { OrderTimeline } from "@/features/admin/components/OrderTimeline";
+import { RefundSummary } from "@/features/admin/components/RefundSummary";
 import { OrderDecisionControls } from "@/features/admin/components/OrderDecisionControls";
 import type { ReviewOrder } from "@/shared/types/order-confirmation";
 import { VariantHostingerStatus } from "@/features/admin/components/VariantHostingerStatus";
@@ -218,4 +220,86 @@ test("order decision controls enable settled orders and explain unpaid or combin
   assert.match(shortage, /Insufficient local stock/);
   assert.match(shortage, /disabled=""[^>]*aria-label="Confirm order/);
   assert.doesNotMatch(shortage, /disabled=""[^>]*aria-label="Reject order/);
+});
+
+test("order timeline labels observed/historical events and escapes operator notes", () => {
+  const markup = render(
+    <OrderTimeline
+      currency="INR"
+      events={[
+        {
+          id: "one",
+          kind: "refund_progress",
+          source: "admin",
+          occurredAt: "2026-11-29T10:00:00Z",
+          recordedAt: "2026-11-29T10:00:00Z",
+          actor: "operator@example.test",
+          summary: "Admin updated external refund follow-up.",
+          details: {
+            reason: "<script>unsafe-note</script>",
+            to: "partially_refunded",
+            recordedAmount: 10000,
+            reference: "bank-ref",
+          },
+        },
+        {
+          id: "two",
+          kind: "provider_refund_observed",
+          source: "observation",
+          occurredAt: "2026-11-29T11:00:00Z",
+          recordedAt: "2026-11-29T11:00:00Z",
+          actor: null,
+          summary: "Provider refund changed.",
+          details: { refundedTotal: 5000 },
+        },
+        {
+          id: "three",
+          kind: "order_imported",
+          source: "migration",
+          occurredAt: "2026-11-29T09:00:00Z",
+          recordedAt: "2026-11-29T12:00:00Z",
+          actor: null,
+          summary: "Historical import.",
+          details: {},
+        },
+      ]}
+    />,
+  );
+  assert.match(markup, /<ol aria-label="Order event timeline"/);
+  assert.match(markup, /Observed from Hostinger/);
+  assert.match(markup, /Reconstructed from recorded history/);
+  assert.match(markup, /Partial refund recorded/);
+  assert.match(markup, /bank-ref/);
+  assert.match(markup, /&lt;script&gt;/);
+  assert.doesNotMatch(markup, /<script>/);
+});
+
+test("refund summary keeps operator-reported progress separate from provider amounts", () => {
+  const markup = render(
+    <RefundSummary
+      details={{
+        currency: "INR",
+        observedAt: "2026-11-29T10:00:00Z",
+        providerRefundedTotal: 0,
+        refund: {
+          revision: "local-revision",
+          state: "refunded",
+          requestedAmount: 20000,
+          recordedAmount: 20000,
+          providerRefundBaseline: 0,
+          reference: "external-proof",
+          reason: "Recorded externally",
+          updatedAt: "2026-11-29T10:00:00Z",
+        },
+      }}
+    />,
+  );
+  assert.match(markup, /Admin-recorded refunded amount/);
+  assert.match(markup, /Hostinger-reported refunded total/);
+  assert.match(markup, /INR 200.00/);
+  assert.match(markup, /INR 0.00/);
+  assert.match(
+    markup,
+    /does not execute a refund or prove that Hostinger processed one/,
+  );
 });
