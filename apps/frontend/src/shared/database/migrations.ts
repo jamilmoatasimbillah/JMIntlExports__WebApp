@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import type { Pool, PoolClient } from "@/shared/database/mysql";
 
+import { databaseEngine, migrationSql } from "@/shared/database/migration-dialect";
+
 type Queryable = Pick<PoolClient, "query">;
 export class MigrationError extends Error {}
 export type MigrationFile = {
@@ -95,6 +97,11 @@ export function validateHistory(
       (!adoptLegacy && entry.state === "unverified"),
   );
 
+  if (invalid?.state === "failed")
+    throw new MigrationError(
+      `Migration ${invalid.name} previously failed or was interrupted. MySQL/MariaDB DDL may already be committed. Run migration:diagnose and inspect the partial schema before recovery. --adopt-legacy cannot repair a failed migration.`,
+    );
+
   if (invalid)
     throw new MigrationError(
       `Migration ${invalid.name} is ${invalid.state}. Restore the original file; legacy history requires reviewed --adopt-legacy.`,
@@ -119,6 +126,8 @@ export async function runMigrations(
   const files = await readMigrations(directory);
   const client = await pool.connect();
   try {
+    const version = (await client.query<{ version: string }>("SELECT VERSION() AS version")).rows[0].version;
+    const engine = databaseEngine(version);
     await client.query("SELECT GET_LOCK(SHA2(CONCAT('jm:migrations:',DATABASE()),256),10) AS locked");
     await client.query("CREATE TABLE IF NOT EXISTS app_migrations (name varchar(255) PRIMARY KEY, applied_at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), checksum char(64), state varchar(16) NOT NULL DEFAULT 'applying') ENGINE=InnoDB");
     const statuses = compareMigrations(files, await history(client));
@@ -130,12 +139,16 @@ export async function runMigrations(
     for (const entry of statuses.filter((entry) => entry.state === "pending")) {
       const file = files.find((file) => file.name === entry.name)!;
       await client.query("INSERT INTO app_migrations(name,checksum,state) VALUES($1,$2,'applying')", [file.name, file.checksum]);
+      let statementNumber = 0;
       try {
-        for (const statement of splitMigrationSql(file.sql)) await client.query(statement);
+        for (const statement of splitMigrationSql(migrationSql(file.sql, engine))) {
+          statementNumber++;
+          await client.query(statement);
+        }
         await client.query("UPDATE app_migrations SET state='applied',applied_at=CURRENT_TIMESTAMP(6) WHERE name=$1", [file.name]);
       } catch (cause) {
         await client.query("UPDATE app_migrations SET state='failed' WHERE name=$1", [file.name]);
-        throw new MigrationError(`Migration ${file.name} failed. MySQL DDL may already be committed. Restore a backup or review and repair the partial schema/history before retrying.`, { cause });
+        throw new MigrationError(`Migration ${file.name} failed at statement ${statementNumber}${databaseFailureCode(cause)}. MySQL/MariaDB DDL may already be committed. Restore a backup or review and repair the partial schema/history before retrying.`, { cause });
       }
       applied.push(file.name);
     }
@@ -212,4 +225,17 @@ export async function createMigration(
   }
 
   return name;
+}
+
+export function databaseFailureCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^ER_[A-Z0-9_]{1,64}$/.test(code)) return ` (${code})`;
+  const errno = (error as { errno?: unknown } | null)?.errno;
+  return typeof errno === "number" && Number.isInteger(errno) && errno > 0 && errno < 100000 ? ` (database error ${errno})` : "";
+}
+
+export async function diagnoseMigrations(db: Queryable, directory: URL) {
+  const server = (await db.query<{ version: string }>("SELECT VERSION() AS version")).rows[0].version;
+  const tables = (await db.query<{ name: string; engine: string }>("SELECT table_name AS name,engine FROM information_schema.tables WHERE table_schema=DATABASE() ORDER BY table_name")).rows;
+  return { server, engine: databaseEngine(server), statuses: await migrationStatus(db, directory), tables };
 }

@@ -9,3 +9,9 @@
 - R7: Validate meaningful MySQL integration/regression tests, lint, types, production build, Compose configuration and whitespace. Record unavailable checks and cutover state accurately.
 
 - R8: Preserve character-count limits for Unicode names, labels and audit notes; verify exact bigints, binary/JSON values, UTC reads and native duplicate-receipt affected counts.
+
+## Production MariaDB follow-up
+
+- R9: Support the configured MariaDB 11.8 production server while retaining MySQL 8.4 behavior and original migration checksums. Adapt only known DDL syntax differences, normalize JSON read values, and verify both engines against isolated fixtures.
+- R10: Diagnose server version and migration state read-only. Failed-history guidance must distinguish interrupted DDL from checksum/legacy problems and expose only a sanitized error code and statement number for new failures.
+- R11: Recover only the observed empty MariaDB initial-migration failure after strict schema-prefix validation; preserve existing tables and records, reject any unexpected schema/data/history and never bypass failed-state checks generally.

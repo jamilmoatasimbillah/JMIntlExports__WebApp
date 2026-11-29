@@ -60,6 +60,11 @@ export class Pool {
       timezone: "Z", charset: "utf8mb4_bin", supportBigNumbers: true, bigNumberStrings: true,
       multipleStatements: false, flags: ["-FOUND_ROWS"],
       typeCast(field, next) {
+        // MariaDB exposes its validated JSON alias as text rather than MYSQL_TYPE_JSON.
+        if (["items", "details"].includes(field.name) && ["BLOB", "VAR_STRING", "STRING"].includes(field.type)) {
+          const value = field.string();
+          return value === null ? null : JSON.parse(value);
+        }
         if (["exists", "locked", "publication_started", "has_image", "image_attached", "has_bytes"].includes(field.name)) { const value = field.string(); return value === null ? null : value === "1"; }
         if (field.type === "TINY" && field.length === 1) { const value = field.string(); return value === null ? null : value === "1"; }
         // COUNT is safe for application-sized tables; bigint columns remain exact strings.

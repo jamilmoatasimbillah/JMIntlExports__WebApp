@@ -1,3 +1,5 @@
+import { recoverInitialMigration } from "@/shared/database/migration-recovery";
+
 import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
 
@@ -7,6 +9,7 @@ import {
   runMigrations,
   validateHistory,
   MigrationError,
+  diagnoseMigrations,
 } from "@/shared/database/migrations";
 
 async function main() {
@@ -15,6 +18,7 @@ async function main() {
     options: {
       "env-file": { type: "string" },
       "mysql-host": { type: "string" },
+      "recover-initial": { type: "boolean", default: false },
       "adopt-legacy": { type: "boolean", default: false },
     },
   });
@@ -28,10 +32,12 @@ async function main() {
     return;
   }
 
-  if (!["status", "check", "run"].includes(command))
+  if (!["status", "check", "run", "diagnose"].includes(command))
     throw new MigrationError(
-      "Use migration:create -- name, migration:status, migration:check, or migration:run.",
+      "Use migration:create -- name, migration:status, migration:check, migration:diagnose, or migration:run.",
     );
+  if (values["recover-initial"] && (command !== "run" || values["adopt-legacy"]))
+    throw new MigrationError("--recover-initial requires run and cannot combine with --adopt-legacy.");
   if (values["adopt-legacy"] && command !== "run")
     throw new MigrationError("--adopt-legacy is supported only with run.");
   if (values["env-file"]) loadEnvFile(values["env-file"]);
@@ -42,7 +48,19 @@ async function main() {
   try {
     const pool = getMysqlPool();
 
+    if (command === "diagnose") {
+      const diagnostic = await diagnoseMigrations(pool, directory);
+      console.log(`Server: ${diagnostic.server}`);
+      console.log(`Migration dialect: ${diagnostic.engine}`);
+      for (const entry of diagnostic.statuses) console.log(`${entry.state.padEnd(12)} ${entry.name}`);
+      console.log(`Existing tables: ${diagnostic.tables.map((table) => `${table.name} (${table.engine})`).join(", ") || "none"}`);
+      return;
+    }
     if (command === "run") {
+      if (values["recover-initial"]) {
+        await recoverInitialMigration(pool, directory);
+        console.log("Verified empty MariaDB initial migration recovered; existing tables retained.");
+      }
       const applied = await runMigrations(
         pool,
         directory,

@@ -13,3 +13,7 @@ MySQL uses InnoDB, utf8mb4 with case-sensitive comparisons, explicit foreign key
 The local cutover is delivered. Added forward-only migration 0012 for Unicode character-count constraints after validating 0001–0011. Retained applied MySQL SQL unchanged thereafter. Local schema application uses a private DBA configuration for trigger creation; the global trigger-trust setting stays disabled and the frontend uses its regular account. The standalone transfer command checks target migration names/checksums before copying.
 
 Preserved PostgreSQL server/data, a custom-format dump and prior private frontend configuration for recovery. No remote deployment, provider mutation, payment or order decision was performed.
+
+## MariaDB production correction
+
+Production reports MariaDB 11.8.9. Read-only probes confirm REGEXP_LIKE is absent, the selected collation exists, and 0001 created only three empty tables before failure. Add engine detection and narrowly scoped migration SQL adaptation, read-only diagnose CLI, sanitized failure details and an explicitly invoked strict initial-migration recovery. Reproduce the exact failure on disposable MariaDB, validate complete migrations and application regression suites, then recover the verified production schema without dropping tables or importing local data. Preserve the user's package version edit.

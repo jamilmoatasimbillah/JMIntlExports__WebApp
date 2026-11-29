@@ -16,6 +16,7 @@
     "migration:create": "node --conditions=react-server --import tsx scripts/migrations.ts create",
     "migration:status": "node --conditions=react-server --import tsx scripts/migrations.ts status",
     "migration:check": "node --conditions=react-server --import tsx scripts/migrations.ts check",
+    "migration:diagnose": "node --conditions=react-server --import tsx scripts/migrations.ts diagnose",
     "migration:run": "node --conditions=react-server --import tsx scripts/migrations.ts run",
     "test:ui": "node --import tsx --test tests/*-ui.test.tsx",
     "database:transfer": "node scripts/transfer-postgres.mjs"

@@ -30,10 +30,10 @@ test("isolated MySQL preserves Unicode limits, exact bigints, UTC/JSON/binary va
     const id = randomUUID();
     await pool.query("INSERT INTO catalogue_products(id,name,currency,revision) VALUES($1,$2,'INR',$3)", [id, "क".repeat(200), randomUUID()]);
     await assert.rejects(pool.query("UPDATE catalogue_products SET name=$2 WHERE id=$1", [id, "क".repeat(201)]), (error: unknown) => (error as { code?: string }).code === "ER_CHECK_CONSTRAINT_VIOLATED");
-    const row = (await pool.query("SELECT CAST('9007199254740993' AS SIGNED) AS exact_amount, CAST('2026-11-29 12:34:56.123456' AS DATETIME(6)) AS observed, JSON_OBJECT('active',true,'items',JSON_ARRAY(1,2)) AS payload, UNHEX('00ff89') AS bytes")).rows[0];
+    const row = (await pool.query("SELECT CAST('9007199254740993' AS SIGNED) AS exact_amount, CAST('2026-11-29 12:34:56.123456' AS DATETIME(6)) AS observed, JSON_OBJECT('active',true,'items',JSON_ARRAY(1,2)) AS items, UNHEX('00ff89') AS bytes")).rows[0];
     assert.equal(row.exact_amount, "9007199254740993");
     assert.equal(row.observed.toISOString(), "2026-11-29T12:34:56.123Z");
-    assert.deepEqual(row.payload, { active: true, items: [1, 2] });
+    assert.deepEqual(row.items, { active: true, items: [1, 2] });
     assert.deepEqual(row.bytes, Buffer.from([0, 255, 137]));
     const sql = "INSERT INTO checkout_requests(request_id,input_hash,state) VALUES($1,'test','pending') ON DUPLICATE KEY UPDATE request_id=request_id";
     const request = randomUUID();

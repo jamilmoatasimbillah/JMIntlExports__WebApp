@@ -88,3 +88,5 @@ MySQL is the catalogue and inventory authority. Authenticated provider observati
 Official references: [Hostinger API authentication](https://docs.hostinger.com/api-reference/overview), [store listing](https://docs.hostinger.com/api-reference/endpoints/ecommerce/stores/get-stores), and [MySQL2 pooled connections](https://sidorares.github.io/node-mysql2/docs/examples/connections/create-pool).
 
 See [MySQL transition](../migrations/mysql-transition.md) for source-preserving data transfer. The `pg` dependency is used only by that offline command, never by the application.
+
+MariaDB 11.8 is also supported through the MySQL-compatible connection. The migration runner detects the server engine; use `migration:diagnose` to distinguish connectivity from a failed schema migration. See [MariaDB recovery](../migrations/README.md#mariadb-and-initial-failure-recovery).

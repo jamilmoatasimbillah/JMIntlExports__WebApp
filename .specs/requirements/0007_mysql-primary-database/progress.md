@@ -25,3 +25,16 @@ Production deployment and remote database cutover are outside scope.
 - Final default suite: 36 passed, seven opt-in database tests skipped. UI suite: 12 passed. All six existing database suites passed independently, plus MySQL Unicode/value/receipt integration and real-source transfer tests. Transfer rerun with final migration/checksum validation passed again, including rollback and nonempty-target rejection.
 - Lint, typecheck, production build, both development/production Compose configurations, source package generation, archive contents and git diff --check passed. All 11 legacy PostgreSQL migrations match their original committed bytes.
 - Release ZIP regenerated at `apps/frontend/output/jmintl-frontend-v0.0.4.zip`. Production deployment/remote database changes remain separate; implementation is verified without formally closing the issue.
+
+## Production failure investigation
+
+- User reports migration 0001 failed against production; supplied server version 11.8.9-MariaDB-log.
+- Read-only production queries confirmed connectivity, exactly one failed history entry and three empty application tables. REGEXP_LIKE probe returns ER_SP_DOES_NOT_EXIST; utf8mb4_0900_bin is supported. No production writes performed during diagnosis.
+- Preparing MariaDB compatibility and a strict, non-destructive initial-schema recovery; original MySQL SQL/checksums remain unchanged.
+
+- Added detected MariaDB DDL adaptation without rewriting applied migration files, runtime JSON alias decoding, read-only migration:diagnose, explicit failed-state guidance and safe statement/error codes.
+- Reproduced the exact initial failure on disposable MariaDB 11.8. Guarded recovery tests passed, including refusal with existing account data or unexpected schema. Full 12-script application/idempotence passed. MariaDB catalogue/inventory/order/refund, admin/session/draft and stock/draft suites passed with mocked provider calls.
+- Lint, types, 37 default tests and production build passed; eight database tests remain opt-in and were exercised selectively against isolated engines.
+
+- MySQL migration integration suite passed after compatibility changes. Production read-only diagnostic confirms MariaDB dialect, only 0001 failed and 0002–0012 pending.
+- Automatic approval review rejected production schema recovery/full migration because explicit user authorization was not yet recorded. Requested approval; no production snapshot/recovery command executed and production remains unchanged.
