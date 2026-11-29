@@ -12,9 +12,10 @@ import {
 import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { ApiConnectionError } from "@/shared/api/_base.api";
+import { listCatalogueProducts } from "@/shared/database/catalogue";
 import { getPostgresPool } from "@/shared/database/postgres";
 import { readProductStock } from "@/shared/database/stock";
-import { checkAvailability } from "@/shared/services/stock-availability";
+import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import {
   listCategories,
   saveCategory,
@@ -131,7 +132,7 @@ export async function productsAction(input: unknown) {
       })
       .parse(input);
 
-    return getAdminCatalogueApi().list(values.page, values.q, values.status);
+    return listCatalogueProducts(values.page, values.q, values.status);
   });
 }
 
@@ -337,6 +338,17 @@ export async function updateVariantAction(
     if (!variant)
       throw new AdminError("Variant no longer exists. Reload the product.");
 
+    if (
+      (
+        await getPostgresPool().query(
+          "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id=$2",
+          [process.env.HOSTINGER_STORE_ID, values.id],
+        )
+      ).rowCount
+    )
+      throw new AdminError(
+        "Manage this mapped SKU through its local catalogue inventory and synchronization controls.",
+      );
     await api.updateVariant(id, variantPayload(values, variant));
     const product = await api.product(id);
     let stockWarning = "";

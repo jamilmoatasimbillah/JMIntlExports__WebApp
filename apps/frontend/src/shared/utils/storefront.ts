@@ -1,6 +1,13 @@
-import type { StorefrontPrice, StorefrontProduct, StorefrontVariant } from "@/shared/types/storefront";
+import type {
+  StorefrontPrice,
+  StorefrontProduct,
+  StorefrontVariant,
+} from "@/shared/types/storefront";
 
-export function formatPrice(price: StorefrontPrice, amount = price.sale_amount ?? price.amount): string {
+export function formatPrice(
+  price: StorefrontPrice,
+  amount = price.sale_amount ?? price.amount,
+): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: price.currency.code.toUpperCase(),
@@ -10,22 +17,31 @@ export function formatPrice(price: StorefrontPrice, amount = price.sale_amount ?
 }
 
 export function quantityLimit(variant: StorefrontVariant): number {
-  return variant.manage_inventory ? Math.max(0, Math.min(10000, variant.inventory_quantity ?? 0)) : 10000;
+  if (variant.max_order_quantity !== undefined) return variant.max_order_quantity;
+  return variant.manage_inventory
+    ? Math.max(0, Math.min(10000, variant.inventory_quantity ?? 0))
+    : 10000;
 }
 
 export function canQuickCheckout(product: StorefrontProduct): boolean {
-  return product.purchasable && product.is_available
-    && ["physical", "digital"].includes(product.type.value)
-    && !product.custom_fields.some((field) => field.is_required);
+  return (
+    product.purchasable &&
+    product.is_available &&
+    ["physical", "digital"].includes(product.type.value) &&
+    !product.custom_fields.some((field) => field.is_required)
+  );
 }
 
 export function safeImageUrl(value: string | null): string | undefined {
   if (!value) return undefined;
+  if (/^\/api\/catalogue\/images\/[a-f0-9-]{36}$/.test(value)) return value;
 
   try {
     const url = new URL(value);
 
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : undefined;
+    return url.protocol === "https:" && !url.username && !url.password
+      ? url.href
+      : undefined;
   } catch {
     return undefined;
   }

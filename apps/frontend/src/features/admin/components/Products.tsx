@@ -64,7 +64,7 @@ export function Products() {
     },
     {
       id: "variants",
-      label: "Listed variants",
+      label: "Variants",
       numeric: true,
       render: (product) => product.variants?.length ?? "Unknown",
     },
@@ -87,7 +87,7 @@ export function Products() {
     },
     {
       id: "stock",
-      label: "Stock · listed variants",
+      label: "Local stock",
       render: (product) =>
         productStock(product).map((value) => (
           <p key={value} className="whitespace-nowrap text-xs leading-5">
@@ -203,14 +203,15 @@ export function Products() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Products</h1>
           <p className="mt-2 text-sm text-stone-500">
-            Manage your catalogue, prices and stock.
+            Manage independent catalogue products and their packaged SKU
+            inventory.
           </p>
         </div>
         <Link
           href="/admin/products/new"
           className="rounded-lg bg-[#244b3f] px-4 py-3 text-sm font-semibold text-white"
         >
-          New physical product
+          New catalogue product
         </Link>
       </div>
       <div
@@ -220,7 +221,7 @@ export function Products() {
       >
         {[
           { view: "catalogue", label: "Catalogue" },
-          { view: "drafts", label: "Drafts & publication follow-up" },
+          { view: "drafts", label: "Legacy publication follow-up" },
         ].map((item) => (
           <button
             key={item.view}
@@ -260,7 +261,7 @@ export function Products() {
             <select className={inputClass} {...logic.form.register("status")}>
               <option value="">All statuses</option>
               <option value="published">Published</option>
-              <option value="draft">Hostinger draft</option>
+              <option value="draft">Local draft</option>
               <option value="archived">Archived</option>
             </select>
           </label>
@@ -278,8 +279,8 @@ export function Products() {
       </form>
       <p className="mb-4 text-xs leading-5 text-stone-500">
         {draftView
-          ? "Private drafts are separate from Hostinger draft-status products. Initial prices are not current live prices."
-          : "Price and stock summaries reflect listed variants and may be partial. Open a product for all options and confirmed stock. Untracked physical stock cannot be ordered."}
+          ? "These are earlier Hostinger-publication drafts retained for recovery. New products are created in the independent local catalogue."
+          : "Products, variant prices and stock balances come from PostgreSQL. Open a product to manage its SKU mappings and Hostinger synchronization."}
       </p>
       {draftView ? (
         <DataTable

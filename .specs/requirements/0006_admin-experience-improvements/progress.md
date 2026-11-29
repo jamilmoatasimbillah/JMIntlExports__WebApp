@@ -93,3 +93,14 @@
 - Added superseding R37–R44 before implementation. Current stock snapshots are insufficient as a catalogue/inventory master; introducing permanent local product/SKU IDs, ledger records and provider mappings.
 - Inspected existing routes, providers, catalogue loader, checkout service, forms and migration conventions. Verified official Hostinger SDK order list/retrieve and variant contracts; order polling is available, while atomic quantity compare-and-set and webhook guarantees remain unestablished.
 - Proceeding with independent packaged SKU balances. Shared bulk stock and automatic refund restocking require explicit policy and are excluded.
+
+## Independent catalogue checkpoint — 2026-11-29
+
+- Revised plan committed as `0ee8740` before implementation.
+- Added migration 0005 for PostgreSQL products/SKUs/images/categories, immutable inventory movements, permanent store/product/variant mappings, creation receipts, order-line baselines and review records.
+- Added independent local product/SKU forms and inventory adjustment/history/synchronization controls. New product creation no longer depends on provider metadata. Hostinger items and legacy publication recovery remain separate.
+- Added create/link/adopt/synchronize/review operations; reads are bounded, writes use fresh baseline checks, and ambiguous creation/stock writes require review rather than blind retry. Authenticated order polling deduplicates captured sales and holds pending/refund/changed/missing line states for explicit review. No PII/address payload is retained.
+- Storefront now reads local published products/categories/images and shows same-currency price ranges with mandatory local variant selection. Availability resolves local UUIDs to external checkout IDs, checks matching price and stock on both sides, and rejects raw external ID bypasses. Exact internal stock is omitted from public catalogue DTOs.
+- Passed isolated PostgreSQL/provider-fixture coverage for local independence, SKU uniqueness, image privacy, category filtering, historical baselines, sale replay, receipt replay, drift, unpaid/captured transitions, refund disposition, uncertain writes, creation deduplication, immutable ledger and trusted checkout mapping.
+- Lint, typecheck and production build passed. Default tests passed (30 tests; opt-in database suites skipped in that run), and five UI markup tests passed, including price range and required variant selection.
+- No live store mutations or production migration/deployment performed. Remaining limits: independent packaged units only; bounded request-driven order reconciliation; provider atomic quantity updates/last-unit behavior unverified; visual checks follow separately.

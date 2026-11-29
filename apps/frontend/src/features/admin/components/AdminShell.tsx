@@ -19,6 +19,11 @@ export function AdminShell({
   const mobile = useRef<HTMLDialogElement>(null);
   const links = [
     {
+      href: "/admin/hostinger",
+      label: "Hostinger SKUs",
+      description: "External checkout items",
+    },
+    {
       href: "/admin/products",
       label: "Products",
       description: "Catalogue, pricing & stock",

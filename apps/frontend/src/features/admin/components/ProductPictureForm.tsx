@@ -10,13 +10,16 @@ export function ProductPictureForm({
   pending = false,
   draft = false,
   savedCount = 0,
+  catalogueStatus,
 }: {
   upload: (files: File[], primary: boolean) => Promise<PictureBatchResult>;
   pending?: boolean;
   draft?: boolean;
   savedCount?: number;
+  catalogueStatus?: string;
 }) {
-  const capacity = draft ? Math.max(0, 10 - savedCount) : undefined;
+  const capacity =
+    draft || catalogueStatus ? Math.max(0, 10 - savedCount) : undefined;
   const logic = useImageLogic(upload, capacity);
   const busy = pending || logic.form.formState.isSubmitting;
 
@@ -29,9 +32,13 @@ export function ProductPictureForm({
       <div>
         <h3 className="text-sm font-semibold">Add images</h3>
         <p className="mt-1 text-xs leading-5 text-stone-500">
-          {draft
-            ? "Select and review your images, then save them to this private draft."
-            : "Select and review new images before uploading them to the live product."}
+          {catalogueStatus
+            ? catalogueStatus === "published"
+              ? "Select and review images before saving them to the published catalogue."
+              : "Select and review images before saving them to this private catalogue product."
+            : draft
+              ? "Select and review your images, then save them to this private draft."
+              : "Select and review new images before uploading them to the live product."}
         </p>
       </div>
       <fieldset disabled={busy || logic.needsReview} className="space-y-4">
@@ -44,7 +51,7 @@ export function ProductPictureForm({
           capacity={capacity}
           error={logic.form.formState.errors.picture?.message}
         />
-        {!draft && logic.previews.length > 0 && (
+        {!draft && !catalogueStatus && logic.previews.length > 0 && (
           <label className="flex items-center gap-3 rounded-lg bg-stone-50 p-3 text-xs leading-5">
             <input type="checkbox" {...logic.form.register("primary")} />
             Use the first selected image as the main product image
@@ -55,7 +62,7 @@ export function ProductPictureForm({
             {busy
               ? "Saving images… Keep this page open."
               : logic.previews.length
-                ? `${logic.previews.length} images ready to ${draft ? "save" : "upload"}`
+                ? `${logic.previews.length} images ready to ${draft || catalogueStatus ? "save" : "upload"}`
                 : "No images selected"}
           </p>
           <Button
@@ -64,7 +71,7 @@ export function ProductPictureForm({
           >
             {busy
               ? "Saving…"
-              : draft
+              : draft || catalogueStatus
                 ? "Save selected images"
                 : "Upload selected images"}
           </Button>

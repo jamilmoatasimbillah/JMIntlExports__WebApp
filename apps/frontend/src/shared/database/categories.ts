@@ -11,7 +11,7 @@ export async function listCategories(): Promise<Category[]> {
   const result = await getPostgresPool().query<Category>(
     `SELECT c.id, c.name, c.slug, COALESCE(array_agg(l.product_id ORDER BY l.product_id)
      FILTER (WHERE l.product_id IS NOT NULL), '{}') AS product_ids
-     FROM product_categories c LEFT JOIN product_category_links l ON l.category_id=c.id
+     FROM product_categories c LEFT JOIN (SELECT category_id,product_id FROM product_category_links UNION SELECT category_id,product_id::text FROM catalogue_product_categories) l ON l.category_id=c.id
      GROUP BY c.id ORDER BY c.name, c.id`,
   );
 

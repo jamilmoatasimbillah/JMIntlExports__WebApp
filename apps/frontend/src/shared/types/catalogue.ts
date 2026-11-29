@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+export const catalogueInputSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().max(10000),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  status: z.enum(["draft", "published", "archived"]),
+});
+export const skuInputSchema = z.object({
+  sku: z.string().trim().min(1).max(100),
+  label: z.string().trim().min(1).max(150),
+  price: z.string().min(1),
+  active: z.boolean(),
+});
+export const adjustmentSchema = z.object({
+  delta: z
+    .number()
+    .int()
+    .min(-2147483647)
+    .max(2147483647)
+    .refine((n) => n !== 0),
+  reason: z.string().trim().min(1).max(500),
+  requestId: z.uuid(),
+});
+export type CatalogueInput = z.infer<typeof catalogueInputSchema>;
+export type SkuInput = z.infer<typeof skuInputSchema>;
+export type CatalogueVariant = {
+  id: string;
+  product_id: string;
+  sku: string;
+  label: string;
+  price_minor: number;
+  active: boolean;
+  on_hand: number;
+  revision: string;
+  store_id: string | null;
+  remote_product_id: string | null;
+  remote_variant_id: string | null;
+  remote_quantity: number | null;
+  sync_state: "unlinked" | "pending" | "synced" | "review" | "uncertain";
+  sync_error: string | null;
+  order_review: boolean;
+  checked_at: string | null;
+};
+export type CatalogueProduct = CatalogueInput & {
+  id: string;
+  revision: string;
+  variants: CatalogueVariant[];
+  images: { id: string; is_primary: boolean; url: string }[];
+  categoryIds: string[];
+};
+export type InventoryMovement = {
+  id: string;
+  delta: number;
+  balance_after: number;
+  reason: string;
+  reference: string;
+  created_at: string;
+};

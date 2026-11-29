@@ -1,3 +1,7 @@
+# Current catalogue source
+
+The storefront now lists published PostgreSQL catalogue products and their active variants. Each card begins with a same-currency price range and requires a variant selection; exact price follows selection. Images use the application catalogue image endpoint. Public browsing does not depend on Hostinger. Stock/order confirmation still uses the mapped Hostinger SKU through server-only checks. See [catalogue and inventory operations](../admin/catalogue-inventory.md) for adoption, synchronization and reconciliation limits. Earlier provider-catalogue notes below describe the previous implementation.
+
 # Product catalog and quick checkout
 
 The home page (`/`) renders the live Hostinger public catalog for the configured custom sales channel on every request. Product pages are paginated in groups of 12. Prices use the store's default currency and each price's decimal precision. Product cards show the effective sale price, original price, variant selector when needed, and quantity. Catalog HTML descriptions are not injected into the page.

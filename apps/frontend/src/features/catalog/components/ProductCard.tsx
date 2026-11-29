@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import { Button } from "@/shared/ui/atoms/Button";
 import type { StorefrontProduct } from "@/shared/types/storefront";
+import { variantPriceRange } from "@/shared/utils/catalogue-price";
 import { formatPrice } from "@/shared/utils/storefront";
 import { ProductGallery } from "@/features/catalog/components/ProductGallery";
 import { useLogic } from "@/features/catalog/useLogic";
@@ -40,6 +41,7 @@ export function ProductCard({
     busy,
   } = useLogic(product, channelId, returnOrigin, currencyCode);
   const quantityError = form.formState.errors.quantity?.message;
+  const range = variantPriceRange(product.variants, currencyCode);
   const onSale =
     price && price.sale_amount !== null && price.sale_amount < price.amount;
 
@@ -62,6 +64,11 @@ export function ProductCard({
         )}
 
         <div className="mt-6 flex items-baseline gap-3" aria-live="polite">
+          {!price && range && (
+            <span className="text-2xl font-semibold text-[#244b3f]">
+              {range}
+            </span>
+          )}
           {price ? (
             <>
               <span className="text-3xl font-semibold text-[#244b3f]">
@@ -74,9 +81,9 @@ export function ProductCard({
               )}
               <span className="text-xs text-stone-500">per unit</span>
             </>
-          ) : (
+          ) : !range ? (
             <span className="text-sm text-stone-500">Price unavailable</span>
-          )}
+          ) : null}
         </div>
 
         <p className="mt-3 text-xs text-stone-500">
@@ -85,8 +92,12 @@ export function ProductCard({
         <p role="status" className="mt-3 text-sm font-medium text-[#244b3f]">
           {availabilityText}
         </p>
-        {!available && (
-          <button type="button" onClick={retryAvailability} className="mt-2 self-start text-sm underline">
+        {!available && !!form.watch("variantId") && (
+          <button
+            type="button"
+            onClick={retryAvailability}
+            className="mt-2 self-start text-sm underline"
+          >
             Check availability again
           </button>
         )}
@@ -97,7 +108,7 @@ export function ProductCard({
               Quick checkout for {product.title}
             </legend>
 
-            {variants.length > 1 && (
+            {variants.length > 0 && (
               <div>
                 <label
                   htmlFor={`${id}-variant`}
@@ -110,8 +121,13 @@ export function ProductCard({
                   {...form.register("variantId")}
                   className="w-full rounded-xl border border-stone-300 bg-white p-3"
                 >
+                  <option value="">Choose a variant</option>
                   {variants.map((variant) => (
-                    <option key={variant.id} value={variant.id}>
+                    <option
+                      key={variant.id}
+                      value={variant.id}
+                      disabled={!variant.is_available}
+                    >
                       {variant.title}
                       {!variant.is_available ? " — unavailable" : ""}
                     </option>

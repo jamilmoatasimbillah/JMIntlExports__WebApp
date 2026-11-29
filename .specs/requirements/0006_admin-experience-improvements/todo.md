@@ -42,10 +42,10 @@
 
 ## Independent catalogue extension — active
 
-- [ ] Add local catalogue/SKU/image/inventory/mapping/reconciliation schema and data services.
-- [ ] Add validated provider order reads and explicit link/adopt/create/sync operations with safe review states.
-- [ ] Switch admin list/create/detail to local records and expose inventory adjustments and synchronization.
-- [ ] Switch storefront to local catalogue, price ranges and explicit local variant selection.
-- [ ] Resolve local checkout IDs server-side and enforce local/remote eligibility and stock.
-- [ ] Verify isolated CRUD, ledger, mapping, sync/order replay, image access and checkout contracts.
+- [x] Add local catalogue/SKU/image/inventory/mapping/reconciliation schema and data services.
+- [x] Add validated provider order reads and explicit link/adopt/create/sync operations with safe review states.
+- [x] Switch admin list/create/detail to local records and expose inventory adjustments and synchronization.
+- [x] Switch storefront to local catalogue, price ranges and explicit local variant selection.
+- [x] Resolve local checkout IDs server-side and enforce local/remote eligibility and stock.
+- [x] Verify isolated CRUD, ledger, mapping, sync/order replay, image access and checkout contracts.
 - [ ] Update operating guidance, run required checks and commit checkpoints.

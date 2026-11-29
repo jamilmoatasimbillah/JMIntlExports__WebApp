@@ -5,7 +5,7 @@ import axios, { AxiosHeaders } from "axios";
 
 import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
 import { withStockLock } from "@/shared/database/stock";
-import { checkAvailability } from "@/shared/services/stock-availability";
+import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import { listDraftSummaries, getDraft } from "@/shared/database/drafts";
 
 // This suite owns only the named, explicitly opted-in disposable database.

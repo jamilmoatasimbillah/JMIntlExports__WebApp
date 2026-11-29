@@ -19,6 +19,7 @@ export const variantSchema = z.object({
   is_available: z.boolean(),
   manage_inventory: z.boolean(),
   inventory_quantity: z.number().int().nullable(),
+  max_order_quantity: z.number().int().min(1).max(10000).optional(),
   prices: z.array(priceSchema),
 });
 

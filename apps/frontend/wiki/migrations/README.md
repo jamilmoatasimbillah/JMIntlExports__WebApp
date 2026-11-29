@@ -73,3 +73,7 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 ### ISSU-6 stock migration
 
 `0004_variant_stock_snapshots.sql` adds synchronized variant stock snapshots, bounded public API rate counters, and durable checkout creation receipts. Apply it through the existing migration manager before deploying the stock-aware checkout code. It does not alter provider stock or migrate existing products into a new inventory authority. New observations populate snapshots on demand. Keep checkout receipts while attempts may still be retried; review retention operationally rather than deleting uncertain receipts automatically.
+
+### Independent catalogue migration
+
+`0005_independent_catalogue_inventory.sql` adds independent products, packaged SKUs, local images/category links, immutable inventory movements, permanent external mappings, provisioning receipts, order-line baselines and review records. It neither imports nor mutates live Hostinger data. Adopt existing items explicitly using the admin Hostinger SKUs page; new local products start private. Apply before deploying this revision and retain earlier migrations unchanged.

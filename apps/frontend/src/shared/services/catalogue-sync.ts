@@ -1,0 +1,666 @@
+import "server-only";
+
+import { randomUUID, createHash } from "node:crypto";
+import type { PoolClient } from "pg";
+
+import { getPostgresPool } from "@/shared/database/postgres";
+import {
+  catalogueProduct,
+  postInventoryMovement,
+  variantRow,
+} from "@/shared/database/catalogue";
+import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
+import {
+  getCommerceOrdersApi,
+  type ProviderOrder,
+} from "@/shared/api/commerce-orders.api";
+import { AdminError } from "@/shared/utils/admin-error";
+import type { CatalogueVariant } from "@/shared/types/catalogue";
+
+export const catalogueSyncDependencies = {
+  catalogue: getAdminCatalogueApi,
+  orders: getCommerceOrdersApi,
+};
+export function configuredStore() {
+  const storeId = process.env.HOSTINGER_STORE_ID?.trim();
+  if (!storeId)
+    throw new AdminError(
+      "Configure the Hostinger store before linking or ordering a SKU.",
+    );
+  return storeId;
+}
+
+export async function withCatalogueStoreLock<T>(
+  work: (client: PoolClient, storeId: string) => Promise<T>,
+) {
+  const storeId = configuredStore();
+  const client = await getPostgresPool().connect();
+  let locked = false;
+  try {
+    locked = (
+      await client.query<{ locked: boolean }>(
+        "SELECT pg_try_advisory_lock(hashtextextended($1,66)) AS locked",
+        [storeId],
+      )
+    ).rows[0].locked;
+    if (!locked)
+      throw new AdminError("The store is synchronizing. Retry shortly.");
+    return await work(client, storeId);
+  } finally {
+    try {
+      if (locked)
+        await client.query(
+          "SELECT pg_advisory_unlock(hashtextextended($1,66))",
+          [storeId],
+        );
+      client.release();
+    } catch {
+      client.release(true);
+    }
+  }
+}
+
+function lineSignature(
+  order: ProviderOrder,
+  line: ProviderOrder["items"][number],
+) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        order.id,
+        order.status,
+        order.payment_status,
+        order.currency_code,
+        order.refunded_total,
+        line.id,
+        line.quantity,
+        line.unit_price,
+        line.returned_quantity,
+      ]),
+    )
+    .digest("hex");
+}
+
+function orderNeedsReview(order: ProviderOrder, returned: number) {
+  return (
+    order.payment_status !== "captured" ||
+    /cancel|refund/i.test(order.status) ||
+    order.refunded_total > 0 ||
+    returned > 0
+  );
+}
+
+export async function reconcileCatalogueOrders(
+  client: PoolClient,
+  storeId: string,
+  orders: ProviderOrder[],
+) {
+  // Fetch/validate the complete bounded provider response before starting this transaction.
+  await client.query("BEGIN");
+  try {
+    const variants = (
+      await client.query<CatalogueVariant>(
+        "SELECT * FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id IS NOT NULL ORDER BY id FOR UPDATE",
+        [storeId],
+      )
+    ).rows;
+    for (const initial of variants) {
+      for (const order of orders)
+        for (const line of order.items.filter(
+          (item) => item.variant_id === initial.remote_variant_id,
+        )) {
+          const previous = (
+            await client.query(
+              "SELECT * FROM catalogue_order_lines WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
+              [storeId, order.id, line.id],
+            )
+          ).rows[0];
+          const currency = (
+            await client.query(
+              "SELECT currency FROM catalogue_products WHERE id=$1",
+              [initial.product_id],
+            )
+          ).rows[0].currency;
+          let review =
+            orderNeedsReview(order, line.returned_quantity) ||
+            order.currency_code.toUpperCase() !== currency;
+          if (
+            previous &&
+            (previous.quantity !== line.quantity ||
+              Number(previous.unit_price) !== line.unit_price ||
+              previous.currency !== order.currency_code.toUpperCase())
+          )
+            review = true;
+          if (previous?.review_signature === lineSignature(order, line))
+            review = false;
+          if (
+            !previous &&
+            !review &&
+            line.unit_price !== Number(initial.price_minor)
+          )
+            review = true;
+          const current = (
+            await client.query<CatalogueVariant>(
+              "SELECT * FROM catalogue_variants WHERE id=$1",
+              [initial.id],
+            )
+          ).rows[0];
+          const shouldApply =
+            !review && !previous?.baseline && !previous?.applied;
+          if (shouldApply && current.on_hand < line.quantity) review = true;
+          if (shouldApply && !review) {
+            await postInventoryMovement(
+              client,
+              current,
+              -line.quantity,
+              `Verified sale ${order.id}`,
+              `sale:${storeId}:${order.id}:${line.id}`,
+              null,
+            );
+            // A known sale reduces the last confirmed remote baseline; it never raises it.
+            await client.query(
+              "UPDATE catalogue_variants SET remote_quantity=GREATEST(0,remote_quantity-$2) WHERE id=$1",
+              [current.id, line.quantity],
+            );
+          }
+          await client.query(
+            `INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,applied,needs_review)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          ON CONFLICT(store_id,order_id,line_id) DO UPDATE SET payment_status=$8,order_status=$9,applied=catalogue_order_lines.applied OR $10,needs_review=$11`,
+            [
+              storeId,
+              order.id,
+              line.id,
+              initial.id,
+              line.quantity,
+              line.unit_price,
+              order.currency_code.toUpperCase(),
+              order.payment_status,
+              order.status,
+              shouldApply && !review,
+              review,
+            ],
+          );
+        }
+      const known = (
+        await client.query<{
+          order_id: string;
+          line_id: string;
+          review_signature: string | null;
+        }>(
+          "SELECT order_id,line_id,review_signature FROM catalogue_order_lines WHERE variant_id=$1",
+          [initial.id],
+        )
+      ).rows;
+      const observed = new Set(
+        orders.flatMap((order) =>
+          order.items
+            .filter((line) => line.variant_id === initial.remote_variant_id)
+            .map((line) => `${order.id}:${line.id}`),
+        ),
+      );
+      for (const line of known)
+        if (
+          !observed.has(`${line.order_id}:${line.line_id}`) &&
+          line.review_signature !== `missing:${line.order_id}:${line.line_id}`
+        )
+          await client.query(
+            "UPDATE catalogue_order_lines SET needs_review=true WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
+            [storeId, line.order_id, line.line_id],
+          );
+      await client.query(
+        "UPDATE catalogue_variants SET order_review=EXISTS(SELECT 1 FROM catalogue_order_lines WHERE variant_id=$1 AND needs_review) WHERE id=$1",
+        [initial.id],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+}
+
+export async function pollCatalogueOrders(client: PoolClient, storeId: string) {
+  const mapped = (
+    await client.query(
+      "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id IS NOT NULL LIMIT 1",
+      [storeId],
+    )
+  ).rowCount;
+  if (mapped)
+    await reconcileCatalogueOrders(
+      client,
+      storeId,
+      await catalogueSyncDependencies.orders().all(),
+    );
+}
+
+export async function linkCatalogueVariant(
+  id: string,
+  expected: string,
+  remoteProductId: string,
+  remoteVariantId: string,
+  actor: string,
+) {
+  return withCatalogueStoreLock(async (client, storeId) => {
+    const api = catalogueSyncDependencies.catalogue();
+    const remote = await api.product(remoteProductId);
+    const item = remote.variants.find(
+      (variant) => variant.id === remoteVariantId,
+    );
+    if (
+      remote.type !== "physical" ||
+      remote.variants.length !== 1 ||
+      !item ||
+      !item.manage_inventory ||
+      item.inventory_quantity === null ||
+      item.inventory_quantity < 0
+    )
+      throw new AdminError(
+        "Link a physical Hostinger product with one tracked, known-stock variant.",
+      );
+    const orders = await catalogueSyncDependencies.orders().all();
+    await client.query("BEGIN");
+    try {
+      const local = (
+        await client.query<CatalogueVariant>(
+          "SELECT * FROM catalogue_variants WHERE id=$1 FOR UPDATE",
+          [id],
+        )
+      ).rows[0];
+      if (!local || local.revision !== expected)
+        throw new AdminError("SKU changed. Reload before linking.");
+      if (local.remote_variant_id)
+        throw new AdminError(
+          "This SKU is already mapped; use synchronization instead of replacing its baseline.",
+        );
+      if (local.on_hand !== 0 && local.on_hand !== item.inventory_quantity)
+        throw new AdminError(
+          "Existing stock differs. Reconcile the local inventory before adopting this Hostinger balance.",
+        );
+      if (local.on_hand === 0 && item.inventory_quantity > 0)
+        await postInventoryMovement(
+          client,
+          local,
+          item.inventory_quantity,
+          "Adopt verified Hostinger stock baseline",
+          `baseline:${id}`,
+          actor,
+        );
+      await client.query(
+        "UPDATE catalogue_variants SET store_id=$2,remote_product_id=$3,remote_variant_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,checked_at=now() WHERE id=$1",
+        [
+          id,
+          storeId,
+          remoteProductId,
+          remoteVariantId,
+          item.inventory_quantity,
+          randomUUID(),
+        ],
+      );
+      for (const order of orders)
+        for (const line of order.items.filter(
+          (value) => value.variant_id === remoteVariantId,
+        ))
+          await client.query(
+            "INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,baseline,needs_review) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10)",
+            [
+              storeId,
+              order.id,
+              line.id,
+              id,
+              line.quantity,
+              line.unit_price,
+              order.currency_code.toUpperCase(),
+              order.payment_status,
+              order.status,
+              orderNeedsReview(order, line.returned_quantity),
+            ],
+          );
+      await client.query(
+        "UPDATE catalogue_variants SET order_review=EXISTS(SELECT 1 FROM catalogue_order_lines WHERE variant_id=$1 AND needs_review) WHERE id=$1",
+        [id],
+      );
+      await client.query("COMMIT");
+      return catalogueProduct(local.product_id, client);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    }
+  });
+}
+
+export async function syncCatalogueVariant(id: string, expected: string) {
+  return withCatalogueStoreLock(async (client, storeId) => {
+    await pollCatalogueOrders(client, storeId);
+    const local = variantRow(
+      (
+        await client.query<CatalogueVariant>(
+          "SELECT * FROM catalogue_variants WHERE id=$1",
+          [id],
+        )
+      ).rows[0] ??
+        (() => {
+          throw new AdminError("SKU not found.");
+        })(),
+    );
+    if (local.revision !== expected)
+      throw new AdminError(
+        "Inventory changed during reconciliation. Reload before synchronizing.",
+      );
+    if (
+      !local.remote_product_id ||
+      !local.remote_variant_id ||
+      local.store_id !== storeId
+    )
+      throw new AdminError("Link or create the Hostinger SKU first.");
+    if (local.order_review || local.sync_state === "uncertain")
+      throw new AdminError(
+        "This SKU needs order or uncertain-write review before synchronization.",
+      );
+    const product = await catalogueProduct(local.product_id, client);
+    const api = catalogueSyncDependencies.catalogue();
+    const remote = await api.product(local.remote_product_id);
+    const current = remote.variants.find(
+      (item) => item.id === local.remote_variant_id,
+    );
+    if (
+      remote.type !== "physical" ||
+      !current ||
+      !current.manage_inventory ||
+      current.inventory_quantity !== local.remote_quantity
+    ) {
+      await client.query(
+        "UPDATE catalogue_variants SET sync_state='review',sync_error='Remote stock differs from the reconciled baseline.' WHERE id=$1",
+        [id],
+      );
+      throw new AdminError(
+        "Remote stock differs. Reconcile sales and review the quantities before syncing; no quantity was overwritten.",
+      );
+    }
+    const prices = current.prices.map((price) => ({
+      currency: price.currency_code.toLowerCase(),
+      amount:
+        price.currency_code.toUpperCase() === product.currency
+          ? local.price_minor
+          : price.amount,
+      sale_amount:
+        price.currency_code.toUpperCase() === product.currency
+          ? null
+          : price.sale_amount,
+    }));
+    if (
+      !prices.some((price) => price.currency.toUpperCase() === product.currency)
+    )
+      throw new AdminError(
+        "The Hostinger SKU has no price in the catalogue currency.",
+      );
+    await client.query(
+      "UPDATE catalogue_variants SET sync_state='uncertain',sync_error='Synchronization has started; reload to review its outcome.' WHERE id=$1",
+      [id],
+    );
+    try {
+      await api.updateVariant(remote.id, {
+        variant_id: current.id,
+        sku: local.sku,
+        inventory_quantity: local.on_hand,
+        manage_inventory: true,
+        prices,
+      });
+      const confirmed = (await api.product(remote.id)).variants.find(
+        (item) => item.id === current.id,
+      );
+      const confirmedPrice = confirmed?.prices.find(
+        (price) => price.currency_code.toUpperCase() === product.currency,
+      );
+      if (
+        !confirmed ||
+        !confirmed.manage_inventory ||
+        confirmed.sku !== local.sku ||
+        confirmed.inventory_quantity !== local.on_hand ||
+        (confirmedPrice?.sale_amount ?? confirmedPrice?.amount) !==
+          local.price_minor
+      )
+        throw new Error("Synchronization could not be verified.");
+      await api.update(remote.id, {
+        name: `${product.name} · ${local.label}`,
+        description: product.description,
+        status:
+          product.status === "published" && local.active
+            ? "published"
+            : "draft",
+      });
+      const updated = await client.query(
+        "UPDATE catalogue_variants SET remote_quantity=$2,sync_state='synced',sync_error=NULL,checked_at=now() WHERE id=$1 AND revision=$3",
+        [id, local.on_hand, local.revision],
+      );
+      if (!updated.rowCount) {
+        await client.query(
+          "UPDATE catalogue_variants SET sync_state='review',sync_error='Local SKU changed during synchronization.' WHERE id=$1",
+          [id],
+        );
+        throw new AdminError(
+          "SKU changed during synchronization. Review both quantities before another write.",
+        );
+      }
+    } catch (error) {
+      if (error instanceof AdminError) throw error;
+      throw new AdminError(
+        "Hostinger synchronization could not be confirmed. Review current values before another stock write.",
+      );
+    }
+    return catalogueProduct(local.product_id, client);
+  });
+}
+
+export async function createCatalogueRemoteSku(id: string, expected: string) {
+  return withCatalogueStoreLock(async (client) => {
+    const local = variantRow(
+      (
+        await client.query<CatalogueVariant>(
+          "SELECT * FROM catalogue_variants WHERE id=$1",
+          [id],
+        )
+      ).rows[0] ??
+        (() => {
+          throw new AdminError("SKU not found.");
+        })(),
+    );
+    if (local.revision !== expected || local.remote_variant_id)
+      throw new AdminError(
+        "SKU changed or already mapped. Reload before continuing.",
+      );
+    const product = await catalogueProduct(local.product_id, client);
+    const api = catalogueSyncDependencies.catalogue();
+    const receipt = (
+      await client.query(
+        "SELECT * FROM catalogue_provisioning WHERE variant_id=$1",
+        [id],
+      )
+    ).rows[0];
+    let remoteId: string = receipt?.remote_product_id;
+    if (receipt && !remoteId)
+      throw new AdminError(
+        "An earlier creation may have reached Hostinger. Review and link the existing record; do not create another copy.",
+      );
+    if (!receipt) {
+      await client.query(
+        "INSERT INTO catalogue_provisioning(variant_id,state) VALUES($1,'pending')",
+        [id],
+      );
+      try {
+        remoteId = await api.create({
+          name: `${product.name} · ${local.label}`,
+          description: product.description,
+          price: local.price_minor,
+          currency: product.currency.toLowerCase(),
+        });
+        await client.query(
+          "UPDATE catalogue_provisioning SET state='complete',remote_product_id=$2 WHERE variant_id=$1",
+          [id, remoteId],
+        );
+      } catch {
+        await client.query(
+          "UPDATE catalogue_provisioning SET state='uncertain' WHERE variant_id=$1",
+          [id],
+        );
+        throw new AdminError(
+          "SKU creation could not be confirmed. Review Hostinger and link its record before another creation.",
+        );
+      }
+    }
+    // Creation publishes immediately; disable the new external item until its tracked stock is initialized.
+    await api.update(remoteId, {
+      name: `${product.name} · ${local.label}`,
+      status: "draft",
+    });
+    const remote = await api.product(remoteId);
+    if (remote.variants.length !== 1)
+      throw new AdminError(
+        "Review the created product: expected one checkout variant.",
+      );
+    const variant = remote.variants[0];
+    if (!variant.manage_inventory)
+      await api.updateVariant(remoteId, {
+        variant_id: variant.id,
+        sku: local.sku,
+        inventory_quantity: 0,
+        manage_inventory: true,
+        prices: variant.prices.map((price) => ({
+          currency: price.currency_code,
+          amount: price.amount,
+          sale_amount: price.sale_amount,
+        })),
+      });
+    // Persist the creation ID above; a failure here can be resumed without another creation.
+    const confirmed = (await api.product(remoteId)).variants[0];
+    if (
+      !confirmed?.manage_inventory ||
+      confirmed.inventory_quantity === null ||
+      confirmed.inventory_quantity < 0
+    )
+      throw new AdminError("Created SKU stock setup needs review.");
+    const storeId = configuredStore();
+    const mapped = await client.query(
+      "UPDATE catalogue_variants SET store_id=$2,remote_product_id=$3,remote_variant_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6 WHERE id=$1 AND revision=$7",
+      [
+        id,
+        storeId,
+        remoteId,
+        confirmed.id,
+        confirmed.inventory_quantity,
+        randomUUID(),
+        expected,
+      ],
+    );
+    if (!mapped.rowCount) throw new AdminError("Local SKU changed during setup. The known Hostinger creation is retained; reload before continuing.");
+    return catalogueProduct(local.product_id, client);
+  });
+}
+
+export async function reviewCatalogueVariant(
+  id: string,
+  expected: string,
+  reason: string,
+  actor: string,
+) {
+  return withCatalogueStoreLock(async (client, storeId) => {
+    const orders = await catalogueSyncDependencies.orders().all();
+    await reconcileCatalogueOrders(client, storeId, orders);
+    const local = (
+      await client.query<CatalogueVariant>(
+        "SELECT * FROM catalogue_variants WHERE id=$1",
+        [id],
+      )
+    ).rows[0];
+    if (
+      !local ||
+      local.revision !== expected ||
+      local.store_id !== storeId ||
+      !local.remote_product_id ||
+      !local.remote_variant_id
+    )
+      throw new AdminError("SKU changed. Reload before accepting a review.");
+    const remote = await catalogueSyncDependencies
+      .catalogue()
+      .product(local.remote_product_id);
+    const variant = remote.variants.find(
+      (value) => value.id === local.remote_variant_id,
+    );
+    if (
+      !variant?.manage_inventory ||
+      variant.inventory_quantity !== local.on_hand
+    )
+      throw new AdminError(
+        "Local and tracked remote quantities must agree first. Record a reasoned local adjustment if stock disposition requires it.",
+      );
+    for (const order of orders) {
+      if (
+        order.items.some(
+          (line) => line.variant_id === local.remote_variant_id,
+        ) &&
+        order.payment_status !== "captured" &&
+        !/cancel|refund|fail/i.test(`${order.status} ${order.payment_status}`)
+      )
+        throw new AdminError(
+          "An unpaid or pending order still needs resolution in Hostinger.",
+        );
+    }
+    await client.query("BEGIN");
+    try {
+      const locked = (
+        await client.query<CatalogueVariant>(
+          "SELECT * FROM catalogue_variants WHERE id=$1 FOR UPDATE",
+          [id],
+        )
+      ).rows[0];
+      if (locked.revision !== expected)
+        throw new AdminError("Inventory changed during review.");
+      for (const order of orders)
+        for (const line of order.items.filter(
+          (value) => value.variant_id === local.remote_variant_id,
+        ))
+          await client.query(
+            "UPDATE catalogue_order_lines SET review_signature=$4,needs_review=false,baseline=baseline OR NOT applied WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
+            [storeId, order.id, line.id, lineSignature(order, line)],
+          );
+      const recorded = (
+        await client.query<{ order_id: string; line_id: string }>(
+          "SELECT order_id,line_id FROM catalogue_order_lines WHERE variant_id=$1",
+          [id],
+        )
+      ).rows;
+      const seen = new Set(
+        orders.flatMap((order) =>
+          order.items
+            .filter((line) => line.variant_id === local.remote_variant_id)
+            .map((line) => `${order.id}:${line.id}`),
+        ),
+      );
+      for (const line of recorded)
+        if (!seen.has(`${line.order_id}:${line.line_id}`))
+          await client.query(
+            "UPDATE catalogue_order_lines SET needs_review=false,baseline=true,review_signature=$4 WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
+            [
+              storeId,
+              line.order_id,
+              line.line_id,
+              `missing:${line.order_id}:${line.line_id}`,
+            ],
+          );
+      await client.query(
+        "INSERT INTO catalogue_sync_reviews(id,variant_id,actor_id,reason,remote_quantity) VALUES($1,$2,$3,$4,$5)",
+        [randomUUID(), id, actor, reason, variant.inventory_quantity],
+      );
+      await client.query(
+        "UPDATE catalogue_variants SET remote_quantity=$2,order_review=false,sync_state='pending',sync_error=NULL,revision=$3 WHERE id=$1",
+        [id, variant.inventory_quantity, randomUUID()],
+      );
+      await client.query("COMMIT");
+      return catalogueProduct(local.product_id, client);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    }
+  });
+}
