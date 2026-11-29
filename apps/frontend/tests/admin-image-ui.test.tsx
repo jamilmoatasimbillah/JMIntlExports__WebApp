@@ -29,7 +29,7 @@ test("image selection separates queued files from saved gallery and exposes capa
   );
   assert.match(html, /type="file"/);
   assert.match(html, /multiple=""/);
-  assert.match(html, /2 of 10 draft image slots available/);
+  assert.match(html, /2 of 10 image slots available/);
   assert.match(html, /Review selection/);
   assert.match(html, /Clear selection/);
   assert.match(html, /front\.png/);

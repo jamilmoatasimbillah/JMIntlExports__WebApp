@@ -57,7 +57,7 @@ export function LocalCatalogueEditor({
             ? `${product.status} · local catalogue`
             : "Private local draft"
         }
-        subtitle="PostgreSQL owns this product, its images and packaged variants. Hostinger records are linked separately for stock and checkout."
+        subtitle="Manage your product details, images and packaged variants here. Link each SKU to Hostinger for stock confirmation and checkout."
         actions={
           product && (
             <Button
@@ -85,7 +85,7 @@ export function LocalCatalogueEditor({
           <form onSubmit={logic.save} noValidate>
             <EditorSection
               title="Catalogue details"
-              description="Saving these details does not require a Hostinger connection."
+              description="Maintain your product listing independently of its checkout SKUs."
               footer={
                 <>
                   <span className="text-xs text-stone-400">
@@ -282,7 +282,7 @@ export function LocalCatalogueEditor({
           )}
         </div>
         <aside className="min-w-0 space-y-6">
-          <EditorSection title="Product ownership">
+          <EditorSection title="Catalogue overview">
             <p className="text-xs leading-6 text-stone-500">
               Product details, images, categories, SKUs and inventory movements
               live in PostgreSQL. Each SKU links to a physical Hostinger product

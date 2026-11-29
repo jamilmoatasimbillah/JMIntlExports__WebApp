@@ -70,7 +70,10 @@ test(
           sku: "RAISIN-200",
           manage_inventory: true,
           inventory_quantity: 10,
-          prices: [{ currency_code: "inr", amount: 100, sale_amount: null }],
+          prices: [
+            { currency_code: "inr", amount: 100, sale_amount: null },
+            { currency_code: "usd", amount: 300, sale_amount: 250 },
+          ],
         },
       ],
     };
@@ -349,6 +352,27 @@ test(
         "historical sales are included in the baseline, not deducted twice",
       );
       p = await syncCatalogueVariant(p.variants[0].id, p.variants[0].revision);
+      assert.deepEqual(
+        remote.variants[0].prices.find(
+          (price) => price.currency_code === "usd",
+        ),
+        { currency_code: "usd", amount: 300, sale_amount: 250 },
+      );
+      await assert.rejects(
+        linkCatalogueVariant(
+          p.variants[1].id,
+          p.variants[1].revision,
+          remote.id,
+          remote.variants[0].id,
+          actor,
+        ),
+        /duplicate key/,
+      );
+      assert.equal(
+        (await catalogueProduct(p.id)).variants[1].on_hand,
+        0,
+        "a duplicate mapping rolls back its proposed baseline movement",
+      );
       const id = p.variants[0].id;
       orders.push(order("new", 2));
       remote.variants[0].inventory_quantity = 8;
@@ -529,6 +553,17 @@ test(
       await assert.rejects(
         pool.query("DELETE FROM inventory_movements WHERE variant_id=$1", [id]),
         /immutable/,
+      );
+      const history = await catalogueMovements(id);
+      const sequence = (
+        await pool.query<{ id: string }>(
+          "SELECT id FROM inventory_movements WHERE variant_id=$1 ORDER BY posting_sequence DESC LIMIT 50",
+          [id],
+        )
+      ).rows.map((row) => row.id);
+      assert.deepEqual(
+        history.map((row) => row.id),
+        sequence,
       );
       p = await manageCatalogueImage(p.id, image.id, "remove");
       assert.equal(p.images.length, 0);

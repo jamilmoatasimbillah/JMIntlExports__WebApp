@@ -1,56 +1,57 @@
-# ISSU-6: Admin experience improvements
+# ISSU-6: Independent catalogue, inventory and admin experience
 
-## Outcome
+## Current outcome
 
-Make the existing JM International Exports administration area easier to navigate, scan, compare, and update. Replace oversized record cards with consistent operational tables, separate live catalogue work from private drafts and publication recovery, and organize editors around clearly scoped saves. Also persist variant stock availability in the existing application backend and enforce a fresh server-side availability check before opening checkout.
+The application owns its catalogue and packaged SKU inventory in PostgreSQL. Hostinger holds mapped physical SKU records, their checkout prices/quantities, and hosted checkout/orders. The admin area supports independent products, variants, image galleries, reasoned inventory adjustments, movement history, and explicit provider adoption/linking/provisioning/synchronization.
 
-Status: Implemented across the stock, admin table, and product form/image checkpoints. Automated checks and isolated database tests passed; final image-picker browser verification, 200% zoom, and assistive-technology coverage remain unverified. Production release is separate.
+The storefront keeps its existing visual design for now. It lists published local products and their active variants, shows a same-currency price range, requires an explicit variant choice, then resolves the local SKU to its trusted external checkout variant on the server. Current stock and price must agree before checkout starts.
 
-## Existing application
+Status: Implemented with local automated, isolated PostgreSQL/provider-fixture, and browser verification. Live deployment, real-store synchronization and atomic provider last-unit enforcement are separate/unverified. See progress.md for actual checks and limits.
 
-ISSU-5 delivered application-owned admin login, protected routes, product search/status filtering/pagination, private local drafts, explicit publication, picture recovery, product editing, variant prices/stock, and flat categories. Current product and category lists render individual cards; variant details can make product rows arbitrarily tall. Private drafts are rendered above the live list from an unpaginated database query. List filters are held in component state.
+## Scope and ownership
 
-These findings come from repository source inspection, not a running-screen or usability audit. No screenshots, live catalogue reads, or production mutations were performed for this plan.
+| Information | Owner |
+| --- | --- |
+| Catalogue product identity, description, currency, publication, categories and ordered images | PostgreSQL |
+| Packaged variant label, unique SKU, intended price and local sellable-unit balance | PostgreSQL |
+| Receipts, adjustments, verified sale deductions, movement and review audit | PostgreSQL |
+| External physical product/checkout-variant mapping and synchronization state | PostgreSQL |
+| Quantity and price actually offered through hosted checkout | Hostinger, explicitly synchronized and verified |
+| Hosted checkout, payment and provider order state | Hostinger, reconciled through authenticated reads |
 
-## Scope
+R37–R44 in requirements.md supersede earlier Hostinger-master catalogue/inventory requirements. R35–R36's professional form and image flow remain, with application-owned image editing separate from legacy provider-image constraints. All issue tracking remains in this repository's `.specs/`.
 
-- A consistent admin shell with clear Products and Categories navigation, account controls, and responsive behavior.
-- Separate Catalogue and Drafts & publication follow-up views within `/admin/products`.
-- Compact product, draft, category, and read-only variant tables with appropriate columns, scoped counts, and recoverable states.
-- Search/filter/pagination state that survives detail navigation and browser Back.
-- Focused product, draft, category, pricing/stock, and picture workflows using existing management operations. Product forms use consistent main/supporting columns and section actions; image selection, review, upload, and saved galleries are distinct stages.
-- Keyboard access, usable narrow-screen layouts, field-level validation, and explicit pending/saved/conflict feedback.
-- PostgreSQL stock snapshots, a stock-availability API, and a server-mediated checkout entry point that rejects unavailable or insufficient stock.
+## Operator journeys
 
-## Ownership and compatibility
+1. Create a private local product without a Hostinger connection, select its currency, and add packaged variants with unique SKUs and exact prices.
+2. Select/review/save catalogue images, choose the main image and assign local categories. Draft/archived image bytes remain private; published catalogue images are served by the application.
+3. Post stock receipts or corrections with signed units, a reason and a durable reference. Read the most recent 50 immutable movements for a SKU. Correct history with a new movement.
+4. Link a tracked existing physical SKU, adopt an external product into a private local product, or create a dedicated physical Hostinger item for a local SKU. Each packaged variant maps to one configured-store product and checkout variant.
+5. Reconcile orders, compare the confirmed remote baseline, synchronize intended price/stock/visibility, and verify the result. Drift, unresolved orders and ambiguous writes prevent ordering. Recorded manual reviews require aligned quantities and a reason.
+6. Publish the local catalogue product. Unsynchronized/unlinked/inactive/zero-stock variants remain unavailable. A shopper must choose a local variant and quantity; the server checks both systems before hosted checkout.
 
-Keep Hostinger authoritative for live products, prices, and stock. PostgreSQL owns admin identities/sessions, local categories/memberships, drafts, and publication receipts, and now persists synchronized stock snapshots keyed by store and variant. These snapshots support display, diagnostics, and availability responses; they are not a separately editable stock ledger. Reuse existing server-only BaseApi providers, session checks, origin protection, currency conversion, revision checks, and publication recovery. Local private drafts and Hostinger products with status `draft` remain different entities.
+## Compatibility and migration
 
-Preserve existing routes, public catalogue browsing and hosted payment flow, picture limits, applied migrations, infrastructure, and the single admin role. Move storefront checkout initiation behind this application's server validation. Extend the existing Next.js server and PostgreSQL database; do not introduce a separate backend service. Do not add table dependencies unless existing tools demonstrably cannot meet the requirements.
+Migrations `0005_independent_catalogue_inventory.sql` and `0006_inventory_posting_sequence.sql` add local catalogue/inventory/mapping/reconciliation tables and immutable-movement protection. Keep earlier applied migrations unchanged. Existing Hostinger products, old drafts/publication receipts and infrastructure are preserved; no live data is automatically imported, published or changed. Adoption is explicit. Existing native multi-variant provider products need a deliberate migration plan; this revision uses dedicated physical products per packaged SKU.
 
-## Proposed operator journeys
+Keep existing opaque HttpOnly sessions, server authorization/origin checks, BaseApi providers, upload validation, exact currency arithmetic, checkout receipts and trusted return URLs. Extend the existing Next.js server and PostgreSQL database; no separate backend service is added. Reuse shared table/UI conventions, React state/Context, react-hook-form and Zod.
 
-1. Find a live product by name/SKU and status, compare prices and stock, open its editor, then return to the same filtered page.
-2. Switch to Drafts & publication follow-up, distinguish private work from already-live products needing picture review, and open the existing draft/recovery route.
-3. Compare a product's variants in a table and open one variant's validated price/stock form. Save through the existing server operation and show refreshed values.
-4. Find a category, edit its name/slug or confirm deletion, and retain the list context. Clearly identify membership counts as local assignment links.
-5. Save product details, category assignments, and pictures independently with visible outcomes. Publish only from the draft workflow after explicit confirmation.
-6. See stock availability for the selected option; out-of-stock options cannot start checkout. On Buy now, the server verifies current public visibility, purchasability, and variant quantity before requesting the existing hosted checkout.
+## Inventory and integration boundaries
 
-## Stock enforcement follow-up
+Each packaged SKU has independent whole-unit inventory. The first workflow's balance represents sellable packaged units, not shared bulk weight, warehouse locations, batch/expiry stock, shipment accounting or a reservation ledger. Those require explicit business rules. Price is positive per SKU, with one catalogue currency fixed after variants are added.
 
-The user reports that all published products currently accept orders regardless of stock. Source inspection shows client-side checks for tracked inventory, but untracked variants are allowed up to 10,000 units, and quick checkout is called directly by the browser. No local stock persistence or application-server checkout gate exists. The live root cause remains unverified; check actual tracking flags and provider responses before claiming a confirmed diagnosis.
+Authenticated provider order polling records a baseline of historical lines and posts later captured sales once. Pending/unpaid, changed, missing, inconsistent or refunded lines require review. Refunds never automatically restock physical goods. No local stock change is inferred from a browser checkout return.
 
-Persist stock per variant, not only per product, because options can have different quantities. Refresh from the owning provider on availability requests, after confirmed admin stock updates, and immediately before checkout. Zero tracked quantity blocks ordering. For physical goods in this issue, untracked or unknown quantity requires operator review and cannot start the application checkout; this intentionally tightens the existing unlimited-untracked behavior. Existing digital-product policy remains unchanged. Do not initialize unknown quantities to zero or to an invented positive amount.
+Reconciliation is request-driven before synchronization and eligible checkout availability, plus an admin action. Reads are bounded to 20 list pages/200 orders and four concurrent detail reads. Incomplete, unstable, over-limit or failed reads block confirmation. Larger histories require a verified incremental/event integration. Customer addresses/emails are not retained in inventory tables.
 
-A fresh preflight check is not an atomic reservation. Verify how hosted checkout enforces inventory during simultaneous last-unit purchases before claiming overselling is prevented. If the provider cannot enforce that guarantee, record the limitation and define a separate reservation/order lifecycle before making the application the inventory authority. Never decrement local stock on a checkout link or success return.
+Application operations are serialized and remote drift is checked before quantity writes. PostgreSQL and Hostinger writes cannot be one transaction; the provider has no established atomic compare-and-set guarantee here. A sale can race an external absolute-quantity update. Direct provider endpoints and other channels also remain separate from this application's gate. Do not claim atomic overselling prevention or complete order/payment management.
 
-## Assumptions and boundaries
+## Exclusions
 
-The priority includes catalogue administration and stock-aware ordering. Actual catalogue volume and operator device mix are unknown; use bounded pagination rather than assuming a small dataset. Preserve pricing/currency policies; physical checkout now requires verifiable tracked stock as described above. Do not invent low-stock thresholds, tax rules, shipping rules, or business KPIs.
+Broader storefront redesign, shared bulk/packing conversions, warehouse reservations/locations, automatic refund disposition, order fulfillment/cancellation UI, new roles, imports/exports, bulk edits, permanent product deletion, automatic scheduled sync, live store mutations during verification, deployment and production migration execution.
 
-Excluded: order/customer/payment administration, analytics dashboards, new roles, warehouse/ledger/reservation features, bulk edits, imports/exports, saved views, spreadsheet cell editing, variant creation/deletion, permanent product deletion, published-picture removal/reordering, production deployment, and live test writes. These require separate scope.
+## Design and verification basis
 
-## Design basis
+Use the user-requested ecommerce-development and data-table-design guidance. Standard semantic tables serve catalogue/SKU comparisons; recent inventory history is read-only. Local metadata, categories, images, inventory movements and provider synchronization retain distinct save boundaries. Professional editor layouts and the select/review/save/gallery image flow are retained.
 
-Apply the user-requested [ecommerce-development skill](/Users/ken/.codex/skills/ecommerce-development/SKILL.md) for commerce flows and integrity, and [data-table-design skill](/Users/ken/.codex/skills/data-table-design/SKILL.md) for pattern selection, anatomy, rendering, states, and accessibility. Detailed behavior and acceptance criteria are in [requirements.md](requirements.md); implementation sequencing is in [plan.md](plan.md).
+Detailed acceptance criteria are in requirements.md; architecture, lifecycle and verification results are maintained in plan.md, todo.md and progress.md. Durable operating guidance is in `apps/frontend/wiki/admin/catalogue-inventory.md`.

@@ -4,7 +4,7 @@ PostgreSQL owns the customer-facing catalogue: product identity, description, cu
 
 ## Setup and adoption
 
-Apply `0005_independent_catalogue_inventory.sql` using the existing migration manager before deploying this revision. Applied migrations remain unchanged. No live records are automatically imported or changed. Existing Hostinger products and earlier publication drafts remain available through their compatibility routes.
+Apply `0005_independent_catalogue_inventory.sql` and `0006_inventory_posting_sequence.sql` using the existing migration manager before deploying this revision. Applied migrations remain unchanged. No live records are automatically imported or changed. Existing Hostinger products and earlier publication drafts remain available through their compatibility routes.
 
 Create a local draft, select its currency, and add independently stocked variants such as 200g and 1kg. Each variant has a unique SKU and exact minor-unit price. Once variants exist, product currency cannot be changed. Publish the local product explicitly after reviewing its details/images. Publication makes it visible; it does not authorize an unsynchronized SKU to accept orders.
 
@@ -12,7 +12,7 @@ For each SKU, choose one of:
 
 - **Create Hostinger SKU:** creates a dedicated physical product, retains a durable creation receipt, disables its visibility while initializing tracked stock, and saves the product/checkout-variant mapping. Synchronize afterward. The provider creates physical products published before it accepts the follow-up visibility change; application ordering stays blocked until setup is confirmed. Other provider channels remain outside this application's gate.
 - **Link existing SKU:** supply product and checkout variant IDs. A physical product with one tracked, known-stock variant is required. An empty local balance adopts the verified remote stock through an inventory movement. A conflicting existing local balance requires explicit reconciliation first.
-- **Adopt into catalogue:** from Hostinger SKUs, create a private local product/SKU and link the current tracked balance. If linking fails after local creation, the error includes the local draft ID for recovery. Open that draft rather than creating another copy. Existing native multi-variant external products require an explicit migration plan; this revision uses one external physical product per packaged local SKU.
+- **Adopt into catalogue:** from Hostinger SKUs, create a private local product/SKU and link the current tracked balance. If linking fails after local creation, the error includes the local draft ID for recovery. Open that draft rather than creating another copy. Adoption copies product details and the SKU baseline; review and populate the separate local gallery/categories explicitly. Existing native multi-variant external products require an explicit migration plan; this revision uses one external physical product per packaged local SKU.
 
 Mappings are unique per configured store/product/checkout-variant. An ambiguous creation receipt never permits automatic duplicate creation. Known creation IDs are retained for continuation after a setup failure.
 
@@ -20,7 +20,7 @@ Mappings are unique per configured store/product/checkout-variant. An ambiguous 
 
 The local `on_hand` column is the sellable packaged-unit balance used by this first inventory workflow. It is not a warehouse/location/bulk-material accounting model. Each SKU is independent; selling a 200g pack does not change a separate 1kg pack. Shared bulk quantities, packing conversions, warehouse reservations and shipment-based accounting require a later explicit policy.
 
-Stock changes are posted as signed inventory movements with reason, actor, reference and balance after. Positive units receive stock; negative units remove it. Negative resulting balances and stale revisions are rejected. Reusing an adjustment reference cannot apply the movement twice. Posted history cannot be updated or deleted; correct it with a new reasoned movement.
+Stock changes are posted as signed inventory movements with reason, actor, reference and balance after. Positive units receive stock; negative units remove it. Negative resulting balances and stale revisions are rejected. Reusing an adjustment reference cannot apply the movement twice. Movements use a stable posting sequence so balances remain correctly ordered even when several sales are reconciled in one transaction. Posted history cannot be updated or deleted; correct it with a new reasoned movement.
 
 Local adjustments and price changes mark a linked SKU pending synchronization. **Reconcile and synchronize** first polls orders, then compares current remote stock with the previously confirmed baseline. If they differ, it blocks rather than restoring a stale quantity. On agreement it sends the local price/tracked quantity, preserves other currency prices, refreshes confirmed values and mirrors local publication/active state to the external item. A partial or ambiguous result is held for review and cannot be blindly retried.
 

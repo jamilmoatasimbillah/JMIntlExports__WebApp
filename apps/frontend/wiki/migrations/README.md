@@ -77,3 +77,5 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 ### Independent catalogue migration
 
 `0005_independent_catalogue_inventory.sql` adds independent products, packaged SKUs, local images/category links, immutable inventory movements, permanent external mappings, provisioning receipts, order-line baselines and review records. It neither imports nor mutates live Hostinger data. Adopt existing items explicitly using the admin Hostinger SKUs page; new local products start private. Apply before deploying this revision and retain earlier migrations unchanged.
+
+`0006_inventory_posting_sequence.sql` gives inventory movements a monotonic posting sequence and wall-clock posting timestamps. Recent history uses this sequence so balances remain ordered when one reconciliation transaction posts several movements. Apply 0005 and 0006 together before enabling the independent catalogue workflow.

@@ -82,3 +82,5 @@ Run frontend lint, typecheck, production build, relevant tests, and repository `
 6. Verify using isolated PostgreSQL plus provider fixtures, document migration/adoption/reconciliation policy, update tracking, and commit checkpoints.
 
 Assumptions: packaged SKUs have independent units; no shared bulk stock conversion. Existing records are adopted explicitly. No live provider writes, deployment, or production migrations are authorized by implementation testing.
+
+Independent catalogue delivery is implemented and committed at `6ba2e19`, followed by concurrency/UI recovery and stable ledger-order verification updates. Migrations 0005 and 0006 must be applied before release; existing records are adopted explicitly. Source checks and isolated/browser evidence are recorded in progress.md. No production migration, live provider mutation, or deployment was performed.

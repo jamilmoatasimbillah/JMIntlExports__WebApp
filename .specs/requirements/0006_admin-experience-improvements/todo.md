@@ -40,7 +40,7 @@
 - [ ] Address excluded commerce modules, bulk tools, advanced inventory, or new roles only under separate requirements.
 - [ ] Deploy or perform live-store verification only when separately requested.
 
-## Independent catalogue extension — active
+## Independent catalogue extension — delivered
 
 - [x] Add local catalogue/SKU/image/inventory/mapping/reconciliation schema and data services.
 - [x] Add validated provider order reads and explicit link/adopt/create/sync operations with safe review states.
@@ -48,4 +48,4 @@
 - [x] Switch storefront to local catalogue, price ranges and explicit local variant selection.
 - [x] Resolve local checkout IDs server-side and enforce local/remote eligibility and stock.
 - [x] Verify isolated CRUD, ledger, mapping, sync/order replay, image access and checkout contracts.
-- [ ] Update operating guidance, run required checks and commit checkpoints.
+- [x] Update operating guidance, run required checks and commit checkpoints.

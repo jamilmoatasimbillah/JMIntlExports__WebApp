@@ -284,7 +284,7 @@ export async function catalogueMovements(
 ): Promise<InventoryMovement[]> {
   return (
     await getPostgresPool().query<InventoryMovement>(
-      "SELECT id,delta,balance_after,reason,reference,created_at FROM inventory_movements WHERE variant_id=$1 ORDER BY created_at DESC,id DESC LIMIT 50",
+      "SELECT id,delta,balance_after,reason,reference,created_at FROM inventory_movements WHERE variant_id=$1 ORDER BY posting_sequence DESC LIMIT 50",
       [id],
     )
   ).rows.map((row) => ({

@@ -104,3 +104,33 @@
 - Passed isolated PostgreSQL/provider-fixture coverage for local independence, SKU uniqueness, image privacy, category filtering, historical baselines, sale replay, receipt replay, drift, unpaid/captured transitions, refund disposition, uncertain writes, creation deduplication, immutable ledger and trusted checkout mapping.
 - Lint, typecheck and production build passed. Default tests passed (30 tests; opt-in database suites skipped in that run), and five UI markup tests passed, including price range and required variant selection.
 - No live store mutations or production migration/deployment performed. Remaining limits: independent packaged units only; bounded request-driven order reconciliation; provider atomic quantity updates/last-unit behavior unverified; visual checks follow separately.
+
+## Independent catalogue final review — 2026-11-29
+
+- Functional checkpoint committed as `6ba2e19`.
+- Browser verified a local product and its SKU controls with all live commerce credentials disabled, posted a disposable +5 stock receipt and observed the resulting balance/history entry. Verified independent storefront rendering and the ₹199–₹799 range with mandatory selection and unlinked options blocked. Desktop and 360px checks showed contained layout (document width and scroll width both 360px).
+- Final review separated the details form's revision from independently refreshed SKU/category/image state so an unrelated save cannot silently advance its concurrency token. Reconciliation preserves unsaved fields. Adoption network errors now restore the pending UI and give recovery guidance.
+- Refined operator wording and made image-capacity text accurate for published local products. Products remains the primary navigation destination; external Hostinger items are separate.
+- Paid quantities exceeding either the local balance or the reconciled remote baseline are held for review rather than guessed.
+- Source of truth documented in the rewritten spec and independent catalogue operating guide. Old Hostinger-master notes are retained only as historical/legacy guidance and explicitly superseded.
+
+- Added forward-only migration 0006 after final ledger review: a monotonic posting sequence preserves balance ordering for multiple movements posted in one reconciliation transaction. Applied migration 0005 was left unchanged.
+
+## Independent catalogue verification summary
+
+- Passed final lint, typecheck, production build/standalone preparation, 30 default tests and all five UI tests. Five opt-in suites are skipped in the default run; the relevant independent-catalogue suite and legacy admin/auth/publication suite were separately run and passed against isolated PostgreSQL databases.
+- Migration 0005 and the forward-only 0006 ordering follow-up applied successfully to disposable databases. The catalogue suite verifies the complete integration contract with fixture-only provider responses, including extra currency preservation, unique mapping rollback, explicit sale/refund handling, lost responses, and ledger immutability/ordering.
+- Browser evidence: authenticated local product page, distinct local/remote quantity columns, a posted +5 receipt and its audit-history entry, local storefront range/mandatory selection while external access is disabled, desktop layout and 360px reflow without document overflow.
+- Provider live response compatibility, atomic last-unit enforcement, full final file-picker end-to-end flow, 200% zoom and assistive-technology checks remain unverified. Bounded order polling and independent-pack assumptions are documented, not hidden.
+- Production adoption/release is separate: apply 0005/0006, explicitly adopt or link existing physical SKUs, populate local images/categories, review stock, synchronize and publish. No existing live items were overwritten or automatically imported.
+- The preview server and temporary browser tab were closed; the disposable database container is removed after these checks. Pre-existing `.agent` changes remain untouched.
+
+| Current review area | Result | Evidence / boundary |
+| --- | --- | --- |
+| Independent catalogue/variants/images/categories | Pass | PostgreSQL integration and public/private image checks; no provider calls needed for local CRUD or browsing |
+| Inventory, replay, drift and synchronization recovery | Pass for application contract | Authenticated fixture order reads, immutable/idempotent movements, baseline/drift/uncertain-write tests, explicit manual review |
+| Local ID checkout, price range and explicit choice | Pass | Trusted external-ID resolution test, currency/range UI tests, browser storefront observation |
+| Existing authentication/publication recovery | Pass | Legacy isolated admin suite with current migrations |
+| Table/form responsive behavior | Pass for exercised screens | Actual local SKU/receipt/history screen and 360px document/scroll-width check |
+| Live provider concurrency/scale guarantees | Unverified | No compare-and-set or final atomic checkout guarantee established; polling bounded to 200 orders |
+| Broader storefront design, shared bulk/warehouse model | Not applicable | Explicitly deferred by scope |

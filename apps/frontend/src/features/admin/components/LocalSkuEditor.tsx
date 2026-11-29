@@ -141,7 +141,8 @@ export function LocalSkuEditor({
             {variant ? variant.label : "Add variant / SKU"}
           </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Each packaged SKU has an independent PostgreSQL inventory balance.
+            Each packaged SKU has its own inventory balance and movement
+            history.
           </p>
         </div>
         <button

@@ -147,7 +147,13 @@ export async function reconcileCatalogueOrders(
           ).rows[0];
           const shouldApply =
             !review && !previous?.baseline && !previous?.applied;
-          if (shouldApply && current.on_hand < line.quantity) review = true;
+          if (
+            shouldApply &&
+            (current.on_hand < line.quantity ||
+              current.remote_quantity === null ||
+              current.remote_quantity < line.quantity)
+          )
+            review = true;
           if (shouldApply && !review) {
             await postInventoryMovement(
               client,
@@ -553,7 +559,10 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
         expected,
       ],
     );
-    if (!mapped.rowCount) throw new AdminError("Local SKU changed during setup. The known Hostinger creation is retained; reload before continuing.");
+    if (!mapped.rowCount)
+      throw new AdminError(
+        "Local SKU changed during setup. The known Hostinger creation is retained; reload before continuing.",
+      );
     return catalogueProduct(local.product_id, client);
   });
 }

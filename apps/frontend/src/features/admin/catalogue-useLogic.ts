@@ -37,6 +37,7 @@ export function useLocalCatalogue(
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const detailsRevision = useRef(initial?.revision ?? null);
   const form = useForm<CatalogueInput>({
     resolver: zodResolver(catalogueInputSchema),
     defaultValues: initial ?? {
@@ -84,17 +85,19 @@ export function useLocalCatalogue(
         )
       )
         return;
-      const ok = await run(() =>
-        saveLocalProductAction(
+      const ok = await run(async () => {
+        const result = await saveLocalProductAction(
           product?.id ?? newId,
-          product?.revision ?? null,
+          detailsRevision.current,
           values,
-        ),
-      );
-      if (ok) {
-        form.reset(values);
-        if (!product) router.replace(`/admin/products/${newId}`);
-      }
+        );
+        if (result.ok) {
+          detailsRevision.current = result.data.revision;
+          form.reset(result.data);
+        }
+        return result;
+      });
+      if (ok && !product) router.replace(`/admin/products/${newId}`);
     })(event);
   const reload = async () => {
     if (
@@ -106,6 +109,7 @@ export function useLocalCatalogue(
     const result = await localProductAction(product.id);
     if (result.ok) {
       setProduct(result.data);
+      detailsRevision.current = result.data.revision;
       form.reset(result.data);
       categories.reset({ ids: result.data.categoryIds });
       setMessage("Current local catalogue values loaded.");
@@ -168,9 +172,12 @@ export function useLocalCatalogue(
     review: (id: string, expected: string, reason: string) =>
       run(() => reviewLocalSkuAction(id, expected, reason)),
     reconcile: async () => {
-      const result = await reconcileLocalOrdersAction();
-      if (result.ok) await reload();
-      else setMessage(result.error);
+      if (!product) return;
+      await run(async () => {
+        const result = await reconcileLocalOrdersAction();
+        if (!result.ok) return result;
+        return localProductAction(product.id);
+      });
     },
   };
 }

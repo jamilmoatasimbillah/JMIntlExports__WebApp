@@ -57,13 +57,20 @@ export function HostingerItems() {
     )
       return;
     setPending(true);
-    const result = await adoptHostingerProductAction(
-      id,
-      form.getValues("currency"),
-    );
-    if (result.ok) router.push(`/admin/products/${result.data.id}`);
-    else setError(result.error);
-    setPending(false);
+    try {
+      const result = await adoptHostingerProductAction(
+        id,
+        form.getValues("currency"),
+      );
+      if (result.ok) router.push(`/admin/products/${result.data.id}`);
+      else setError(result.error);
+    } catch {
+      setError(
+        "Adoption could not be confirmed. Review the local catalogue before trying again.",
+      );
+    } finally {
+      setPending(false);
+    }
   }
   return (
     <main className="min-w-0">

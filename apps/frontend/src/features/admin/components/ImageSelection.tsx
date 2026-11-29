@@ -52,8 +52,8 @@ export function ImageSelection({
           {capacity === undefined
             ? "Select up to 10 images per upload."
             : capacity
-              ? `${capacity} of 10 draft image slots available.`
-              : "All 10 image slots are filled. Remove a saved draft image to add another."}
+              ? `${capacity} of 10 image slots available.`
+              : "All 10 image slots are filled. Remove a saved image to add another."}
         </p>
       </div>
       {!!previews.length && (
