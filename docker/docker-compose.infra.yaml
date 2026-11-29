@@ -12,36 +12,20 @@ services:
       - ../.data/mongodb/data:/data/db
       - ../.data/mongodb/config:/data/configdb
   
-  postgres:
-    image: postgres:16-alpine
-    container_name: postgres
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
     env_file:
-      - ../env_files/.env.postgres
+      - ../env_files/.env.mysql
+    command: ["--max-allowed-packet=64M"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null 2>&1"]
       interval: 5s
       timeout: 3s
-      retries: 12
+      retries: 24
+      start_period: 30s
     volumes:
-      - ../.data/postgres:/var/lib/postgresql/data
-      # - ../postgres/init:/docker-entrypoint-initdb.d
-
-  postgres-bootstrap:
-    image: postgres:16-alpine
-    container_name: postgres-bootstrap
-    volumes:
-      - ../deployment/postgres/bootstrap:/scripts
-    env_file:
-      - ../env_files/.env.postgres
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-    command: >
-      sh -ec 'export PGPASSWORD="$${POSTGRES_PASSWORD}";
-      psql -h postgres -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
-      -v ON_ERROR_STOP=1 -f /scripts/create-databases.sql'
-
+      - ../.data/mysql:/var/lib/mysql
 
   rabbitmq:
     image: rabbitmq:3-management

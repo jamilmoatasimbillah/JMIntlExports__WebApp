@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
+import { resetTestDatabase } from "./mysql-fixture";
 
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 import { runMigrations } from "@/shared/database/migrations";
 
 test(
@@ -15,13 +16,14 @@ test(
     skip: process.env.CATALOGUE_AUTOMATION_UPGRADE_DATABASE !== "1",
   },
   async () => {
-    assert.equal(process.env.PGDATABASE, "issu6_catalogue_upgrade_test");
-    const pool = getPostgresPool();
+    assert.equal(process.env.MYSQL_DATABASE, "issu6_catalogue_upgrade_test");
+    const pool = getMysqlPool();
     const directory = await mkdtemp(
       join(tmpdir(), "jmintl-automation-upgrade-"),
     );
     const migrations = new URL("../migrations/", import.meta.url);
     try {
+      await resetTestDatabase(pool, false);
       for (const name of (await readdir(migrations)).filter((name) =>
         /^000[1-7]_.*\.sql$/.test(name),
       ))
@@ -146,14 +148,14 @@ test(
       assert.equal(
         (
           await pool.query(
-            "SELECT count(*)::int AS count FROM catalogue_provisioning",
+            "SELECT count(*) AS count FROM catalogue_provisioning",
           )
         ).rows[0].count,
         2,
       );
     } finally {
       await rm(directory, { recursive: true, force: true });
-      await closePostgresPool();
+      await closeMysqlPool();
     }
   },
 );

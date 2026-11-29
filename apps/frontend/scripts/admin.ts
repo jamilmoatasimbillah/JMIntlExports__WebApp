@@ -11,18 +11,18 @@ async function main() {
     allowPositionals: true,
     options: {
       "env-file": { type: "string" },
-      "pg-host": { type: "string" },
+      "mysql-host": { type: "string" },
       email: { type: "string" },
     },
   });
 
   if (values["env-file"]) loadEnvFile(values["env-file"]);
-  if (values["pg-host"]) process.env.PGHOST = values["pg-host"];
+  if (values["mysql-host"]) process.env.MYSQL_HOST = values["mysql-host"];
 
-  const { getPostgresPool, closePostgresPool } =
-    await import("@/shared/database/postgres");
+  const { getMysqlPool, closeMysqlPool } =
+    await import("@/shared/database/mysql");
   const { hashPassword } = await import("@/shared/auth/password");
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
 
   try {
     if (positionals[0] === "migrate") {
@@ -81,9 +81,9 @@ async function main() {
           );
         } else {
           const updated = await client.query<{ id: string }>(
-            "UPDATE admin_accounts SET password_hash=$1 WHERE email=$2 RETURNING id",
-            [hash, email],
+            "SELECT id FROM admin_accounts WHERE email=$1 FOR UPDATE", [email],
           );
+          await client.query("UPDATE admin_accounts SET password_hash=$1 WHERE email=$2", [hash, email]);
 
           if (!updated.rows.length) throw new Error("Account not found.");
           await client.query("DELETE FROM admin_sessions WHERE account_id=$1", [
@@ -102,7 +102,7 @@ async function main() {
     } else if (positionals[0] === "cleanup") {
       await pool.query("DELETE FROM admin_sessions WHERE expires_at <= now()");
       await pool.query(
-        "DELETE FROM admin_login_attempts WHERE window_start < now()-interval '1 day'",
+        "DELETE FROM admin_login_attempts WHERE window_start < now()-INTERVAL 1 DAY",
       );
       console.log("Expired authentication records removed.");
     } else {
@@ -111,7 +111,7 @@ async function main() {
       );
     }
   } finally {
-    await closePostgresPool();
+    await closeMysqlPool();
   }
 }
 

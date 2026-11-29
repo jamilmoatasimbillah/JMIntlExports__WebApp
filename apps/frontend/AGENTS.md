@@ -12,7 +12,7 @@ Use `@/` for internal imports. Keep route entries thin, UI in feature components
 
 ## Product scope
 
-This is the single JM International Exports frontend. It includes Hostinger catalogue/checkout, application-owned admin authentication, product/pricing/stock management, local categories, and a PostgreSQL migration manager. Use existing server-only providers and sessions; do not copy LMS auth or organization/hostname routing. No separate backend service is implemented. Never expose private integration credentials through `NEXT_PUBLIC_*` variables.
+This is the single JM International Exports frontend. It includes Hostinger catalogue/checkout, application-owned admin authentication, product/pricing/stock management, local categories, and a MySQL migration manager. Use existing server-only providers and sessions; do not copy LMS auth or organization/hostname routing. No separate backend service is implemented. Never expose private integration credentials through `NEXT_PUBLIC_*` variables.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

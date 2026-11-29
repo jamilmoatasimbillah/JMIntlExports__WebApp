@@ -1,9 +1,9 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { PoolClient } from "@/shared/database/mysql";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { postInventoryMovement, variantRow } from "@/shared/database/catalogue";
 import {
   catalogueSyncDependencies,
@@ -48,14 +48,14 @@ type Row = {
 async function reviewRows(
   storeId: string,
   orderId?: string,
-  db: Pick<PoolClient, "query"> = getPostgresPool(),
+  db: Pick<PoolClient, "query"> = getMysqlPool(),
 ) {
   return (
     await db.query<Row>(
       `SELECT l.*,v.on_hand,v.revision,v.checkout_reference_id,p.name,v.label,v.sku FROM catalogue_order_lines l
      JOIN catalogue_variants v ON v.id=l.variant_id JOIN catalogue_products p ON p.id=v.product_id
      WHERE l.store_id=$1 AND v.checkout_policy='admin_confirmation' AND NOT l.baseline
-       AND ($2::text IS NULL OR l.order_id=$2)
+       AND ($2 IS NULL OR l.order_id=$2)
      ORDER BY l.imported_at DESC,l.order_id,l.line_id`,
       [storeId, orderId ?? null],
     )
@@ -159,7 +159,7 @@ export async function decidePaidOrder(
       );
       await client.query(
         `SELECT v.id FROM catalogue_variants v JOIN catalogue_order_lines l ON l.variant_id=v.id
-        WHERE l.store_id=$1 AND l.order_id=$2 ORDER BY v.id,l.line_id FOR UPDATE OF v,l`,
+        WHERE l.store_id=$1 AND l.order_id=$2 ORDER BY v.id,l.line_id FOR UPDATE`,
         [storeId, id],
       );
       const rows = await reviewRows(storeId, id, client);
@@ -252,7 +252,7 @@ export async function decidePaidOrder(
           );
         }
         await client.query(
-          `UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=clock_timestamp()
+          `UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6)
           WHERE id IN (SELECT v.product_id FROM catalogue_variants v JOIN catalogue_order_lines l ON l.variant_id=v.id WHERE l.store_id=$1 AND l.order_id=$2)`,
           [storeId, id],
         );

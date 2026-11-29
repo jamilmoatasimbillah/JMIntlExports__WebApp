@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { checkoutLocalVariant } from "@/shared/services/catalogue-availability";
 import {
   checkAvailability,
@@ -19,14 +19,17 @@ const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers });
 
 export async function commerceRateLimit(scope: "availability" | "checkout") {
-  const result = await getPostgresPool().query<{ attempts: number }>(
-    `INSERT INTO public_request_limits(scope) VALUES($1) ON CONFLICT(scope) DO UPDATE SET
-     attempts=CASE WHEN public_request_limits.window_start < now()-interval '1 minute' THEN 1 ELSE public_request_limits.attempts+1 END,
-     window_start=CASE WHEN public_request_limits.window_start < now()-interval '1 minute' THEN now() ELSE public_request_limits.window_start END RETURNING attempts`,
-    [scope],
-  );
-
-  return result.rows[0].attempts <= (scope === "checkout" ? 20 : 120);
+  const client = await getMysqlPool().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`INSERT INTO public_request_limits(scope) VALUES($1) ON DUPLICATE KEY UPDATE
+      attempts=CASE WHEN window_start < now()-INTERVAL 1 MINUTE THEN 1 ELSE attempts+1 END,
+      window_start=CASE WHEN window_start < now()-INTERVAL 1 MINUTE THEN now() ELSE window_start END`, [scope]);
+    const result = await client.query<{ attempts: number }>("SELECT attempts FROM public_request_limits WHERE scope=$1", [scope]);
+    await client.query("COMMIT");
+    return result.rows[0].attempts <= (scope === "checkout" ? 20 : 120);
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
 }
 
 export function validCheckoutOrigin(request: Request) {
@@ -44,7 +47,7 @@ export function validCheckoutOrigin(request: Request) {
 export const commerceDependencies = {
   availability: checkAvailability,
   rateLimit: commerceRateLimit,
-  pool: getPostgresPool,
+  pool: getMysqlPool,
   checkout: checkoutLocalVariant,
 };
 
@@ -112,7 +115,7 @@ export async function checkoutResponse(request: Request) {
       return reply({ error: "Please wait a minute before trying again." }, 429);
     const pool = commerceDependencies.pool();
     const claim = await pool.query(
-      "INSERT INTO checkout_requests(request_id,input_hash,state) VALUES($1,$2,'pending') ON CONFLICT DO NOTHING RETURNING request_id",
+      "INSERT INTO checkout_requests(request_id,input_hash,state) VALUES($1,$2,'pending') ON DUPLICATE KEY UPDATE request_id=request_id",
       [requestId, hash],
     );
     claimed = !!claim.rowCount;

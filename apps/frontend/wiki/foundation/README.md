@@ -9,8 +9,8 @@ Shared UI follows the `atoms`, `molecules`, `organisms`, `hooks`, and `lib` hier
 - `(public)/` serves the live Hostinger catalogue, local category filters, and checkout return pages. Hosted checkout collects delivery and payment details; a success return does not verify payment.
 - `/admin/login` provides application email/password login. `admin/(protected)/` owns products, creation/editing, pricing/stock, and category routes. Server-side session checks and authorization on every action protect management data.
 - `shared/auth/` owns password hashing and opaque database-backed sessions. Do not copy LMS JWT/sessionStorage or organization-routing patterns.
-- `shared/database/` owns the PostgreSQL pool, local categories, and migration manager. Numbered SQL files live in `migrations/`; operator commands live in `scripts/`.
-- Hostinger owns product metadata, prices, and basic stock. PostgreSQL owns admin accounts/sessions, local categories/assignments, private product drafts/picture bytes, and publication receipts. Drafts are created locally; Hostinger creation occurs only on explicit publication. No separate backend service or local order/payment/stock synchronization is implemented.
+- `shared/database/` owns the MySQL pool, local categories, and migration manager. Numbered SQL files live in `migrations/`; operator commands live in `scripts/`.
+- Hostinger owns product metadata, prices, and basic stock. MySQL owns admin accounts/sessions, local categories/assignments, private product drafts/picture bytes, and publication receipts. Drafts are created locally; Hostinger creation occurs only on explicit publication. No separate backend service or local order/payment/stock synchronization is implemented.
 
 Private credentials remain server-only and never use `NEXT_PUBLIC_*` names. Unfiltered shopping and checkout can run without the admin database; missing category storage produces a recoverable category warning. Admin access needs the database and an operator-provisioned account.
 

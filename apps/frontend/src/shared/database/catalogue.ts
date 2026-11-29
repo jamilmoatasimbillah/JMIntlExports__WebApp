@@ -1,9 +1,9 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { PoolClient } from "@/shared/database/mysql";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { AdminError } from "@/shared/utils/admin-error";
 import { toMinorUnits } from "@/shared/utils/admin-catalogue";
 import {
@@ -20,7 +20,7 @@ type Db = Pick<PoolClient, "query">;
 export async function catalogueTransaction<T>(
   work: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const client = await getPostgresPool().connect();
+  const client = await getMysqlPool().connect();
   try {
     await client.query("BEGIN");
     const result = await work(client);
@@ -28,7 +28,7 @@ export async function catalogueTransaction<T>(
     return result;
   } catch (error) {
     await client.query("ROLLBACK");
-    if ((error as { code?: string }).code === "23505")
+    if ((error as { code?: string }).code === "ER_DUP_ENTRY")
       throw new AdminError("That SKU or Hostinger mapping is already in use.");
     throw error;
   } finally {
@@ -45,10 +45,10 @@ export function variantRow(row: CatalogueVariant): CatalogueVariant {
 }
 export async function catalogueProduct(
   id: string,
-  db: Db = getPostgresPool(),
+  db: Db = getMysqlPool(),
 ): Promise<CatalogueProduct> {
-  const found = await db.query(
-    `SELECT id,name,description,currency,status,revision,updated_at::text AS automation_version,hostinger_store_id,automation_state,automation_error,category_sync_state,
+  const found = await db.query<CatalogueProduct>(
+    `SELECT id,name,description,currency,status,revision,CAST(updated_at AS CHAR) AS automation_version,hostinger_store_id,automation_state,automation_error,category_sync_state,
      COALESCE(hostinger_catalog_id,'') AS "hostingerCatalogId" FROM catalogue_products WHERE id=$1`,
     [id],
   );
@@ -91,7 +91,7 @@ export async function saveCatalogueProduct(
       if (values.status !== "draft")
         throw new AdminError("Create a private catalogue draft first.");
       await client.query(
-        "INSERT INTO catalogue_products(id,name,description,currency,status,revision) VALUES($1,$2,$3,$4,'draft',$5) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO catalogue_products(id,name,description,currency,status,revision) VALUES($1,$2,$3,$4,'draft',$5) ON DUPLICATE KEY UPDATE id=id",
         [id, values.name, values.description, values.currency, randomUUID()],
       );
       return;
@@ -127,7 +127,7 @@ export async function saveCatalogueProduct(
         "Add an active variant before publishing this catalogue product.",
       );
     await client.query(
-      "UPDATE catalogue_products SET name=$2,description=$3,currency=$4,status=$5,revision=$6,automation_state='pending',automation_error=NULL,updated_at=clock_timestamp() WHERE id=$1",
+      "UPDATE catalogue_products SET name=$2,description=$3,currency=$4,status=$5,revision=$6,automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE id=$1",
       [
         id,
         values.name,
@@ -173,7 +173,7 @@ export async function saveCatalogueSku(
         throw new AdminError("Variant belongs to another product.");
       if (existing) return;
       await client.query(
-        "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision) VALUES($1,$2,$3,$4,$5,$6,$7)",
         [
           id,
           productId,
@@ -202,7 +202,7 @@ export async function saveCatalogueSku(
         throw new AdminError("SKU changed. Reload before saving.");
     }
     await client.query(
-      "UPDATE catalogue_products SET revision=$2,automation_state='pending',automation_error=NULL,updated_at=clock_timestamp() WHERE id=$1",
+      "UPDATE catalogue_products SET revision=$2,automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE id=$1",
       [productId, randomUUID()],
     );
   });
@@ -300,7 +300,7 @@ export async function adjustCatalogueStock(
         [id],
       );
     await client.query(
-      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=clock_timestamp() WHERE id=$1",
+      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE id=$1",
       [row.product_id],
     );
     return catalogueProduct(row.product_id, client);
@@ -311,7 +311,7 @@ export async function catalogueMovements(
   id: string,
 ): Promise<InventoryMovement[]> {
   return (
-    await getPostgresPool().query<InventoryMovement>(
+    await getMysqlPool().query<InventoryMovement>(
       "SELECT id,delta,balance_after,reason,reference,created_at FROM inventory_movements WHERE variant_id=$1 ORDER BY posting_sequence DESC LIMIT 50",
       [id],
     )
@@ -365,7 +365,7 @@ export async function saveCatalogueImage(
       throw new AdminError("Product not found.");
     const count = (
       await client.query<{ count: number; position: number }>(
-        "SELECT count(*)::int AS count,COALESCE(max(position),-1)+1 AS position FROM catalogue_images WHERE product_id=$1",
+        "SELECT count(*) AS count,COALESCE(max(position),-1)+1 AS position FROM catalogue_images WHERE product_id=$1",
         [id],
       )
     ).rows[0];
@@ -376,7 +376,7 @@ export async function saveCatalogueImage(
       [randomUUID(), id, bytes, type, count.position, count.count === 0],
     );
     await client.query(
-      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=clock_timestamp() WHERE id=$1",
+      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE id=$1",
       [id],
     );
   });
@@ -413,12 +413,12 @@ export async function manageCatalogueImage(
       await client.query("DELETE FROM catalogue_images WHERE id=$1", [imageId]);
       if (image.is_primary)
         await client.query(
-          "UPDATE catalogue_images SET is_primary=true WHERE id=(SELECT id FROM catalogue_images WHERE product_id=$1 ORDER BY position,id LIMIT 1)",
+          "UPDATE catalogue_images SET is_primary=true WHERE id=(SELECT candidate.id FROM (SELECT id FROM catalogue_images WHERE product_id=$1 ORDER BY position,id LIMIT 1) AS candidate)",
           [id],
         );
     }
     await client.query(
-      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=clock_timestamp() WHERE id=$1",
+      "UPDATE catalogue_products SET automation_state='pending',automation_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE id=$1",
       [id],
     );
   });
@@ -430,11 +430,11 @@ export async function listCatalogueProducts(
   q: string,
   status: string,
 ) {
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
   const where = `($1='' OR position(lower($1) in lower(p.name))>0 OR EXISTS(SELECT 1 FROM catalogue_variants v WHERE v.product_id=p.id AND position(lower($1) in lower(v.sku))>0)) AND ($2='' OR p.status=$2)`;
   const total = (
     await pool.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM catalogue_products p WHERE ${where}`,
+      `SELECT count(*) AS count FROM catalogue_products p WHERE ${where}`,
       [q, status],
     )
   ).rows[0].count;

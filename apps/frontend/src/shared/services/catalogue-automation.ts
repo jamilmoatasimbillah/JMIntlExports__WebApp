@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { catalogueProduct } from "@/shared/database/catalogue";
 import {
   catalogueSyncDependencies,
@@ -97,7 +97,7 @@ async function copyGallery(variantId: string) {
       // Commit intent before the network request. Even process termination must not
       // allow a blind duplicate attachment on the next run.
       const inserted = await client.query(
-        "INSERT INTO catalogue_image_copies(variant_id,image_id,store_id,hostinger_product_id,state,is_primary) VALUES($1,$2,$3,$4,'pending',$5) ON CONFLICT DO NOTHING",
+        "INSERT INTO catalogue_image_copies(variant_id,image_id,store_id,hostinger_product_id,state,is_primary) VALUES($1,$2,$3,$4,'pending',$5) ON DUPLICATE KEY UPDATE variant_id=variant_id",
         [
           variantId,
           image.id,
@@ -140,7 +140,7 @@ export async function synchronizeCatalogueProduct(
   productId: string,
   variantId?: string,
 ) {
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
   const snapshot = await catalogueProduct(productId);
   const warnings: string[] = [];
   const selected = snapshot.variants.filter(
@@ -258,7 +258,7 @@ export async function synchronizeCatalogueProduct(
       : []),
   ].join(" ");
   await pool.query(
-    "UPDATE catalogue_products SET automation_state=$2,automation_error=$3,category_sync_state='unsupported' WHERE id=$1 AND updated_at::text=$4",
+    "UPDATE catalogue_products SET automation_state=$2,automation_error=$3,category_sync_state='unsupported' WHERE id=$1 AND CAST(updated_at AS CHAR)=$4",
     [productId, state, message || null, current.automation_version],
   );
   return catalogueProduct(productId);
@@ -274,8 +274,8 @@ export async function automateSavedCatalogue(
   } catch (error) {
     const message = safeMessage(error);
     try {
-      await getPostgresPool().query(
-        "UPDATE catalogue_products SET automation_state='pending',automation_error=$2 WHERE id=$1 AND updated_at::text=$3",
+      await getMysqlPool().query(
+        "UPDATE catalogue_products SET automation_state='pending',automation_error=$2 WHERE id=$1 AND CAST(updated_at AS CHAR)=$3",
         [product.id, message, product.automation_version],
       );
       return await catalogueProduct(product.id);

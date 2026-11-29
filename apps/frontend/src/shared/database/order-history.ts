@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { PoolClient } from "@/shared/database/mysql";
 import type { ProviderOrder } from "@/shared/api/commerce-orders.api";
 
 type Db = Pick<PoolClient, "query">;
@@ -21,21 +21,25 @@ export async function appendOrderEvent(
     details?: Record<string, unknown>;
   },
 ) {
+  try {
   await db.query(
     `INSERT INTO order_events(store_id,order_id,event_key,kind,source,occurred_at,actor_id,summary,details)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(store_id,order_id,event_key) DO NOTHING`,
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [
       storeId,
       orderId,
       event.key,
       event.kind,
       event.source,
-      event.at ?? new Date(),
+      event.at ? new Date(event.at) : new Date(),
       event.actor ?? null,
       event.summary,
       JSON.stringify(event.details ?? {}),
     ],
   );
+  } catch (error) {
+    if ((error as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
+  }
 }
 
 export async function ensureRefundFollowup(
@@ -54,7 +58,7 @@ export async function ensureRefundFollowup(
   ).rows[0];
   if (!snapshot) return;
   await db.query(
-    "INSERT INTO order_refund_cases(store_id,order_id,revision) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+    "INSERT INTO order_refund_cases(store_id,order_id,revision) VALUES($1,$2,$3) ON DUPLICATE KEY UPDATE revision=revision",
     [storeId, orderId, randomUUID()],
   );
   if (snapshot.paid_total === null || snapshot.refunded_total === null) return;
@@ -68,21 +72,22 @@ export async function ensureRefundFollowup(
     )
   ).rowCount;
   if (!rejected) return;
+  const revision = randomUUID();
   const updated = await db.query(
     `UPDATE order_refund_cases SET state='requested',requested_amount=$3,provider_refund_baseline=$5,
     reason='Refund follow-up opened from the recorded order rejection.',revision=$4,updated_at=now()
-    WHERE store_id=$1 AND order_id=$2 AND state='not_requested' RETURNING revision`,
+    WHERE store_id=$1 AND order_id=$2 AND state='not_requested'`,
     [
       storeId,
       orderId,
       remaining,
-      randomUUID(),
+      revision,
       Number(snapshot.refunded_total),
     ],
   );
   if (updated.rowCount)
     await appendOrderEvent(db, storeId, orderId, {
-      key: `refund-opened:${updated.rows[0].revision}`,
+      key: `refund-opened:${revision}`,
       kind: "refund_requested",
       source: "system",
       summary: "Refund follow-up requested for the rejected order.",
@@ -133,7 +138,7 @@ export async function observeOrder(
   await db.query(
     `INSERT INTO order_snapshots(store_id,order_id,revision,fingerprint,display_id,provider_status,payment_status,fulfillment_status,currency,order_total,paid_total,refunded_total,provider_created_at,observed_at,items)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),$14)
-    ON CONFLICT(store_id,order_id) DO UPDATE SET revision=CASE WHEN order_snapshots.fingerprint IS DISTINCT FROM $4 THEN $3 ELSE order_snapshots.revision END,
+    ON DUPLICATE KEY UPDATE revision=CASE WHEN NOT (order_snapshots.fingerprint <=> $4) THEN $3 ELSE order_snapshots.revision END,
     fingerprint=$4,display_id=COALESCE($5,order_snapshots.display_id),provider_status=$6,payment_status=$7,fulfillment_status=$8,
     currency=$9,order_total=$10,paid_total=$11,refunded_total=$12,provider_created_at=COALESCE($13,order_snapshots.provider_created_at),observed_at=now(),items=$14`,
     [
@@ -149,7 +154,7 @@ export async function observeOrder(
       values.total,
       values.paid,
       values.refunded,
-      order.created_at ?? null,
+      order.created_at ? new Date(order.created_at) : null,
       JSON.stringify(items),
     ],
   );

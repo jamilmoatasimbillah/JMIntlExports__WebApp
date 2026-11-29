@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import {
   appendOrderEvent,
   observeOrder,
@@ -44,7 +44,7 @@ export async function orderDetails(
   page = 1,
   refresh = true,
 ): Promise<OrderDetails> {
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
   const storeId = configuredStore();
   let live: ProviderOrder | undefined;
   let refreshError = "";
@@ -83,7 +83,7 @@ export async function orderDetails(
   const total = Number(
     (
       await pool.query(
-        "SELECT count(*)::int AS count FROM order_events WHERE store_id=$1 AND order_id=$2",
+        "SELECT count(*) AS count FROM order_events WHERE store_id=$1 AND order_id=$2",
         [storeId, id],
       )
     ).rows[0].count,

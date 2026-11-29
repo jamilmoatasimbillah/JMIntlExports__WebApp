@@ -7,3 +7,9 @@
 5. Adapt regression fixtures to MySQL, run required checks, update tracking and report local/production cutover boundaries.
 
 MySQL uses InnoDB, utf8mb4 with case-sensitive comparisons, explicit foreign keys, generated nullable uniqueness for primary images, and immutable UPDATE/DELETE triggers. Keep exact bigint strings. Named locks are connection scoped and must be released before a pooled connection returns. Migration failure records survive implicit DDL commits.
+
+## Final implementation
+
+The local cutover is delivered. Added forward-only migration 0012 for Unicode character-count constraints after validating 0001–0011. Retained applied MySQL SQL unchanged thereafter. Local schema application uses a private DBA configuration for trigger creation; the global trigger-trust setting stays disabled and the frontend uses its regular account. The standalone transfer command checks target migration names/checksums before copying.
+
+Preserved PostgreSQL server/data, a custom-format dump and prior private frontend configuration for recovery. No remote deployment, provider mutation, payment or order decision was performed.

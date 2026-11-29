@@ -7,3 +7,5 @@
 - R5: Preserve legacy migrations unchanged in an archive. Provide an explicit empty-target transfer with source read-only snapshot, stable IDs/bytes/timestamps, FK-safe insertion and verification; preserve PostgreSQL data for rollback. Production cutover is not automatic.
 - R6: Update scripts, environment examples, current documentation, diagnostics and tests; keep prior issue history unchanged.
 - R7: Validate meaningful MySQL integration/regression tests, lint, types, production build, Compose configuration and whitespace. Record unavailable checks and cutover state accurately.
+
+- R8: Preserve character-count limits for Unicode names, labels and audit notes; verify exact bigints, binary/JSON values, UTC reads and native duplicate-receipt affected counts.

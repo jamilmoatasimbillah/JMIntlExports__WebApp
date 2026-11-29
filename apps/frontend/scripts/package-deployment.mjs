@@ -31,6 +31,7 @@ const entries = [
   "public",
   "scripts",
   "migrations",
+  "legacy-postgres",
   "wiki",
 ];
 

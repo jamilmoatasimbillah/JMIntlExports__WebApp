@@ -1,24 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { resetTestDatabase } from "./mysql-fixture";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 import { runMigrations } from "@/shared/database/migrations";
 
 test(
   "isolated upgrade preserves legacy draft pictures and uncertainty states",
   { skip: process.env.GALLERY_UPGRADE_TEST !== "1" },
   async () => {
-    assert.equal(process.env.PGDATABASE, "issu5_gallery_upgrade_test");
-    const pool = getPostgresPool();
+    assert.equal(process.env.MYSQL_DATABASE, "issu5_gallery_upgrade_test");
+    const pool = getMysqlPool();
     const temporary = await mkdtemp(path.join(tmpdir(), "jm-gallery-upgrade-"));
     const latest = new URL("../migrations/", import.meta.url);
     try {
-      await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+      await resetTestDatabase(pool, false);
       for (const file of [
         "0001_admin_catalogue.sql",
         "0002_product_drafts.sql",
@@ -49,7 +50,7 @@ test(
       }
       assert.deepEqual(await runMigrations(pool, latest), []);
     } finally {
-      await closePostgresPool();
+      await closeMysqlPool();
       await rm(temporary, { recursive: true, force: true });
     }
   },

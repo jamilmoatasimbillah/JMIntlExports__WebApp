@@ -13,7 +13,7 @@ import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { ApiConnectionError } from "@/shared/api/_base.api";
 import { listCatalogueProducts } from "@/shared/database/catalogue";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { readProductStock } from "@/shared/database/stock";
 import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import {
@@ -241,7 +241,7 @@ export async function publishDraftAction(id: string, expected: string) {
   return result(async () => {
     const admin = await authorizeWrite();
     return publishDraft(
-      getPostgresPool(),
+      getMysqlPool(),
       getAdminCatalogueApi(),
       z.uuid().parse(id),
       z.uuid().parse(expected),
@@ -340,7 +340,7 @@ export async function updateVariantAction(
 
     if (
       (
-        await getPostgresPool().query(
+        await getMysqlPool().query(
           "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id=$2",
           [process.env.HOSTINGER_STORE_ID, values.id],
         )

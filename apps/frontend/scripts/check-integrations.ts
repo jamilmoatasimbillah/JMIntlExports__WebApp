@@ -5,7 +5,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       "env-file": { type: "string" },
-      "pg-host": { type: "string" },
+      "mysql-host": { type: "string" },
     },
   });
 
@@ -13,19 +13,19 @@ async function main() {
     loadEnvFile(values["env-file"]);
   }
 
-  if (values["pg-host"]) {
-    process.env.PGHOST = values["pg-host"];
+  if (values["mysql-host"]) {
+    process.env.MYSQL_HOST = values["mysql-host"];
   }
 
   const { getHostingerApi } = await import("@/shared/api/hostinger.api");
-  const { verifyPostgresConnection, closePostgresPool } = await import("@/shared/database/postgres");
+  const { verifyMysqlConnection, closeMysqlPool } = await import("@/shared/database/mysql");
   const results = await Promise.allSettled([
     Promise.resolve().then(() => getHostingerApi().getConfiguredStore()),
-    verifyPostgresConnection(),
+    verifyMysqlConnection(),
   ]);
 
   for (const [index, result] of results.entries()) {
-    const service = index === 0 ? "Hostinger" : "PostgreSQL";
+    const service = index === 0 ? "Hostinger" : "MySQL";
 
     if (result.status === "fulfilled") {
       console.log(`${service}: connected.`);
@@ -36,7 +36,7 @@ async function main() {
     }
   }
 
-  await closePostgresPool();
+  await closeMysqlPool();
 }
 
 main().catch(() => {

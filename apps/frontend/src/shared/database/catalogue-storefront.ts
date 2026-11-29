@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { catalogueProduct } from "@/shared/database/catalogue";
 import { currencyDigits } from "@/shared/utils/admin-catalogue";
 import type { Catalog, StorefrontProduct } from "@/shared/types/storefront";
@@ -9,11 +9,11 @@ export async function localStorefrontCatalog(
   page: number,
   categorySlug: string,
 ) {
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
   const where = `p.status='published' AND ($1='' OR EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN product_categories c ON c.id=pc.category_id WHERE pc.product_id=p.id AND c.slug=$1))`;
   const count = (
     await pool.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM catalogue_products p WHERE ${where}`,
+      `SELECT count(*) AS count FROM catalogue_products p WHERE ${where}`,
       [categorySlug],
     )
   ).rows[0].count;

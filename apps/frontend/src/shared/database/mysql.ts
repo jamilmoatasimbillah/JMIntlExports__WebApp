@@ -1,0 +1,99 @@
+import "server-only";
+
+import mysql, { type PoolConnection, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
+import { z } from "zod";
+
+const configSchema = z.object({
+  MYSQL_HOST: z.string().min(1),
+  MYSQL_PORT: z.coerce.number().int().min(1).max(65535),
+  MYSQL_DATABASE: z.string().min(1),
+  MYSQL_USER: z.string().min(1),
+  MYSQL_PASSWORD: z.string().min(1),
+});
+
+export type QueryResult<T> = { rows: T[]; rowCount: number };
+
+// Preserve reusable numbered bindings, including repeated/out-of-order parameters.
+// SQL is application-owned; values are always sent separately to the driver.
+export function bindParameters(sql: string, values: readonly unknown[]) {
+  const parameters: unknown[] = [];
+  const statement = sql.replace(/'(?:''|[^'])*'|`[^`]*`|"[^"]*"|\$(\d+)/g, (token, index) => {
+    if (!index) return token;
+    const i = Number(index) - 1;
+    if (i >= values.length) throw new Error("Missing database parameter.");
+    const value = values[i];
+    parameters.push(value instanceof Uint8Array ? Buffer.from(value) : value);
+    return "?";
+  });
+  return { statement, parameters };
+}
+
+export class PoolClient {
+  constructor(private readonly connection: PoolConnection) {}
+
+  // Existing repositories return typed rows and affected counts through one contract.
+  async query<T = RowDataPacket>(sql: string, values: readonly unknown[] = []): Promise<QueryResult<T>> {
+    const { statement, parameters } = bindParameters(sql, values);
+    const [result] = await this.connection.query<RowDataPacket[] | ResultSetHeader>({ sql: statement, timeout: 12_000 }, parameters);
+    const rows = Array.isArray(result) ? result as unknown as T[] : [];
+    if (/GET_LOCK\(/i.test(sql) && /,10\)/.test(sql) && !(rows[0] as { locked?: boolean })?.locked)
+      throw new Error("Database operation is busy. Retry shortly.");
+    return { rows, rowCount: Array.isArray(result) ? rows.length : result.affectedRows };
+  }
+
+  release(destroy = false) {
+    if (destroy) { this.connection.destroy(); return; }
+    // Named locks survive COMMIT/ROLLBACK. Do not return a locked session to the pool.
+    this.connection.query("SELECT RELEASE_ALL_LOCKS()")
+      .then(() => this.connection.release(), () => this.connection.destroy());
+  }
+}
+
+export class Pool {
+  private readonly pool;
+
+  constructor(config: z.infer<typeof configSchema>) {
+    this.pool = mysql.createPool({
+      host: config.MYSQL_HOST, port: config.MYSQL_PORT, database: config.MYSQL_DATABASE,
+      user: config.MYSQL_USER, password: config.MYSQL_PASSWORD,
+      connectionLimit: 5, connectTimeout: 5_000, idleTimeout: 30_000,
+      timezone: "Z", charset: "utf8mb4_bin", supportBigNumbers: true, bigNumberStrings: true,
+      multipleStatements: false, flags: ["-FOUND_ROWS"],
+      typeCast(field, next) {
+        if (["exists", "locked", "publication_started", "has_image", "image_attached", "has_bytes"].includes(field.name)) { const value = field.string(); return value === null ? null : value === "1"; }
+        if (field.type === "TINY" && field.length === 1) { const value = field.string(); return value === null ? null : value === "1"; }
+        // COUNT is safe for application-sized tables; bigint columns remain exact strings.
+        if (field.type === "LONGLONG" && ["count", "total", "pictures", "attached"].includes(field.name)) return Number(field.string());
+        return next();
+      },
+    });
+    this.pool.on("connection", (connection) => {
+      connection.query("SET time_zone = '+00:00'");
+      connection.on("error", () => console.error("A MySQL connection failed."));
+    });
+  }
+
+  async connect() { return new PoolClient(await this.pool.getConnection()); }
+  async query<T = RowDataPacket>(sql: string, values: readonly unknown[] = []): Promise<QueryResult<T>> {
+    const client = await this.connect();
+    try { return await client.query<T>(sql, values); } finally { client.release(); }
+  }
+  async end() { await this.pool.end(); }
+}
+
+const databaseGlobal = globalThis as typeof globalThis & { mysqlPool?: Pool };
+export function getMysqlPool(): Pool {
+  if (databaseGlobal.mysqlPool) return databaseGlobal.mysqlPool;
+  const result = configSchema.safeParse(process.env);
+  if (!result.success) throw new Error("MySQL requires valid MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD settings.");
+  return databaseGlobal.mysqlPool = new Pool(result.data);
+}
+export async function verifyMysqlConnection() {
+  try { await getMysqlPool().query("SELECT 1 AS connected"); }
+  catch { throw new Error("MySQL connection failed. Check the server and MYSQL connection settings."); }
+}
+export async function closeMysqlPool() {
+  const pool = databaseGlobal.mysqlPool;
+  delete databaseGlobal.mysqlPool;
+  await pool?.end();
+}

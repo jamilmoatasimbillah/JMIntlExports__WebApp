@@ -1,6 +1,6 @@
 # Admin management
 
-Current catalogue/inventory ownership is documented in [Independent catalogue and packaged SKU inventory](catalogue-inventory.md). PostgreSQL now owns product listings, variants, images and inventory history; Hostinger holds mapped physical checkout SKUs. Product/variant saves automatically provision physical products and copy saved galleries. Category creation remains blocked by the missing documented provider API; see the independent-catalogue guide. The current storefront takes payment before admin stock confirmation; use Orders to approve inventory allocation or record rejection. Apply migrations 0005–0011 before deploying this revision. Earlier ISSU-5/ISSU-6 operating notes below remain useful for legacy remote/draft recovery, but the independent-catalogue guide takes precedence where ownership differs.
+Current catalogue/inventory ownership is documented in [Independent catalogue and packaged SKU inventory](catalogue-inventory.md). MySQL now owns product listings, variants, images and inventory history; Hostinger holds mapped physical checkout SKUs. Product/variant saves automatically provision physical products and copy saved galleries. Category creation remains blocked by the missing documented provider API; see the independent-catalogue guide. The current storefront takes payment before admin stock confirmation; use Orders to approve inventory allocation or record rejection. Apply migrations 0005–0011 before deploying this revision. Earlier ISSU-5/ISSU-6 operating notes below remain useful for legacy remote/draft recovery, but the independent-catalogue guide takes precedence where ownership differs.
 
 Order details, timeline provenance and refund follow-up instructions are in [Order management](order-management.md). Refund progress is tracked locally; actual refunds are processed externally.
 
@@ -23,7 +23,7 @@ Set server-only configuration in the local ignored environment file or your appl
 | Variable | Purpose |
 | --- | --- |
 | `ADMIN_ORIGIN` | Exact browser origin of the application, e.g. `http://localhost:3000` locally or the application's HTTPS origin in production. No path. State-changing admin requests must match this origin. |
-| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | Existing application PostgreSQL connection; use `jmintl_backend_db`. The application host must be able to reach this database. |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | Existing application MySQL connection; use `jmintl_backend_db`. The application host must be able to reach this database. |
 | `HOSTINGER_API_TOKEN` | Private management API bearer token, server-only. |
 | `HOSTINGER_STORE_ID` | Explicit store ID from ISSU-2. |
 | `HOSTINGER_SALES_CHANNEL_ID` | Existing public custom channel; used for store currency and public catalogue visibility. |
@@ -31,25 +31,25 @@ Set server-only configuration in the local ignored environment file or your appl
 
 The connection configuration uses the five `PG*` variables above. `DATABASE_URL` is not currently supported; supplying that URL alone does not configure the app or migration manager. For a copyable environment example and host-versus-Compose settings, see [connection configuration](../integrations/README.md).
 
-Production login requires HTTPS and uses a Secure, HttpOnly, SameSite=Lax host-only session cookie. Local development uses the corresponding non-Secure cookie. Sessions expire eight hours after login. Logout and operator password reset revoke sessions. Passwords use Node's scrypt with random 32-byte salts, N=32768, r=8, p=3, and 64-byte derived keys; only hashes are stored. Session token hashes are stored in PostgreSQL.
+Production login requires HTTPS and uses a Secure, HttpOnly, SameSite=Lax host-only session cookie. Local development uses the corresponding non-Secure cookie. Sessions expire eight hours after login. Logout and operator password reset revoke sessions. Passwords use Node's scrypt with random 32-byte salts, N=32768, r=8, p=3, and 64-byte derived keys; only hashes are stored. Session token hashes are stored in MySQL.
 
-There is no public registration, default password, emailed reset, or user-management screen. Only the admin role exists. Login throttling is shared in PostgreSQL: five attempts per normalized email and 100 globally per 15-minute window. Successful attempts count too. After reaching the limit, wait for the window to expire. The global gate also limits attempts using changing email addresses.
+There is no public registration, default password, emailed reset, or user-management screen. Only the admin role exists. Login throttling is shared in MySQL: five attempts per normalized email and 100 globally per 15-minute window. Successful attempts count too. After reaching the limit, wait for the window to expire. The global gate also limits attempts using changing email addresses.
 
 Next.js development Server Function argument logging is disabled in `next.config.mjs` so login passwords are not printed. Keep this setting when debugging authentication.
 
 ## Account management
 
-Before provisioning accounts, configure PostgreSQL and apply the schema using the separate [migration management guide](../migrations/README.md). Migration execution does not create an administrator account. Account commands need the source package, installed dependencies, and access to that same database; the HTTP runtime uses standalone output.
+Before provisioning accounts, configure MySQL and apply the schema using the separate [migration management guide](../migrations/README.md). Migration execution does not create an administrator account. Account commands need the source package, installed dependencies, and access to that same database; the HTTP runtime uses standalone output.
 
 Run account commands from `apps/frontend/` with Node.js 22 or 24. For local host commands using the Compose environment:
 
 ```sh
-npm run admin -- create --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
-npm run admin -- reset --email admin@example.com --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
-npm run admin -- cleanup --env-file ../../env_files/.env.frontend --pg-host 127.0.0.1
+npm run admin -- create --email admin@example.com --env-file ../../env_files/.env.frontend --mysql-host 127.0.0.1
+npm run admin -- reset --email admin@example.com --env-file ../../env_files/.env.frontend --mysql-host 127.0.0.1
+npm run admin -- cleanup --env-file ../../env_files/.env.frontend --mysql-host 127.0.0.1
 ```
 
-For direct Next.js configuration, use `--env-file .env.local` and omit the host override. Existing process environment variables take precedence over loaded file values; `--pg-host` explicitly overrides either source.
+For direct Next.js configuration, use `--env-file .env.local` and omit the host override. Existing process environment variables take precedence over loaded file values; `--mysql-host` explicitly overrides either source.
 
 On a deployed server, supply its database environment and omit the local env-file and host override:
 
@@ -68,7 +68,7 @@ A local workstation database is not automatically reachable from a hosted applic
 ## Catalogue behavior
 
 - Categories are local storefront groupings with unique slugs. Products can have multiple assignments or none. Deleting a category removes assignments and keeps products.
-- Assignments are saved separately from product details. If assignment fails, retry that save on the same product. Products and categories do not participate in a shared transaction across Hostinger and PostgreSQL.
+- Assignments are saved separately from product details. If assignment fails, retry that save on the same product. Products and categories do not participate in a shared transaction across Hostinger and MySQL.
 - Public filters intersect assignments with the public sales channel and paginate across all matching public products. Private drafts and archived products are never loaded through the management API into the storefront. Stale external product IDs are ignored in public filters.
 - When category storage or indexing is unavailable, the unfiltered public catalogue still loads and shows a recoverable category warning. Public indexing is bounded at 20,000 products; exceeding the bound falls back to the unfiltered catalogue.
 - New products are saved as private local drafts. Add details and a picture, save your changes, then choose Publish product and confirm. Saving or editing a draft never creates a Hostinger product. Categories and detailed variant stock/prices are managed on the published product. Existing nonphysical products are listed, but their metadata/prices/stock are edited through Hostinger Store Manager.
@@ -81,7 +81,7 @@ A local workstation database is not automatically reachable from a hosted applic
 Apply migrations through `0003_draft_picture_gallery.sql` using the [migration manager](../migrations/README.md) before deploying this version. Product lists show local drafts and publication follow-up separately from Hostinger's catalogue. Local drafts live at `/admin/drafts/{id}` and are never included in public shopping results.
 
 1. Choose New physical product, enter the name/description/positive price, and optionally select up to ten pictures.
-2. Choose Save draft. Details and draft pictures are stored in PostgreSQL without creating a remote product. Files are saved one at a time. If a batch stops partway through, open the saved draft to review which pictures were saved before selecting the remaining files; do not create another draft copy.
+2. Choose Save draft. Details and draft pictures are stored in MySQL without creating a remote product. Files are saved one at a time. If a batch stops partway through, open the saved draft to review which pictures were saved before selecting the remaining files; do not create another draft copy.
 3. Review or edit the draft. Save detail changes before publishing. A draft holds up to ten pictures. Adding pictures appends them. Use Make main picture to choose its cover, and Remove to discard an unwanted draft picture before publication. Removing the main picture selects the first remaining picture. Draft previews require an active admin session and are served with private/no-store caching.
 4. Choose Publish product and confirm. This is the only new-product workflow that creates a live Hostinger product. Hostinger's creation endpoint publishes immediately, so saved pictures attach after creation, one per server request. The interface reports remaining pictures and continues while the page stays open. The product can briefly be visible without all its pictures, or remain incomplete if attachment fails; creation and attachment are not atomic.
 5. After success, the published product editor opens. Use it for category assignments, variant inventory/prices, and additional pictures.
@@ -92,7 +92,7 @@ Uploads show a local selection preview. Keep Use the first selected picture as m
 
 The server requests a signed multipart upload grant, posts the file to the verified Hostinger quarantine bucket, and calls the scan/attach endpoint with its object name. Neither management tokens nor signed upload fields are sent to the browser. The application caps individual files at 15 MiB even when a provider grant allows more. Next.js Server Actions accept 16 MiB request bodies to leave room for form metadata. Any upstream hosting/proxy body limits must permit the same request size; a 413 response means the request was rejected before the upload handler. The existing local proxy already allows larger bodies. Uploads use a bounded 60-second storage request timeout; do not blindly retry after a lost attachment response.
 
-Private picture bytes are persisted in PostgreSQL for drafts and released individually after confirmed attachment. Picture metadata and states are retained to make retries safe. Include these bytes in normal database capacity planning/backups. Published pictures remain in Hostinger's CDN; no application filesystem storage or new storage service is required.
+Private picture bytes are persisted in MySQL for drafts and released individually after confirmed attachment. Picture metadata and states are retained to make retries safe. Include these bytes in normal database capacity planning/backups. Published pictures remain in Hostinger's CDN; no application filesystem storage or new storage service is required.
 
 ## Save failures and concurrency
 
@@ -115,7 +115,7 @@ npm run typecheck
 npm run build
 ```
 
-The database integration test is skipped by default. To run it, create a disposable PostgreSQL database named exactly `issu5_test`, apply migrations to it, and supply its connection variables with `ADMIN_TEST_DATABASE=1` when running `npm test`. The test truncates only that explicitly opted-in database's admin/category tables. All Hostinger writes in tests are mocked. Never point it at application data.
+The database integration test is skipped by default. To run it, create a disposable MySQL database named exactly `issu5_test`, apply migrations to it, and supply its connection variables with `ADMIN_TEST_DATABASE=1` when running `npm test`. The test truncates only that explicitly opted-in database's admin/category tables. All Hostinger writes in tests are mocked. Never point it at application data.
 
 Browser verification used a disposable database for category writes and read-only access to the configured Hostinger store. Live product creation, price changes, and stock changes were not performed.
 
@@ -124,7 +124,7 @@ Batch selection is limited to ten files by this application, with a ten-picture 
 
 ## Stock availability (ISSU-6)
 
-Apply migration `0004_variant_stock_snapshots.sql` before deploying this version. Hostinger remains the stock authority; PostgreSQL stores a per-store/per-variant snapshot with quantity, tracking, provider availability, last successful check, and refresh outcome. It is not a local reservation or editable balance. Stock snapshots refresh on availability reads, immediately before checkout, and after confirmed admin stock changes. A local refresh failure after a remote save is reported separately; do not repeat a successful stock mutation to repair the snapshot.
+Apply migration `0004_variant_stock_snapshots.sql` before deploying this version. Hostinger remains the stock authority; MySQL stores a per-store/per-variant snapshot with quantity, tracking, provider availability, last successful check, and refresh outcome. It is not a local reservation or editable balance. Stock snapshots refresh on availability reads, immediately before checkout, and after confirmed admin stock changes. A local refresh failure after a remote save is reported separately; do not repeat a successful stock mutation to repair the snapshot.
 
 Physical products require enabled stock tracking and a known sufficient quantity to order from this application. Set the actual quantity and enable tracking in the product's variant editor; publishing alone does not make stock available. Unknown and untracked physical stock block checkout. Digital products retain their provider-defined tracking behavior.
 

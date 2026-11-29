@@ -6,7 +6,7 @@ Run `npm --prefix apps/frontend run package:deploy` to create `apps/frontend/out
 
 The [deployment guide](apps/frontend/wiki/deployment/README.md) covers storefront settings, private admin configuration, migrations, initial account creation, and preview checks. The source ZIP excludes private environments, dependencies, builds, and infrastructure. Packaging does not publish the application.
 
-Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. The application includes a live Hostinger catalogue and hosted checkout, plus protected admin login, product/pricing/stock management, multi-picture uploads and customer galleries, explicit draft publication, and local storefront categories. Next.js server code handles private integration and PostgreSQL access; no separate backend service is required.
+Infrastructure and Next.js frontend for JM International Exports. The frontend follows the Codeken LMS engineering conventions. The application includes a live Hostinger catalogue and hosted checkout, plus protected admin login, product/pricing/stock management, multi-picture uploads and customer galleries, explicit draft publication, and local storefront categories. Next.js server code handles private integration and MySQL access; no separate backend service is required.
 
 ## Quick start
 
@@ -19,13 +19,13 @@ cp -n .env.dist .env.local
 npm run dev
 ```
 
-Populate `.env.local` before starting: storefront shopping needs `HOSTINGER_SALES_CHANNEL_ID` and the HTTPS `HOSTINGER_STORE_URL` checkout return address. Admin operations additionally need the private Hostinger management token, explicit store ID, and PostgreSQL settings. Follow the [connection guide](apps/frontend/wiki/integrations/README.md).
+Populate `.env.local` before starting: storefront shopping needs `HOSTINGER_SALES_CHANNEL_ID` and the HTTPS `HOSTINGER_STORE_URL` checkout return address. Admin operations additionally need the private Hostinger management token, explicit store ID, and MySQL settings. Follow the [connection guide](apps/frontend/wiki/integrations/README.md).
 
 Open http://localhost:3000. Admin login is http://localhost:3000/admin/login; set `ADMIN_ORIGIN=http://localhost:3000` for this direct development address. Public checkout still returns to the configured HTTPS storefront domain.
 
 ## Admin and migration setup
 
-The admin page has no default account. Start/configure PostgreSQL, then run from `apps/frontend/` using the private configuration file:
+The admin page has no default account. Start/configure MySQL, then run from `apps/frontend/` using the private configuration file:
 
 ```sh
 npm run migration:status -- --env-file .env.local
@@ -34,9 +34,9 @@ npm run migration:check -- --env-file .env.local
 npm run admin -- create --email admin@example.com --env-file .env.local
 ```
 
-Replace the example email with your administrator address. Password entry is hidden. `migration:check` succeeds only when history is valid and no scripts are pending. Create future SQL scripts with `npm run migration:create -- add-product-notes`. A failed migration run rolls back the pending batch; previously completed runs remain applied. See [migration management](apps/frontend/wiki/migrations/README.md) for transaction restrictions and legacy history adoption, and [admin management](apps/frontend/wiki/admin/README.md) for login and account operations.
+Replace the example email with your administrator address. Password entry is hidden. `migration:check` succeeds only when history is valid and no scripts are pending. Create future SQL scripts with `npm run migration:create -- add-product-notes`. MySQL DDL commits implicitly. A failed migration is marked for manual recovery; the manager refuses automatic replay. See [migration management](apps/frontend/wiki/migrations/README.md) for recovery rules and migration history checks, and [admin management](apps/frontend/wiki/admin/README.md) for login and account operations.
 
-Connections currently use `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`; setting `DATABASE_URL` alone has no effect. Production requires PostgreSQL reachable from the hosted application, HTTPS, the exact `ADMIN_ORIGIN`, applied migrations, and a provisioned account. Uploading the ZIP does not perform that setup.
+Connections currently use `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD`; setting `DATABASE_URL` alone has no effect. Production requires MySQL reachable from the hosted application, HTTPS, the exact `ADMIN_ORIGIN`, applied migrations, and a provisioned account. Uploading the ZIP does not perform that setup.
 
 ## Docker setup
 
@@ -84,14 +84,15 @@ docker compose stop frontend nginx
 
 ## Existing infrastructure
 
-The existing PostgreSQL, database bootstrap, RabbitMQ, and pgAdmin definitions remain available. PostgreSQL is required for admin sessions and local categories; it is not required for unfiltered shopping and checkout. RabbitMQ and pgAdmin are optional tools. `docker compose up --build -d` starts all enabled services, including these tools; use the named frontend/proxy command above for the current scope. For local admin use, start the database and its bootstrap before applying application migrations:
+MySQL 8.4 is the primary application database for the catalogue, admin sessions, inventory and order/refund history. RabbitMQ and Adminer remain optional. The frontend Compose service waits for a healthy MySQL server. Start it before applying migrations:
 
 ```sh
-docker compose up -d postgres postgres-bootstrap
-docker compose wait postgres-bootstrap
+docker compose up -d mysql
 ```
 
-When running migration/account commands on the host with the Compose configuration, use `--env-file ../../env_files/.env.frontend --pg-host 127.0.0.1` from `apps/frontend/`. The application container itself uses `PGHOST=postgres`.
+Set matching database/user/password values in `env_files/.env.mysql` and `env_files/.env.frontend`; use a distinct root password. MySQL creates the application database/user on first initialization. Existing initialized volumes retain their credentials. Existing PostgreSQL users must follow the [data transfer and cutover guide](apps/frontend/wiki/migrations/mysql-transition.md) before starting the new application. PostgreSQL data is retained in `.data/postgres` and is never read as a MySQL data directory.
+
+When running migration/account commands on the host with the Compose configuration, use `--env-file ../../env_files/.env.frontend --mysql-host 127.0.0.1` from `apps/frontend/`. The application container itself uses `MYSQL_HOST=mysql`.
 
 Existing backend and WebSocket proxy routes are reserved and have no running upstream services.
 
@@ -99,10 +100,10 @@ Existing backend and WebSocket proxy routes are reserved and have no running ups
 | --- | --- |
 | Nginx / frontend | http://localhost:7880 |
 | Direct Next.js development | http://localhost:3000 |
-| PostgreSQL, when started | localhost:5432 |
+| MySQL, when started | localhost:3306 |
 | RabbitMQ, when started | localhost:5672 |
 | RabbitMQ management, when started | http://localhost:15672 |
-| pgAdmin, when started | http://localhost:5050 |
+| Adminer, when started | http://localhost:5050 |
 
 The pre-existing `deployment/nginx/secure/` and `not-secured/` files contain reference-project hosts, upstreams, and certificate paths. They are not selected by either current Compose mode. Configure the real deployment domain and TLS in a future deployment requirement.
 
@@ -118,13 +119,14 @@ apps/frontend/
   src/features/               # Domain components and behavior
   src/shared/api/             # BaseApi and public/private Hostinger providers
   src/shared/auth/            # Server-validated admin sessions and password hashing
-  src/shared/database/        # PostgreSQL, categories, and migration manager
-  migrations/                 # Numbered PostgreSQL schema migrations
+  src/shared/database/        # MySQL, categories, and migration manager
+  migrations/                 # Numbered MySQL schema migrations
+  legacy-postgres/            # Original PostgreSQL SQL for audit/transfer
   scripts/                    # Migration and admin operator commands
   src/shared/ui/              # Atoms, molecules, organisms, hooks, lib
   wiki/                       # Durable frontend documentation
 docker/                       # Shared Compose definitions
-deployment/                   # Nginx and existing database bootstrap
+deployment/                   # Nginx configuration
 env_files_dist/               # Committed environment examples
 env_files/                    # Ignored local environment files
 ```

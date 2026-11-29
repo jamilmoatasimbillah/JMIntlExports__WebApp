@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { StorefrontApi } from "@/shared/api/storefront.api";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import {
   withCatalogueStoreLock,
   pollCatalogueOrders,
@@ -90,7 +90,7 @@ export async function catalogueAvailability(
       const checkedAt = new Date().toISOString();
       const checked = await client.query(
         "UPDATE catalogue_variants SET checked_at=$2,checkout_checked_revision=$3 WHERE id=$1 AND revision=$3",
-        [local.id, checkedAt, local.revision],
+        [local.id, new Date(checkedAt), local.revision],
       );
       if (!checked.rowCount) return unavailable;
       return {
@@ -158,7 +158,7 @@ export async function catalogueAvailability(
     const checkedAt = new Date().toISOString();
     await client.query(
       "UPDATE catalogue_variants SET checked_at=$2 WHERE id=$1",
-      [local.id, checkedAt],
+      [local.id, new Date(checkedAt)],
     );
     if (local.on_hand === 0 || variant.inventory_quantity === 0)
       return stockDecision(
@@ -202,7 +202,7 @@ export async function checkoutLocalVariant(input: {
 }) {
   const storeId = configuredStore();
   const row = (
-    await getPostgresPool().query<CatalogueVariant & { status: string }>(
+    await getMysqlPool().query<CatalogueVariant & { status: string }>(
       "SELECT v.*,p.status FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1",
       [z.uuid().parse(input.variantId)],
     )

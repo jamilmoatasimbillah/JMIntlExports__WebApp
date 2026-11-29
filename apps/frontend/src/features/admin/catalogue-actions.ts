@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { assertSameOrigin, requireAdmin } from "@/shared/auth/session";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import {
   createCatalogueWithSku,
   catalogueProduct,
@@ -39,7 +39,7 @@ async function result<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
       error:
         error instanceof AdminError
           ? error.message
-          : (error as { code?: string }).code === "23505"
+          : (error as { code?: string }).code === "ER_DUP_ENTRY"
             ? "That SKU or Hostinger mapping is already in use."
             : error instanceof z.ZodError
               ? "Check the entered values."
@@ -240,7 +240,7 @@ export async function adoptHostingerProductAction(
         "This item needs a positive price in the chosen currency.",
       );
     const mapped = (
-      await getPostgresPool().query<{ product_id: string }>(
+      await getMysqlPool().query<{ product_id: string }>(
         "SELECT product_id FROM catalogue_variants WHERE store_id=$1 AND hostinger_product_id=$2",
         [process.env.HOSTINGER_STORE_ID, remote.id],
       )

@@ -1,9 +1,9 @@
 import "server-only";
 
 import { randomUUID, createHash } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { PoolClient } from "@/shared/database/mysql";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import {
   catalogueProduct,
   postInventoryMovement,
@@ -36,12 +36,12 @@ export async function withCatalogueStoreLock<T>(
   work: (client: PoolClient, storeId: string) => Promise<T>,
 ) {
   const storeId = configuredStore();
-  const client = await getPostgresPool().connect();
+  const client = await getMysqlPool().connect();
   let locked = false;
   try {
     locked = (
       await client.query<{ locked: boolean }>(
-        "SELECT pg_try_advisory_lock(hashtextextended($1,66)) AS locked",
+        "SELECT GET_LOCK(SHA2(CONCAT('jm:66:', $1),256),0) AS locked",
         [storeId],
       )
     ).rows[0].locked;
@@ -52,7 +52,7 @@ export async function withCatalogueStoreLock<T>(
     try {
       if (locked)
         await client.query(
-          "SELECT pg_advisory_unlock(hashtextextended($1,66))",
+          "SELECT RELEASE_LOCK(SHA2(CONCAT('jm:66:', $1),256))",
           [storeId],
         );
       client.release();
@@ -196,7 +196,7 @@ export async function reconcileCatalogueOrders(
           await client.query(
             `INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,applied,needs_review,provider_order_total,provider_paid_total,payment_ready)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-          ON CONFLICT(store_id,order_id,line_id) DO UPDATE SET payment_status=$8,order_status=$9,applied=catalogue_order_lines.applied OR $10,needs_review=$11,provider_order_total=$12,provider_paid_total=$13,payment_ready=$14`,
+          ON DUPLICATE KEY UPDATE payment_status=$8,order_status=$9,applied=catalogue_order_lines.applied OR $10,needs_review=$11,provider_order_total=$12,provider_paid_total=$13,payment_ready=$14`,
             [
               storeId,
               order.id,

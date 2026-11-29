@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool } from "@/shared/database/mysql";
 
 import { stockDecision } from "@/shared/utils/stock";
 import { stockInputSchema } from "@/shared/types/stock";
@@ -86,17 +86,17 @@ test("checkout rejects stock/origin tampering, deduplicates and never retries un
 });
 
 test("stock lock rejects overlap and releases after failure", async () => {
-  const global = globalThis as typeof globalThis & { postgresPool?: Pool };
-  const original = global.postgresPool;
+  const global = globalThis as typeof globalThis & { mysqlPool?: Pool };
+  const original = global.mysqlPool;
   let locked = false;
   let released = 0;
-  global.postgresPool = { connect: async () => ({ query: async (sql: string) => {
-    if (sql.includes("pg_try_advisory_lock")) {
+  global.mysqlPool = { connect: async () => ({ query: async (sql: string) => {
+    if (sql.includes("GET_LOCK")) {
       const acquired = !locked;
       if (acquired) locked = true;
       return { rows: [{ locked: acquired }] };
     }
-    if (sql.includes("pg_advisory_unlock")) locked = false;
+    if (sql.includes("RELEASE_LOCK")) locked = false;
     return { rows: [] };
   }, release: () => { released++; } }) } as unknown as Pool;
   try {
@@ -107,5 +107,5 @@ test("stock lock rejects overlap and releases after failure", async () => {
     assert.equal(await withStockLock("store", "variant", async () => "fresh"), "fresh");
     assert.equal(locked, false);
     assert.equal(released, 3);
-  } finally { global.postgresPool = original; }
+  } finally { global.mysqlPool = original; }
 });

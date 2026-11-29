@@ -28,7 +28,7 @@ export function CatalogueSyncStatus({
         {product.automation_error ||
           (product.automation_state === "partial"
             ? variantCount
-              ? "Changes are saved in PostgreSQL and mirrored to the Hostinger physical products."
+              ? "Changes are saved in MySQL and mirrored to the Hostinger physical products."
               : "Add a variant to create its Hostinger physical product automatically."
             : "Saved locally. Synchronization has not finished.")}
       </p>

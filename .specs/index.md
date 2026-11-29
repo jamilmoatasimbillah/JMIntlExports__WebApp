@@ -10,5 +10,4 @@ This tracker owns infrastructure and application requirements for JM Internation
 | ISSU-4 | [Frontend deployment package](requirements/0004_frontend-deployment-package/spec.md)                       | Completed (versioned package verified; closed at user request)                                                                                                                          |
 | ISSU-5 | [Admin login and catalogue management](requirements/0005_admin-catalogue-management/spec.md)               | Completed (closed at user request; production deployment/provisioning separate)                                                                                                         |
 | ISSU-6 | [Admin experience and stock availability](requirements/0006_admin-experience-improvements/spec.md) | Completed (closed at user request on 2026-11-29; catalogue/inventory, payment-first orders and conditional refund tracking delivered; category automation provider-blocked; release and remaining checks deferred) |
-
-| ISSU-7 | [MySQL primary database](requirements/0007_mysql-primary-database/spec.md) | Active |
+| ISSU-7 | [MySQL primary database](requirements/0007_mysql-primary-database/spec.md) | Implemented and verified (local cutover complete; production deployment separate) |

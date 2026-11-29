@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Pool } from "pg";
+import type { Pool } from "@/shared/database/mysql";
 import { z } from "zod";
 
 import type { AdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
@@ -24,7 +24,7 @@ export async function publishDraft(
   try {
     locked = (
       await client.query<{ locked: boolean }>(
-        "SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked",
+        "SELECT GET_LOCK(SHA2(CONCAT('jm:0:', $1),256),0) AS locked",
         [id],
       )
     ).rows[0].locked;
@@ -169,7 +169,7 @@ export async function publishDraft(
         [picture.id],
       );
       const pending = await client.query<{ count: number }>(
-        "SELECT count(*)::int AS count FROM draft_product_images WHERE draft_id=$1 AND state <> 'attached'",
+        "SELECT count(*) AS count FROM draft_product_images WHERE draft_id=$1 AND state <> 'attached'",
         [id],
       );
       // One picture per action keeps each upload within the host request timeout.
@@ -182,7 +182,7 @@ export async function publishDraft(
     try {
       if (locked)
         await client.query(
-          "SELECT pg_advisory_unlock(hashtextextended($1,0))",
+          "SELECT RELEASE_LOCK(SHA2(CONCAT('jm:0:', $1),256))",
           [id],
         );
     } catch (error) {

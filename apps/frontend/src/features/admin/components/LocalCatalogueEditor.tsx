@@ -273,7 +273,7 @@ export function LocalCatalogueEditor({
               </section>
               <EditorSection
                 title="Catalogue images"
-                description="Images are stored in PostgreSQL and copied to Hostinger physical products. Local removals and main-image changes may need remote review."
+                description="Images are stored in MySQL and copied to Hostinger physical products. Local removals and main-image changes may need remote review."
               >
                 <SavedImageGallery
                   images={images}
@@ -295,7 +295,7 @@ export function LocalCatalogueEditor({
           <EditorSection title="Catalogue overview">
             <p className="text-xs leading-6 text-stone-500">
               Product details, images, categories, SKUs and inventory movements
-              live in PostgreSQL. Each SKU links to a physical Hostinger product
+              live in MySQL. Each SKU links to a physical Hostinger product
               used at checkout. Customers can pay before stock is confirmed; use
               Orders to record admin confirmation.
             </p>

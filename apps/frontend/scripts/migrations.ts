@@ -14,7 +14,7 @@ async function main() {
     allowPositionals: true,
     options: {
       "env-file": { type: "string" },
-      "pg-host": { type: "string" },
+      "mysql-host": { type: "string" },
       "adopt-legacy": { type: "boolean", default: false },
     },
   });
@@ -35,12 +35,12 @@ async function main() {
   if (values["adopt-legacy"] && command !== "run")
     throw new MigrationError("--adopt-legacy is supported only with run.");
   if (values["env-file"]) loadEnvFile(values["env-file"]);
-  if (values["pg-host"]) process.env.PGHOST = values["pg-host"];
-  const { getPostgresPool, closePostgresPool } =
-    await import("@/shared/database/postgres");
+  if (values["mysql-host"]) process.env.MYSQL_HOST = values["mysql-host"];
+  const { getMysqlPool, closeMysqlPool } =
+    await import("@/shared/database/mysql");
 
   try {
-    const pool = getPostgresPool();
+    const pool = getMysqlPool();
 
     if (command === "run") {
       const applied = await runMigrations(
@@ -68,7 +68,7 @@ async function main() {
         );
     }
   } finally {
-    await closePostgresPool();
+    await closeMysqlPool();
   }
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { resetTestDatabase } from "./mysql-fixture";
 
 import {
   getDraft,
@@ -15,7 +16,7 @@ import { ImageAttachUncertainError } from "@/shared/utils/admin-error";
 import nextHeaders from "next/headers";
 import axios, { AxiosHeaders } from "axios";
 
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 import { hashPassword, hashToken } from "@/shared/auth/password";
 import {
   login,
@@ -46,8 +47,8 @@ test(
   "isolated database: session lifecycle, authorization, throttling, category integrity, and safe writes",
   { skip: process.env.ADMIN_TEST_DATABASE !== "1" },
   async (t) => {
-    assert.equal(process.env.PGDATABASE, "issu5_test");
-    const pool = getPostgresPool();
+    assert.equal(process.env.MYSQL_DATABASE, "issu5_test");
+    const pool = getMysqlPool();
     const jar = new Map<string, string>();
     let origin = "http://localhost:3055";
     let cookieOptions: Record<string, unknown> = {};
@@ -71,9 +72,7 @@ test(
     process.env.HOSTINGER_SALES_CHANNEL_ID = "scha_test";
 
     try {
-      await pool.query(
-        "TRUNCATE product_drafts, admin_product_creations, admin_login_attempts, admin_sessions, admin_accounts, product_category_links, product_categories CASCADE",
-      );
+      await resetTestDatabase(pool);
       await pool.query(
         "INSERT INTO admin_accounts(id,email,password_hash) VALUES($1,$2,$3)",
         [accountId, email, await hashPassword(password)],
@@ -123,7 +122,7 @@ test(
       assert.notEqual(stored.rows[0].token_hash, cookie);
       assert.equal((await currentAdmin())?.id, accountId);
       await pool.query(
-        "UPDATE admin_sessions SET expires_at=now()-interval '1 second'",
+        "UPDATE admin_sessions SET expires_at=now()-INTERVAL 1 SECOND",
       );
       assert.equal(await currentAdmin(), null);
       await login({ email, password });
@@ -676,7 +675,7 @@ test(
       await assert.rejects(login({ email, password }), /Too many/);
     } finally {
       axios.defaults.adapter = originalAdapter;
-      await closePostgresPool();
+      await closeMysqlPool();
     }
   },
 );

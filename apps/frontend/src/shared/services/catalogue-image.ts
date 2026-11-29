@@ -1,12 +1,12 @@
 import "server-only";
 
 import { z } from "zod";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { currentAdmin } from "@/shared/auth/session";
 
 export const catalogueImageDependencies = {
   admin: currentAdmin,
-  pool: getPostgresPool,
+  pool: getMysqlPool,
 };
 
 export async function catalogueImageResponse(

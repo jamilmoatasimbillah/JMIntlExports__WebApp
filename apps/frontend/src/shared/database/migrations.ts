@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import type { Pool, PoolClient } from "pg";
+import type { Pool, PoolClient } from "@/shared/database/mysql";
 
 type Queryable = Pick<PoolClient, "query">;
 export class MigrationError extends Error {}
@@ -12,10 +12,10 @@ export type MigrationFile = {
   sql: string;
   checksum: string;
 };
-type History = { name: string; checksum: string | null };
+type History = { name: string; checksum: string | null; state?: string };
 export type MigrationStatus = {
   name: string;
-  state: "pending" | "applied" | "unverified" | "changed" | "missing";
+  state: "pending" | "applied" | "unverified" | "changed" | "missing" | "failed";
 };
 
 export async function readMigrations(directory: URL): Promise<MigrationFile[]> {
@@ -47,30 +47,20 @@ export async function readMigrations(directory: URL): Promise<MigrationFile[]> {
 }
 
 async function history(db: Queryable): Promise<History[]> {
-  const exists = await db.query<{ exists: string | null }>(
-    "SELECT to_regclass('public.app_migrations') AS exists",
-  );
-
-  if (!exists.rows[0].exists) return [];
-
-  const columns = await db.query(
-    "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_migrations' AND column_name='checksum'",
-  );
-  const records = await db.query<History>(
-    `SELECT name, ${columns.rowCount ? "checksum" : "NULL::text AS checksum"} FROM public.app_migrations ORDER BY name`,
-  );
-
-  return records.rows;
+  const exists = await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='app_migrations'");
+  if (!exists.rowCount) return [];
+  return (await db.query<History>("SELECT name,checksum,state FROM app_migrations ORDER BY name")).rows;
 }
 
 export function compareMigrations(
   files: MigrationFile[],
   applied: History[],
 ): MigrationStatus[] {
+  const failed = new Set(applied.filter((entry) => entry.state && entry.state !== "applied").map((entry) => entry.name));
   const records = new Map(applied.map((entry) => [entry.name, entry.checksum]));
   const statuses: MigrationStatus[] = files.map((file) => ({
     name: file.name,
-    state: !records.has(file.name)
+    state: failed.has(file.name) ? "failed" : !records.has(file.name)
       ? "pending"
       : records.get(file.name) === null
         ? "unverified"
@@ -99,6 +89,7 @@ export function validateHistory(
 ) {
   const invalid = statuses.find(
     (entry) =>
+      entry.state === "failed" ||
       entry.state === "changed" ||
       entry.state === "missing" ||
       (!adoptLegacy && entry.state === "unverified"),
@@ -127,57 +118,60 @@ export async function runMigrations(
 ): Promise<string[]> {
   const files = await readMigrations(directory);
   const client = await pool.connect();
-
   try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(505050)");
+    await client.query("SELECT GET_LOCK(SHA2(CONCAT('jm:migrations:',DATABASE()),256),10) AS locked");
+    await client.query("CREATE TABLE IF NOT EXISTS app_migrations (name varchar(255) PRIMARY KEY, applied_at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), checksum char(64), state varchar(16) NOT NULL DEFAULT 'applying') ENGINE=InnoDB");
     const statuses = compareMigrations(files, await history(client));
     validateHistory(statuses, adoptLegacy);
-    await client.query(
-      "CREATE TABLE IF NOT EXISTS public.app_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now(), checksum text)",
-    );
-    await client.query(
-      "ALTER TABLE public.app_migrations ADD COLUMN IF NOT EXISTS checksum text",
-    );
-
-    for (const entry of statuses.filter(
-      (entry) => entry.state === "unverified",
-    )) {
-      await client.query(
-        "UPDATE public.app_migrations SET checksum=$1 WHERE name=$2",
-        [files.find((file) => file.name === entry.name)!.checksum, entry.name],
-      );
+    for (const entry of statuses.filter((entry) => entry.state === "unverified")) {
+      await client.query("UPDATE app_migrations SET checksum=$1 WHERE name=$2", [files.find((file) => file.name === entry.name)!.checksum, entry.name]);
     }
-
     const applied: string[] = [];
-
     for (const entry of statuses.filter((entry) => entry.state === "pending")) {
       const file = files.find((file) => file.name === entry.name)!;
-
+      await client.query("INSERT INTO app_migrations(name,checksum,state) VALUES($1,$2,'applying')", [file.name, file.checksum]);
       try {
-        await client.query(file.sql);
-      } catch {
-        throw new MigrationError(
-          `Migration ${file.name} failed. All changes in this run were rolled back. Inspect its SQL and database permissions.`,
-        );
+        for (const statement of splitMigrationSql(file.sql)) await client.query(statement);
+        await client.query("UPDATE app_migrations SET state='applied',applied_at=CURRENT_TIMESTAMP(6) WHERE name=$1", [file.name]);
+      } catch (cause) {
+        await client.query("UPDATE app_migrations SET state='failed' WHERE name=$1", [file.name]);
+        throw new MigrationError(`Migration ${file.name} failed. MySQL DDL may already be committed. Restore a backup or review and repair the partial schema/history before retrying.`, { cause });
       }
-
-      await client.query(
-        "INSERT INTO public.app_migrations(name,checksum) VALUES($1,$2)",
-        [file.name, file.checksum],
-      );
       applied.push(file.name);
     }
-
-    await client.query("COMMIT");
-
     return applied;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
+  } finally { client.release(); }
+}
+
+// Migration files contain plain statements/single-statement SIGNAL triggers.
+// Stored programs and client-side DELIMITER commands are intentionally unsupported.
+export function splitMigrationSql(sql: string): string[] {
+  const statements: string[] = [];
+  let current = "";
+  let quote = "";
+  for (let i = 0; i < sql.length; i++) {
+    const c = sql[i];
+    if (!quote && (sql.slice(i, i + 2) === "--" || c === "#")) {
+      while (i < sql.length && sql[i] !== "\n") i++;
+      current += "\n";
+      continue;
+    }
+    if (!quote && sql.slice(i, i + 2) === "/*") throw new MigrationError("Block comments are unsupported in migrations.");
+    if (quote) {
+      current += c;
+      if (c === "\\") { current += sql[++i] ?? ""; continue; }
+      if (c === quote) {
+        if (sql[i + 1] === quote) current += sql[++i];
+        else quote = "";
+      }
+    } else if (["'", '\"', "`"].includes(c)) { quote = c; current += c; }
+    else if (c === ";") { if (current.trim()) statements.push(current.trim()); current = ""; }
+    else current += c;
   }
+  if (quote) throw new MigrationError("Unterminated SQL string.");
+  if (current.trim()) statements.push(current.trim());
+  if (statements.some((statement) => /^(?:BEGIN|COMMIT|ROLLBACK|DELIMITER)\b/i.test(statement))) throw new MigrationError("Migrations must contain standalone SQL statements.");
+  return statements;
 }
 
 export async function createMigration(
@@ -207,7 +201,7 @@ export async function createMigration(
       throw new MigrationError("Migration sequence changed. Run create again.");
     await writeFile(
       new URL(name, directory),
-      `-- ${slug}\n-- Write forward-only PostgreSQL SQL here. The manager owns the transaction.\n`,
+      `-- ${slug}\n-- Write forward-only MySQL SQL here. DDL commits implicitly; partial failures require review.\n`,
       { flag: "wx" },
     );
   } finally {

@@ -1,6 +1,6 @@
 # Independent catalogue and packaged SKU inventory
 
-PostgreSQL owns the customer-facing catalogue: product identity, description, currency, publication state, ordered images, categories and packaged variants. `/admin/products` lists these local records. `/admin/hostinger` lists external physical items separately. The storefront reads the local catalogue even when Hostinger is unavailable; checkout availability still fails closed when the provider cannot be verified.
+MySQL owns the customer-facing catalogue: product identity, description, currency, publication state, ordered images, categories and packaged variants. `/admin/products` lists these local records. `/admin/hostinger` lists external physical items separately. The storefront reads the local catalogue even when Hostinger is unavailable; checkout availability still fails closed when the provider cannot be verified.
 
 ## Payment-first orders — current policy
 
@@ -8,7 +8,7 @@ Apply migrations `0009_payment_first_confirmation.sql` and `0010_order_payment_r
 
 Customers can select a mapped published active variant and pay through Hostinger even at zero or insufficient stock. Stock-review holds do not prevent new payments. The server still verifies public membership, physical product identity, intended/current price and currency, payment configuration and checkout references. A successful eligibility response says `awaiting_confirmation`, not “In stock”. Payment-first checkout requires provider inventory enforcement to be disabled first through authorized synchronization; public reads never change that setting.
 
-The physical product retains a quantity mirror, while Hostinger's `manage_inventory` is false. Hostinger therefore does not automatically reduce that mirror when an order is paid. PostgreSQL remains the inventory ledger; do not inflate quantity or disable local inventory accounting to accept backorders. The last observed provider tracking mode is stored, preserving correct baseline arithmetic for older tracked orders during transition.
+The physical product retains a quantity mirror, while Hostinger's `manage_inventory` is false. Hostinger therefore does not automatically reduce that mirror when an order is paid. MySQL remains the inventory ledger; do not inflate quantity or disable local inventory accounting to accept backorders. The last observed provider tracking mode is stored, preserving correct baseline arithmetic for older tracked orders during transition.
 
 In **Orders**, Refresh imports the bounded authenticated Hostinger order history. New mapped paid lines are pending admin confirmation; capture alone does not deduct inventory. Payment readiness accepts `captured` or an authenticated `not_required` order whose known paid total covers its total. `not_required` without complete settled amounts remains blocked. The table shows plain payment labels and explains any disabled decision, including insufficient combined stock. The table shows product/variant/SKU, requested and current local units, unit prices, payment state and recorded decision. No customer address or email is retained in this queue.
 
@@ -23,7 +23,7 @@ The storefront and return page explain that payment precedes admin stock/deliver
 
 Apply migrations 0005–0011 using the existing migration manager before release. Applied migrations remain unchanged. Migration 0008 adds synchronization feedback, store-bound provisioning receipts and durable gallery-copy receipts. No live records are automatically imported by a migration.
 
-1. Create a private local product and select its currency. PostgreSQL saves the record first. The primary product list and storefront read PostgreSQL.
+1. Create a private local product and select its currency. MySQL saves the record first. The primary product list and storefront read MySQL.
 2. Add a variant such as 200g or 1kg, its unique SKU and exact price. Saving automatically creates a dedicated Hostinger physical product named `{product_name} - {variant_name}`, initializes its quantity mirror and checkout policy and retains the returned provider IDs. For example, Raisins and 500g become **Raisins - 500g**. Product currency is fixed after adding variants.
 3. Post reasoned stock receipts and upload catalogue images. These saves attempt automatic price, stock, visibility and image synchronization after committing locally. Product/variant renames update generated physical-product names.
 4. Review the saved/pending/review status. **Continue synchronization** processes up to three variants per request and up to three new images per variant. Repeat to finish larger changes. Work is request-driven; there is no background scheduler. Confirmed creations and image copies are reused.
@@ -35,7 +35,7 @@ The intended Hostinger category is named after the local product and should cont
 
 ### Failures and existing records
 
-A failed provider request does not discard a successful PostgreSQL save. Configure the Hostinger management credentials/store before retrying pending setup. An ambiguous physical-product creation is held for review and cannot be blindly repeated. A confirmed physical creation whose later stock setup fails is shown as **Created — setup incomplete**, with its ID read from the durable receipt. This differs from an unknown creation outcome. Continue setup reuses that ID; it does not create another physical product. Creation receipts are tied to their store; legacy receipts with no recoverable store association require review.
+A failed provider request does not discard a successful MySQL save. Configure the Hostinger management credentials/store before retrying pending setup. An ambiguous physical-product creation is held for review and cannot be blindly repeated. A confirmed physical creation whose later stock setup fails is shown as **Created — setup incomplete**, with its ID read from the durable receipt. This differs from an unknown creation outcome. Continue setup reuses that ID; it does not create another physical product. Creation receipts are tied to their store; legacy receipts with no recoverable store association require review.
 
 Ordinary forms no longer ask for provider IDs or require a separate Create Hostinger SKU step. The variant Hostinger panel exposes physical IDs as read-only references. Its **Recover uncertain creation** disclosure allows a verified existing physical-product ID only after a creation has an uncertain outcome. This exceptional recovery uses the existing single-checkout-item validation and unique mapping constraints.
 
@@ -63,7 +63,7 @@ Reconciliation is request-driven before stock synchronization and eligible check
 
 ## Catalogue images and storefront
 
-Catalogue images are stored separately in PostgreSQL. Draft/archived image bytes require an active administrator session; published images are public through `/api/catalogue/images/[id]`. URLs are application-owned paths, not provider upload tokens. The select/review/save/gallery flow supports up to ten images, main selection, removal and explicit partial-failure recovery. New local gallery images are copied automatically to each mapped physical product, main image first. Per-variant/image receipts prevent duplicate confirmed copies and hold ambiguous uploads for review. Provider failures preserve the gallery and display a separate synchronization warning.
+Catalogue images are stored separately in MySQL. Draft/archived image bytes require an active administrator session; published images are public through `/api/catalogue/images/[id]`. URLs are application-owned paths, not provider upload tokens. The select/review/save/gallery flow supports up to ten images, main selection, removal and explicit partial-failure recovery. New local gallery images are copied automatically to each mapped physical product, main image first. Per-variant/image receipts prevent duplicate confirmed copies and hold ambiguous uploads for review. Provider failures preserve the gallery and display a separate synchronization warning.
 
 The documented image API supports upload/attachment, but has no media delete/reorder operation. Local removal or a changed main image immediately affects the storefront and records that existing Hostinger copies need review; it does not claim to remove/reorder those remote copies. Deleted local images retain their attachment receipts. Uncertain attachment receipts remain blocked from automatic retry; compare the actual Hostinger gallery before recovering them. Variant-specific image assignment is deferred; each physical variant receives the product gallery.
 
@@ -73,6 +73,6 @@ The first storefront step keeps the existing visual design: one card per publish
 
 ## Product and variant references
 
-PostgreSQL UUIDs remain the stable product/variant identities used by relationships, images, inventory and public checkout requests. Hostinger physical product IDs and internal checkout references are saved automatically after creation. Operators never enter an internal Hostinger variant ID.
+MySQL UUIDs remain the stable product/variant identities used by relationships, images, inventory and public checkout requests. Hostinger physical product IDs and internal checkout references are saved automatically after creation. Operators never enter an internal Hostinger variant ID.
 
 The old `hostinger_catalog_id` and its store association are preserved for historical compatibility, but are no longer form fields and are not interpreted as category IDs. Category synchronization is explicitly marked unsupported until its provider API is established. No invented ID or manual catalogue reference is required to create a product.
