@@ -137,3 +137,13 @@ Payment-first result: migration 0009, fresh stock-independent eligibility, custo
 
 
 Disabled-action result: checkout labels now reflect selection/quantity/checking/readiness; authenticated paid totals resolve the reported `not_required` order's false hold; disabled admin decisions explain their prerequisites. Migration 0010 is applied locally, the reported Confirm/Reject actions are enabled, and the order remains pending with no allocation. Validation and operating-guide updates are recorded in progress.md.
+
+
+## Order detail and refund follow-up implementation
+
+1. Record R62–R66 and commit the plan before implementation; inspect provider detail contracts and local decision/reconciliation paths.
+2. Add forward-only order snapshots, immutable timeline, refund follow-up and request receipts, with honest legacy backfill.
+3. Capture deduplicated provider observations and transactional local decision/allocation/refund events; add scoped detail reads and validated refund transitions.
+4. Add thin detail route, editor page, items/totals/customer sections, paginated timeline and focused refund form; link order IDs from listing.
+5. Test migrations, privacy, stale/replay/concurrent updates, transitions, observations and recovery; run required checks and commit checkpoints.
+6. Apply local migration and verify the existing order details in the browser read-only. No live refund/order decision or provider write is part of verification.

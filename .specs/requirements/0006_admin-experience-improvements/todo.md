@@ -93,3 +93,13 @@
 - [x] Implement clear storefront action states and visible admin disable reasons.
 - [x] Add amount-aware payment-readiness schema/provider/reconciliation/decision handling.
 - [x] Verify isolated regressions, required checks and actual button eligibility without a live decision; document and commit.
+
+
+## Order details, timeline and refund tracking
+
+- [x] Define requirements, provider/local ownership and refund-execution boundary.
+- [ ] Add operational snapshots, immutable timeline, refund case and request receipt migration/backfill.
+- [ ] Implement scoped detail reads, deduplicated observations, decision events and validated refund updates.
+- [ ] Add detail route, order links, relevant summaries/items/timeline and refund form.
+- [ ] Verify integration/privacy/migration/UI checks and required project checks; update docs and commit.
+- [ ] Apply local migration and inspect real order details without changing an order/refund decision.

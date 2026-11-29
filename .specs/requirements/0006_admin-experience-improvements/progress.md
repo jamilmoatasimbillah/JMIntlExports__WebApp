@@ -244,3 +244,10 @@
 - Passed lint, typecheck, production build/standalone preparation, 32 default tests (six optional database suites skipped), nine UI tests and whitespace checks. The isolated PostgreSQL/provider suite separately passed known/missing/partial not-required payment behavior, eligible import without automatic confirmation, reasoned confirmation and exactly-once allocation, unpaid rejection, and the existing checkout/refund/change/concurrency cases. Additional unit/UI tests cover checkout labels, numeric payment settlement and action explanations.
 - Applied migration 0010 locally and refreshed the reported order through authenticated provider reads. Readiness is true, item review is clear, decision remains pending, ordered quantity is 20 and local stock remains 50. Browser verified the initial Choose a variant → Checking checkout… → enabled Buy now flow, then the actual order row showing No payment outstanding with enabled Confirm and Reject. No customer checkout/payment, refund, live order decision or stock allocation was performed.
 - Source of settlement evidence: authenticated live order total/paid-total fields and the official SDK OrderDetailResource contract. No assumption that every `not_required` status means paid was introduced. The real order remains for the user to decide.
+
+
+## Order detail and refund follow-up — started 2026-11-29
+
+- User requested an order details page, relevant timeline events and a refund-status update workflow. Continuing ISSU-6, with refund execution distinct from operator tracking and provider-observed amounts.
+- Inspected current provider parser, settlement predicate, order reconciliation, transactional decisions and shared table/UI patterns. Read project/frontend rules, requested commerce/table skills and backend security/order-management guidance. The provider detail contract exposes totals, contact, addresses, items, fulfillment and creation time; no verified refund execution endpoint is introduced.
+- Defined R62–R66 and the persistence/recovery boundaries before source changes.

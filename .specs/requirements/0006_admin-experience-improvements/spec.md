@@ -79,3 +79,8 @@ Payment-first delivery requires migration `0009_payment_first_confirmation.sql`.
 ## Disabled controls correction
 
 R60–R61 refine checkout and order-decision readiness. The storefront's initial disabled state means a variant must be chosen, not that stock is unavailable. Hostinger's reported completed order uses `not_required` while authenticated `paid_total` equals `total`; settlement must be assessed from both status and monetary totals rather than `captured` alone. Readiness explanations accompany disabled admin decisions. Existing payment-first policy, explicit admin decision, immutable inventory and refund/changed-order safeguards remain intact.
+
+
+## Order detail and refund follow-up revision — active
+
+R62–R66 extend order management with an admin-only details page, permanent timeline and a local refund-progress workflow. Hostinger refund execution is still unavailable through the verified API; recorded operator progress and observed provider refund totals are separate facts. This scope supersedes earlier exclusions only for order details/history and refund status tracking, not automatic refund/cancellation/fulfillment or restocking. No financial/order decision will be changed on live data during verification.
