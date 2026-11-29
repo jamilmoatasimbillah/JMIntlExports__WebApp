@@ -105,10 +105,10 @@
 - [x] Apply local migration and inspect real order details without changing an order/refund decision.
 
 
-## Order detail presentation refinement — planned
+## Order detail presentation refinement — delivered locally
 
 - [x] Inspect current live layout and capture overview/refund evidence without mutations.
 - [x] Define page hierarchy, refund visibility matrix, editor behavior and acceptance criteria.
-- [ ] Implement tested shared refund-presentation policy and compact page hierarchy.
-- [ ] Add conditional summaries and focused refund editor with accessibility/recovery behavior.
-- [ ] Verify fixtures/UI/responsive/keyboard/zoom, required checks and docs; commit implementation.
+- [x] Implement tested shared refund-presentation policy and compact page hierarchy.
+- [x] Add conditional summaries and focused refund editor with accessibility/recovery behavior.
+- [x] Verify fixtures/UI/responsive/keyboard, required checks and docs; record zoom verification limit and commit implementation.

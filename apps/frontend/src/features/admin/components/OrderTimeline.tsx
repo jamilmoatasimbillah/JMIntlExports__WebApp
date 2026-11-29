@@ -39,7 +39,7 @@ export function OrderTimeline({
           />
           <p className="font-medium text-stone-800">{event.summary}</p>
 
-          <p className="text-xs leading-5 text-stone-400">
+          <p className="text-xs leading-5 text-stone-600">
             <time dateTime={event.occurredAt}>
               {orderTime(event.occurredAt)}
             </time>{" "}
@@ -49,7 +49,7 @@ export function OrderTimeline({
 
           {event.source === "provider" &&
             event.recordedAt !== event.occurredAt && (
-              <p className="text-xs text-stone-400">
+              <p className="text-xs text-stone-600">
                 Recorded in this app {orderTime(event.recordedAt)}
               </p>
             )}

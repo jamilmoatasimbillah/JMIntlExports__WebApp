@@ -16,24 +16,24 @@ export function RefundSummary({
       : `${details.currency} ${displayUnits(amount, details.currency)}`;
 
   return (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-3 rounded-lg bg-stone-50 p-4 text-sm">
       <p className="font-medium">{refundLabels[details.refund.state]}</p>
 
       <dl className="grid gap-3 sm:grid-cols-3">
         <div>
-          <dt className="text-xs text-stone-400">
+          <dt className="text-xs text-stone-600">
             Requested in this follow-up
           </dt>
           <dd className="mt-1">{money(details.refund.requestedAmount)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-stone-400">
+          <dt className="text-xs text-stone-600">
             Admin-recorded refunded amount
           </dt>
           <dd className="mt-1">{money(details.refund.recordedAmount)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-stone-400">
+          <dt className="text-xs text-stone-600">
             Hostinger-reported refunded total
           </dt>
           <dd className="mt-1">{money(details.providerRefundedTotal)}</dd>
@@ -41,9 +41,8 @@ export function RefundSummary({
       </dl>
 
       <p className="text-xs leading-5 text-stone-500">
-        Admin-recorded progress tracks work done externally. It does not execute
-        a refund or prove that Hostinger processed one. Provider amounts are
-        shown separately from the last refresh.
+        Operator records do not prove provider settlement. Hostinger amounts are
+        shown independently from the last refresh.
       </p>
       {details.refund.reference && (
         <p className="break-all text-xs text-stone-500">

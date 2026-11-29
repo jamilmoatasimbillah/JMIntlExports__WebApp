@@ -4,6 +4,8 @@ import { test } from "node:test";
 import type { ReactNode } from "react";
 
 import { OrderTimeline } from "@/features/admin/components/OrderTimeline";
+import { OrderDetailsContent } from "@/features/admin/components/OrderDetailsContent";
+import { orderDetailsFixture } from "./fixtures/order-details";
 import { RefundSummary } from "@/features/admin/components/RefundSummary";
 import { OrderDecisionControls } from "@/features/admin/components/OrderDecisionControls";
 import type { ReviewOrder } from "@/shared/types/order-confirmation";
@@ -298,8 +300,74 @@ test("refund summary keeps operator-reported progress separate from provider amo
   assert.match(markup, /Hostinger-reported refunded total/);
   assert.match(markup, /INR 200.00/);
   assert.match(markup, /INR 0.00/);
-  assert.match(
-    markup,
-    /does not execute a refund or prove that Hostinger processed one/,
+  assert.match(markup, /Operator records do not prove provider settlement/);
+});
+
+test("order layout hides idle refunds and prioritizes active work without an inline form", () => {
+  const props = {
+    busy: false,
+    refresh: () => {},
+    openRefund: () => {},
+    page: () => {},
+  };
+  const normal = render(
+    <OrderDetailsContent {...props} details={orderDetailsFixture} />,
   );
+  assert.doesNotMatch(
+    normal,
+    /Refund follow-up|Refund history|<form|<textarea/,
+  );
+  assert.match(normal, /Order actions/);
+  assert.match(normal, /Start refund follow-up/);
+  assert.ok(
+    normal.indexOf("Payment</h2>") < normal.indexOf("Customer &amp; delivery"),
+  );
+  assert.ok(
+    normal.indexOf("Customer &amp; delivery") <
+      normal.indexOf("Order timeline</h2>"),
+  );
+  const active = {
+    ...orderDetailsFixture,
+    review: { ...orderDetailsFixture.review!, decision: "rejected" as const },
+    fulfillmentStatus: "fulfilled",
+    refund: {
+      ...orderDetailsFixture.refund,
+      state: "requested" as const,
+      requestedAmount: 200000,
+    },
+  };
+  const requested = render(<OrderDetailsContent {...props} details={active} />);
+  assert.match(requested, /Refund needs attention/);
+  assert.match(requested, /Rejected in this app; Hostinger reports/);
+  assert.match(requested, /Update refund progress/);
+  assert.doesNotMatch(requested, /<form|<textarea/);
+  assert.ok(
+    requested.indexOf("Refund needs attention") <
+      requested.indexOf("Order items"),
+  );
+  const finished = render(
+    <OrderDetailsContent
+      {...props}
+      details={{
+        ...active,
+        refund: { ...active.refund, state: "refunded", recordedAmount: 200000 },
+      }}
+    />,
+  );
+  assert.match(finished, /<summary[^>]*id="refund-history"/);
+  assert.match(finished, /Refund history/);
+  assert.match(finished, /Review amounts/);
+  assert.doesNotMatch(
+    finished,
+    /Update refund progress|Request additional refund/,
+  );
+  const cached = render(
+    <OrderDetailsContent
+      {...props}
+      details={{ ...active, refreshError: "Provider offline", customer: null }}
+    />,
+  );
+  assert.match(cached, /Cached details/);
+  assert.match(cached, /Provider offline/);
+  assert.doesNotMatch(cached, /Update refund progress|fixture@example.test/);
 });

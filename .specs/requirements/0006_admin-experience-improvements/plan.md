@@ -159,3 +159,6 @@ Delivered: migration 0011, scoped order details, durable provenance-aware timeli
 3. Recompose the header, attention panel, main items/payment/history content and customer sidebar with existing tokens/components.
 4. Replace the always-open refund form with a conditional summary and accessible focused editor; preserve dirty/replay/stale protections.
 5. Verify visibility/transition states, responsive/keyboard/zoom behavior, lint/types/tests/build and whitespace; update wiki/progress and commit the implementation separately.
+
+
+Presentation refinement delivered: pure refund-presentation policy, compact status/header/attention layout, conditional active/terminal summaries, focused native dialog, relevant fields and fresh-provider reload recovery. No backend/provider/schema changes. Verification and remaining zoom/assistive-technology limits are recorded in progress.md.

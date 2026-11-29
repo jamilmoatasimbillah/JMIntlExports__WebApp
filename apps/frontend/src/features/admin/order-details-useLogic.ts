@@ -51,6 +51,8 @@ export function useOrderDetails(id: string) {
   const [details, setDetails] = useState<OrderDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const lifecycle = useRef({ version: 0, active: true });
@@ -71,6 +73,16 @@ export function useOrderDetails(id: string) {
             });
           }
         }
+        if (
+          ["partially_refunded", "refunded"].includes(values.state) &&
+          !values.reference.trim()
+        ) {
+          context.addIssue({
+            code: "custom",
+            path: ["reference"],
+            message: "Enter the external refund reference or evidence.",
+          });
+        }
       }),
     ),
   });
@@ -90,15 +102,19 @@ export function useOrderDetails(id: string) {
           return;
         if (!result.ok) {
           setError(result.error);
+          setRefreshFailed(true);
           return;
         }
         setDetails(result.data);
+        setRefreshFailed(false);
         if (!dirty.current || discard) form.reset(defaults(result.data));
       } catch {
-        if (lifecycle.current.active && version === lifecycle.current.version)
+        if (lifecycle.current.active && version === lifecycle.current.version) {
+          setRefreshFailed(true);
           setError(
             "Order details could not be loaded. Retry to confirm their current state.",
           );
+        }
       } finally {
         if (lifecycle.current.active && version === lifecycle.current.version)
           setLoading(false);
@@ -130,6 +146,7 @@ export function useOrderDetails(id: string) {
         }
         setDetails(result.data);
         form.reset(defaults(result.data));
+        setEditorOpen(false);
         setMessage(
           "Refund follow-up recorded. No payment transfer or inventory change was performed.",
         );
@@ -144,6 +161,23 @@ export function useOrderDetails(id: string) {
     })(event);
   return {
     details,
+    editorOpen,
+    refreshFailed,
+    openRefund: () => {
+      setError("");
+      setMessage("");
+      setEditorOpen(true);
+    },
+    closeRefund: () => {
+      if (busy.current) return;
+      if (
+        form.formState.isDirty &&
+        !window.confirm("Discard unsaved refund edits?")
+      )
+        return;
+      if (details) form.reset(defaults(details));
+      setEditorOpen(false);
+    },
     loading,
     pending,
     error,
@@ -160,7 +194,7 @@ export function useOrderDetails(id: string) {
             "Discard unsaved refund edits and load current progress?",
           ))
       )
-        form.reset(defaults(details));
+        void load(details.timelinePage, true);
     },
     refundStale:
       !!details &&

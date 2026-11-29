@@ -1,6 +1,6 @@
 # ISSU-6: order details presentation plan
 
-Status: Planned, 2026-11-29. No application changes in this checkpoint.
+Status: Implemented locally, 2026-11-29. Verification and limits are recorded in progress.md.
 
 ## Goal
 
@@ -74,3 +74,8 @@ Use existing typography, borders, radii and green action styling. Status chips c
 5. Run meaningful fixture/UI tests, lint, strict types, production build and whitespace checks. Record any accessibility/live-state coverage limits. Use disposable data for mutations, leaving real orders/refunds unchanged.
 
 This plan changes presentation and discoverability. Actual refunds, shipping, provider cancellation, automatic restocking and customer notifications remain outside scope.
+
+
+## Delivery notes
+
+The implemented page uses a conditional compact summary and native modal dialog, with a full-screen mobile editor. Shipping and billing remain separately visible: the current display DTO omits empty address fields and does not establish completeness, so equality of its text lines is insufficient to collapse billing safely. Timeline events keep concise visible provenance/reasons; secondary refund evidence, payment breakdown and technical order references use disclosures. Browser zoom shortcuts did not change the in-app browser zoom; actual 200% zoom and screen-reader verification remain deferred rather than claimed as passing.
