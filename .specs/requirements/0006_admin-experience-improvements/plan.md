@@ -150,3 +150,12 @@ Disabled-action result: checkout labels now reflect selection/quantity/checking/
 
 
 Delivered: migration 0011, scoped order details, durable provenance-aware timeline and audited external-refund progress tracking. Local schema and real detail-page readback were verified without a real refund/order decision. Integration, upgrade, UI and project validation evidence is recorded in progress.md. Actual refund execution remains external.
+
+
+## Order detail presentation refinement — next implementation
+
+1. Use the captured current-page review and order-details-design.md as the implementation contract; R67–R71 are planning only.
+2. Extract a pure refund presentation helper and define fixtures/edge cases before changing layout. Preserve existing workflow authority.
+3. Recompose the header, attention panel, main items/payment/history content and customer sidebar with existing tokens/components.
+4. Replace the always-open refund form with a conditional summary and accessible focused editor; preserve dirty/replay/stale protections.
+5. Verify visibility/transition states, responsive/keyboard/zoom behavior, lint/types/tests/build and whitespace; update wiki/progress and commit the implementation separately.

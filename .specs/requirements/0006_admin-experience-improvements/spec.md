@@ -84,3 +84,8 @@ R60–R61 refine checkout and order-decision readiness. The storefront's initial
 ## Order detail and refund follow-up revision — active
 
 R62–R66 extend order management with an admin-only details page, permanent timeline and a local refund-progress workflow. Hostinger refund execution is still unavailable through the verified API; recorded operator progress and observed provider refund totals are separate facts. This scope supersedes earlier exclusions only for order details/history and refund status tracking, not automatic refund/cancellation/fulfillment or restocking. No financial/order decision will be changed on live data during verification.
+
+
+## Order details presentation revision — planned
+
+R67–R71 refine the delivered order page around the admin's next task. Refund follow-up is conditional, active cases have a compact prominent summary, and editing occurs only after an explicit action. Completed/cancelled history remains discoverable without an always-open form. The full page anatomy, visibility matrix, interaction states and acceptance checks are in [order-details-design.md](order-details-design.md). This revision is planning only; existing financial, confirmation, inventory, privacy and provider contracts remain authoritative.

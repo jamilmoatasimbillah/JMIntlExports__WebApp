@@ -103,3 +103,12 @@
 - [x] Add detail route, order links, relevant summaries/items/timeline and refund form.
 - [x] Verify integration/privacy/migration/UI checks and required project checks; update docs and commit.
 - [x] Apply local migration and inspect real order details without changing an order/refund decision.
+
+
+## Order detail presentation refinement — planned
+
+- [x] Inspect current live layout and capture overview/refund evidence without mutations.
+- [x] Define page hierarchy, refund visibility matrix, editor behavior and acceptance criteria.
+- [ ] Implement tested shared refund-presentation policy and compact page hierarchy.
+- [ ] Add conditional summaries and focused refund editor with accessibility/recovery behavior.
+- [ ] Verify fixtures/UI/responsive/keyboard/zoom, required checks and docs; commit implementation.
