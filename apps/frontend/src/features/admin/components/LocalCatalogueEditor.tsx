@@ -17,6 +17,7 @@ import {
 } from "@/features/admin/components/AdminEditorLayout";
 import { SavedImageGallery } from "@/features/admin/components/SavedImageGallery";
 import { ProductPictureForm } from "@/features/admin/components/ProductPictureForm";
+import { CatalogueSyncStatus } from "@/features/admin/components/CatalogueSyncStatus";
 import { LocalSkuEditor } from "@/features/admin/components/LocalSkuEditor";
 import { useLocalCatalogue } from "@/features/admin/catalogue-useLogic";
 
@@ -57,7 +58,7 @@ export function LocalCatalogueEditor({
             ? `${product.status} · local catalogue`
             : "Private local draft"
         }
-        subtitle="Manage your product details, images and packaged variants here. Link each SKU to Hostinger for stock confirmation and checkout."
+        subtitle="Manage your product details, images and packaged variants here. Hostinger physical products are created automatically for your variants."
         actions={
           product && (
             <Button
@@ -90,7 +91,7 @@ export function LocalCatalogueEditor({
                 <>
                   <span className="text-xs text-stone-400">
                     {product
-                      ? "Mapped SKUs may need synchronization after a change."
+                      ? "Changes are saved here before Hostinger synchronization."
                       : "Save the product first, then add variants and images."}
                   </span>
                   <Button
@@ -121,28 +122,6 @@ export function LocalCatalogueEditor({
                     className={inputClass}
                     {...logic.form.register("description")}
                   />
-                </label>
-                <label className="block text-xs font-medium text-stone-600">
-                  Hostinger catalogue ID{" "}
-                  <span className="font-normal text-stone-400">(optional)</span>
-                  <Input
-                    {...logic.form.register("hostingerCatalogId")}
-                    maxLength={128}
-                    aria-invalid={!!numericError.hostingerCatalogId}
-                  />
-                  <span className="mt-2 block text-[11px] font-normal leading-5 text-stone-400">
-                    Links this product to its Hostinger catalogue entry. Each
-                    variant links to a separate Hostinger physical product.
-                  </span>
-                  {numericError.hostingerCatalogId && (
-                    <span
-                      role="alert"
-                      className="mt-2 block text-xs text-red-800"
-                    >
-                      Enter a valid catalogue ID using letters, numbers,
-                      underscores or hyphens.
-                    </span>
-                  )}
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-xs font-medium text-stone-600">
@@ -192,7 +171,7 @@ export function LocalCatalogueEditor({
                     </h2>
                     <p className="mt-1 text-xs leading-5 text-stone-500">
                       Each packaged option has its own SKU, movement history and
-                      Hostinger mapping.
+                      automatically created Hostinger physical product.
                     </p>
                   </div>
                   <Button
@@ -240,7 +219,7 @@ export function LocalCatalogueEditor({
                       id: "remote",
                       label: "Hostinger stock",
                       numeric: true,
-                      render: (row) => row.remote_quantity ?? "Not linked",
+                      render: (row) => row.remote_quantity ?? "Awaiting setup",
                     },
                     {
                       id: "sync",
@@ -250,7 +229,9 @@ export function LocalCatalogueEditor({
                           <span className="capitalize">
                             {row.order_review
                               ? "Order review required"
-                              : row.sync_state}
+                              : row.sync_state === "unlinked"
+                                ? "Setup pending"
+                                : row.sync_state}
                           </span>
                           {row.checked_at && (
                             <p className="mt-1 text-[10px] text-stone-400">
@@ -285,7 +266,7 @@ export function LocalCatalogueEditor({
               </section>
               <EditorSection
                 title="Catalogue images"
-                description="These images belong to your independent product listing, separate from Hostinger SKU images."
+                description="Images are stored in PostgreSQL and copied to Hostinger physical products. Local removals and main-image changes may need remote review."
               >
                 <SavedImageGallery
                   images={images}
@@ -311,12 +292,12 @@ export function LocalCatalogueEditor({
               used at checkout.
             </p>
             {product && (
-              <dl className="mt-4 text-xs">
-                <dt className="text-stone-400">Hostinger catalogue ID</dt>
-                <dd className="mt-2 break-all font-mono text-[11px] text-stone-600">
-                  {product.hostingerCatalogId || "Not linked"}
-                </dd>
-              </dl>
+              <CatalogueSyncStatus
+                product={product}
+                variantCount={product.variants.length}
+                pending={logic.pending}
+                continueSync={() => void logic.continueSync()}
+              />
             )}
           </EditorSection>
           {product && (

@@ -3,20 +3,58 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 
+import { CatalogueSyncStatus } from "@/features/admin/components/CatalogueSyncStatus";
 import { ProductCard } from "@/features/catalog/components/ProductCard";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
 import type { StorefrontProduct } from "@/shared/types/storefront";
 
-const { renderToStaticMarkup: render } = createRequire(import.meta.url)("react-dom/server") as { renderToStaticMarkup: (node: ReactNode) => string };
+const { renderToStaticMarkup: render } = createRequire(import.meta.url)(
+  "react-dom/server",
+) as { renderToStaticMarkup: (node: ReactNode) => string };
 const product: StorefrontProduct = {
-  id: "local", title: "Raisins", subtitle: null, thumbnail: null, type: { value: "physical" }, is_available: true, purchasable: true, custom_fields: [],
-  variants: [10000, 25000].map((amount, index) => ({ id: `local-${index}`, product_id: "local", title: index ? "1kg" : "200g", is_available: index === 0, manage_inventory: true, inventory_quantity: null, max_order_quantity: 10000, prices: [{ amount, sale_amount: null, currency_code: "inr", currency: { code: "inr", decimal_digits: 2 } }] })),
+  id: "local",
+  title: "Raisins",
+  subtitle: null,
+  thumbnail: null,
+  type: { value: "physical" },
+  is_available: true,
+  purchasable: true,
+  custom_fields: [],
+  variants: [10000, 25000].map((amount, index) => ({
+    id: `local-${index}`,
+    product_id: "local",
+    title: index ? "1kg" : "200g",
+    is_available: index === 0,
+    manage_inventory: true,
+    inventory_quantity: null,
+    max_order_quantity: 10000,
+    prices: [
+      {
+        amount,
+        sale_amount: null,
+        currency_code: "inr",
+        currency: { code: "inr", decimal_digits: 2 },
+      },
+    ],
+  })),
 };
 test("local catalogue card shows a price range and requires explicit variant choice", () => {
-  const markup = render(<ProductCard product={product} channelId="" returnOrigin="" currencyCode="inr" checkoutEnabled testMode={false} />);
+  const markup = render(
+    <ProductCard
+      product={product}
+      channelId=""
+      returnOrigin=""
+      currencyCode="inr"
+      checkoutEnabled
+      testMode={false}
+    />,
+  );
   assert.match(markup, /₹100–₹250/);
   assert.match(markup, /Choose a variant/);
-  assert.match(markup, /<select[^>]*><option value="">Choose a variant<\/option>/);
+  assert.match(
+    markup,
+    /<select[^>]*><option value="">Choose a variant<\/option>/,
+  );
   assert.match(markup, /value="local-1" disabled=""/);
   assert.match(markup, /Select a variant to check availability/);
   assert.doesNotMatch(markup, /variant_remote|prod_remote/);
@@ -24,4 +62,54 @@ test("local catalogue card shows a price range and requires explicit variant cho
 test("price range never combines different currencies and handles one/absent price", () => {
   assert.equal(variantPriceRange(product.variants, "usd"), null);
   assert.equal(variantPriceRange([product.variants[0]], "inr"), "₹100");
+});
+
+test("catalogue synchronization distinguishes local saves, provider review and unsupported category grouping", () => {
+  const pending = render(
+    <CatalogueSyncStatus
+      product={{ automation_state: "pending", automation_error: null }}
+      pending
+      continueSync={() => {}}
+    />,
+  );
+  assert.match(pending, /Saved locally/);
+  assert.match(pending, /disabled=""/);
+  assert.match(pending, /Synchronizing…/);
+  assert.match(pending, /Category grouping is pending/);
+  const review = render(
+    <CatalogueSyncStatus
+      product={{
+        automation_state: "review",
+        automation_error: "An image copy could not be confirmed.",
+      }}
+      pending={false}
+      continueSync={() => {}}
+    />,
+  );
+  assert.match(review, /Synchronization needs review/);
+  assert.match(review, /role="status"/);
+  assert.match(review, /An image copy could not be confirmed/);
+  assert.match(review, /Continue synchronization/);
+  assert.doesNotMatch(review, /<input/);
+  const partial = render(
+    <CatalogueSyncStatus
+      product={{ automation_state: "partial", automation_error: null }}
+      pending={false}
+      continueSync={() => {}}
+    />,
+  );
+  assert.match(partial, /Physical products synchronized; category pending/);
+});
+
+test("a product without variants does not claim physical products were synchronized", () => {
+  const empty = render(
+    <CatalogueSyncStatus
+      product={{ automation_state: "partial", automation_error: null }}
+      variantCount={0}
+      pending={false}
+      continueSync={() => {}}
+    />,
+  );
+  assert.match(empty, /Product saved; add variants to begin setup/);
+  assert.doesNotMatch(empty, /Physical products synchronized/);
 });

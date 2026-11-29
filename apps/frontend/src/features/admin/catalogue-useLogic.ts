@@ -26,6 +26,7 @@ import {
   syncLocalSkuAction,
   reviewLocalSkuAction,
   reconcileLocalOrdersAction,
+  continueCatalogueAutomationAction,
 } from "@/features/admin/catalogue-actions";
 
 export function useLocalCatalogue(
@@ -45,7 +46,6 @@ export function useLocalCatalogue(
       description: "",
       currency: "INR",
       status: "draft",
-      hostingerCatalogId: "",
     },
   });
   const categories = useForm<{ ids: string[] }>({
@@ -64,7 +64,15 @@ export function useLocalCatalogue(
         return false;
       }
       setProduct(result.data);
-      setMessage("Saved. Review SKU synchronization before accepting orders.");
+      if (!form.formState.isDirty) {
+        detailsRevision.current = result.data.revision;
+        form.reset(result.data);
+      }
+      setMessage(
+        result.data.automation_error
+          ? "Saved locally. Review the Hostinger synchronization status below."
+          : "Saved.",
+      );
       return true;
     } catch {
       setMessage(
@@ -134,7 +142,7 @@ export function useLocalCatalogue(
       outcome.completed++;
     }
     setMessage(
-      `${outcome.completed} catalogue images saved. Hostinger SKU images are separate.`,
+      `${outcome.completed} catalogue images saved. Review Hostinger image synchronization below.`,
     );
     return outcome;
   };
@@ -143,7 +151,7 @@ export function useLocalCatalogue(
       !product ||
       (operation === "remove" &&
         !window.confirm(
-          "Remove this catalogue image? The storefront changes immediately; Hostinger SKU records are unaffected.",
+          "Remove this catalogue image? The storefront changes immediately. Existing Hostinger image copies require separate review.",
         ))
     )
       return;
@@ -160,6 +168,10 @@ export function useLocalCatalogue(
     saveCategories,
     upload,
     manageImage,
+    continueSync: () =>
+      product
+        ? run(() => continueCatalogueAutomationAction(product.id))
+        : Promise.resolve(false),
     saveSku: (id: string, expected: string | null, values: unknown) =>
       run(() => saveLocalSkuAction(product!.id, id, expected, values)),
     adjust: (id: string, expected: string, values: unknown) =>

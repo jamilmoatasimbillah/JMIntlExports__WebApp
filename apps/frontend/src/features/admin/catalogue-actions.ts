@@ -24,6 +24,7 @@ import {
   pollCatalogueOrders,
   reviewCatalogueVariant,
 } from "@/shared/services/catalogue-sync";
+import { automateSavedCatalogue } from "@/shared/services/catalogue-automation";
 import { displayUnits } from "@/shared/utils/admin-catalogue";
 import { validateImage } from "@/shared/utils/product-image";
 import { AdminError } from "@/shared/utils/admin-error";
@@ -64,11 +65,12 @@ export async function saveLocalProductAction(
 ) {
   return result(async () => {
     await writeAccess();
-    return saveCatalogueProduct(
+    const saved = await saveCatalogueProduct(
       z.uuid().parse(id),
       expected ? z.uuid().parse(expected) : null,
       input,
     );
+    return automateSavedCatalogue(saved);
   });
 }
 export async function saveLocalSkuAction(
@@ -79,12 +81,13 @@ export async function saveLocalSkuAction(
 ) {
   return result(async () => {
     await writeAccess();
-    return saveCatalogueSku(
+    const saved = await saveCatalogueSku(
       z.uuid().parse(productId),
       z.uuid().parse(id),
       expected ? z.uuid().parse(expected) : null,
       input,
     );
+    return automateSavedCatalogue(saved, id);
   });
 }
 export async function adjustLocalStockAction(
@@ -94,12 +97,13 @@ export async function adjustLocalStockAction(
 ) {
   return result(async () => {
     const admin = await writeAccess();
-    return adjustCatalogueStock(
+    const saved = await adjustCatalogueStock(
       z.uuid().parse(id),
       z.uuid().parse(expected),
       input,
       admin.id,
     );
+    return automateSavedCatalogue(saved, id);
   });
 }
 export async function localMovementsAction(id: string) {
@@ -124,7 +128,9 @@ export async function localImageAction(id: string, form: FormData) {
     const file = form.get("picture");
     if (!(file instanceof File)) throw new AdminError("Choose an image.");
     const image = await validateImage(file);
-    return saveCatalogueImage(id, image.bytes, image.type);
+    return automateSavedCatalogue(
+      await saveCatalogueImage(id, image.bytes, image.type),
+    );
   });
 }
 export async function localManageImageAction(
@@ -134,13 +140,21 @@ export async function localManageImageAction(
 ) {
   return result(async () => {
     await writeAccess();
-    return manageCatalogueImage(
+    const saved = await manageCatalogueImage(
       z.uuid().parse(id),
       z.uuid().parse(imageId),
       z.enum(["main", "remove"]).parse(operation),
     );
+    return automateSavedCatalogue(saved);
   });
 }
+export async function continueCatalogueAutomationAction(id: string) {
+  return result(async () => {
+    await writeAccess();
+    return automateSavedCatalogue(await catalogueProduct(z.uuid().parse(id)));
+  });
+}
+
 export async function linkLocalSkuAction(
   id: string,
   expected: string,

@@ -81,3 +81,6 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 `0006_inventory_posting_sequence.sql` gives inventory movements a monotonic posting sequence and wall-clock posting timestamps. Recent history uses this sequence so balances remain ordered when one reconciliation transaction posts several movements. Apply 0005 and 0006 together before enabling the independent catalogue workflow.
 
 `0007_hostinger_business_references.sql` adds a store-scoped Hostinger catalogue reference to local products and renames variant mappings to `hostinger_product_id` and internal `checkout_reference_id`. It preserves existing mapping values. Operators link only a physical product ID; the checkout reference is automatically resolved. Existing catalogue references remain empty until explicitly provided.
+
+
+`0008_catalogue_automation_receipts.sql` adds persistent product synchronization feedback, store-bound physical-product creation receipts and per-variant/image attachment receipts. Known legacy receipt stores are backfilled from existing mappings; unmapped receipts remain unscoped and cannot be replayed automatically. Image-copy receipts intentionally survive local image removal. Apply before using automatic catalogue saves; migrations do not create or alter live Hostinger records.

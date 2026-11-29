@@ -33,6 +33,10 @@ import {
 } from "@/shared/services/catalogue-image";
 import type { AdminProduct, AdminVariant } from "@/shared/types/admin";
 import type { ProviderOrder } from "@/shared/api/commerce-orders.api";
+import {
+  automateSavedCatalogue,
+  synchronizeCatalogueProduct,
+} from "@/shared/services/catalogue-automation";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
 
 test(
@@ -108,6 +112,10 @@ test(
       losePatch = false,
       outage = false;
     let checkoutVariant = "";
+    let attachments = 0;
+    let loseAttachment = false;
+    let afterMetadataPatch: (() => Promise<void>) | null = null;
+    const attachmentPrimaries: boolean[] = [];
     axios.defaults.adapter = async (config) => {
       requests++;
       if (outage) throw new Error("fixture outage");
@@ -165,6 +173,22 @@ test(
             offset: 0,
             limit: 100,
           };
+      } else if (config.baseURL === "https://storage.googleapis.com") {
+        assert.equal(config.headers.get("Authorization"), undefined);
+        data = {};
+      } else if (path.endsWith("/images/upload-url")) {
+        data = {
+          upload_url:
+            "https://storage.googleapis.com/ecommerce-quarantine-euw2/",
+          fields: { key: "fixture" },
+          object_name: `fixture_${attachments + 1}`,
+          max_bytes: 15728640,
+        };
+      } else if (path.endsWith("/images")) {
+        attachments++;
+        attachmentPrimaries.push(body.is_thumbnail);
+        if (loseAttachment) throw new Error("attachment response lost");
+        data = {};
       } else if (path.endsWith("/orders"))
         data = {
           data: orders.map((o) => ({ id: o.id })),
@@ -235,9 +259,18 @@ test(
       } else if (config.method === "patch") {
         Object.assign(
           [...remotes.values()].find((p) => path.endsWith(`/${p.id}`))!,
-          { title: body.name, status: body.status },
+          {
+            title: body.name,
+            status: body.status,
+            ...(body.description !== undefined
+              ? { description: body.description }
+              : {}),
+          },
         );
         data = {};
+        const onPatch = afterMetadataPatch;
+        afterMetadataPatch = null;
+        if (onPatch) await onPatch();
       } else if (path.endsWith("/products")) {
         const selected = config.params["product_ids[0]"];
         const products = selected
@@ -262,40 +295,18 @@ test(
         description: "Independent details",
         currency: "INR",
         status: "draft",
-        hostingerCatalogId: "catalog_raisins",
+      });
+      // Preserve historical opaque references without exposing them in creation forms.
+      await pool.query(
+        "UPDATE catalogue_products SET hostinger_catalog_id='catalog_raisins',hostinger_store_id='store_test' WHERE id=$1",
+        [p.id],
+      );
+      p = await saveCatalogueProduct(p.id, p.revision, {
+        ...p,
+        name: p.name,
       });
       assert.equal(p.hostingerCatalogId, "catalog_raisins");
-      assert.equal(p.hostinger_store_id, "store_test");
-      p = await saveCatalogueProduct(p.id, p.revision, {
-        name: p.name,
-        description: p.description,
-        currency: p.currency,
-        status: "draft",
-      });
-      assert.equal(
-        p.hostingerCatalogId,
-        "catalog_raisins",
-        "older metadata requests do not silently clear the reference",
-      );
-      await assert.rejects(
-        saveCatalogueProduct(randomUUID(), null, {
-          name: "Duplicate catalogue",
-          description: "",
-          currency: "INR",
-          status: "draft",
-          hostingerCatalogId: "catalog_raisins",
-        }),
-        /already in use/,
-      );
-      await assert.rejects(
-        saveCatalogueProduct(randomUUID(), null, {
-          name: "Invalid reference",
-          description: "",
-          currency: "INR",
-          status: "draft",
-          hostingerCatalogId: "../../invalid",
-        }),
-      );
+      assert.equal(p.category_sync_state, "unsupported");
       p = await saveCatalogueSku(p.id, randomUUID(), null, {
         sku: "RAISIN-200",
         label: "200g",
@@ -650,6 +661,251 @@ test(
         checkoutLocalVariant({ variantId: id, quantity: 1 }),
         /changed/,
       );
+
+      // Automatic local-first flow: no provider IDs supplied by the operator.
+      loseCreate = false;
+      let automatic = await automateSavedCatalogue(
+        await saveCatalogueProduct(randomUUID(), null, {
+          name: "Almonds",
+          description: "Premium almonds",
+          currency: "INR",
+          status: "draft",
+        }),
+      );
+      assert.equal(automatic.category_sync_state, "unsupported");
+      assert.equal(automatic.automation_state, "partial");
+      const autoId = randomUUID();
+      const autoInput = {
+        sku: "ALMOND-500",
+        label: "500g",
+        price: "299",
+        active: true,
+      };
+      const createCount = creates;
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueSku(automatic.id, autoId, null, autoInput),
+        autoId,
+      );
+      assert.equal(creates, createCount + 1);
+      assert.equal(automatic.variants[0].sync_state, "synced");
+      const autoRemote = remotes.get(
+        automatic.variants[0].hostinger_product_id!,
+      )!;
+      assert.equal(autoRemote.title, "Almonds - 500g");
+      assert.equal(autoRemote.status, "draft");
+      assert.equal(autoRemote.variants[0].manage_inventory, true);
+      assert.equal(autoRemote.variants[0].inventory_quantity, 0);
+      assert.equal(autoRemote.variants[0].sku, "ALMOND-500");
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueSku(automatic.id, autoId, null, autoInput),
+        autoId,
+      );
+      assert.equal(
+        creates,
+        createCount + 1,
+        "replayed variant save reuses the confirmed product",
+      );
+      assert.equal(automatic.variants.length, 1);
+      automatic = await automateSavedCatalogue(
+        await adjustCatalogueStock(
+          autoId,
+          automatic.variants[0].revision,
+          {
+            delta: 7,
+            reason: "Initial receipt",
+            requestId: randomUUID(),
+          },
+          actor,
+        ),
+        autoId,
+      );
+      assert.equal(autoRemote.variants[0].inventory_quantity, 7);
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueProduct(automatic.id, automatic.revision, {
+          ...automatic,
+          name: "Roasted Almonds",
+          status: "published",
+        }),
+      );
+      assert.equal(autoRemote.title, "Roasted Almonds - 500g");
+      assert.equal(autoRemote.status, "published");
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueSku(
+          automatic.id,
+          autoId,
+          automatic.variants[0].revision,
+          {
+            ...autoInput,
+            label: "Family pack",
+            price: "349",
+          },
+        ),
+        autoId,
+      );
+      assert.equal(autoRemote.title, "Roasted Almonds - Family pack");
+      assert.equal(autoRemote.variants[0].prices[0].amount, 34900);
+      const imageBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+      // Queue four images locally; one bounded pass copies only three.
+      for (let n = 0; n < 4; n++)
+        automatic = await saveCatalogueImage(
+          automatic.id,
+          imageBytes,
+          "image/png",
+        );
+      const beforeImages = attachments;
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(attachments, beforeImages + 3);
+      assert.equal(automatic.automation_state, "pending");
+      assert.deepEqual(attachmentPrimaries.slice(-3), [true, false, false]);
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(attachments, beforeImages + 4);
+      assert.equal(
+        automatic.automation_state,
+        "partial",
+        "category capability is still missing",
+      );
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(
+        attachments,
+        beforeImages + 4,
+        "confirmed images never upload twice",
+      );
+      automatic = await saveCatalogueImage(
+        automatic.id,
+        imageBytes,
+        "image/png",
+      );
+      loseAttachment = true;
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(
+        automatic.images.length,
+        5,
+        "attachment uncertainty preserves local gallery",
+      );
+      assert.equal(automatic.automation_state, "review");
+      assert.equal(attachments, beforeImages + 5);
+      loseAttachment = false;
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(
+        attachments,
+        beforeImages + 5,
+        "uncertain attachments do not retry blindly",
+      );
+      const removed = automatic.images[0].id;
+      automatic = await automateSavedCatalogue(
+        await manageCatalogueImage(automatic.id, removed, "remove"),
+      );
+      assert.equal(automatic.images.length, 4);
+      assert.equal(automatic.automation_state, "review");
+      assert.equal(
+        (
+          await pool.query(
+            "SELECT 1 FROM catalogue_image_copies WHERE image_id=$1",
+            [removed],
+          )
+        ).rowCount,
+        1,
+      );
+      assert.match(automatic.automation_error!, /review/);
+      outage = true;
+      const offlineVariantId = randomUUID();
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueSku(automatic.id, offlineVariantId, null, {
+          sku: "ALMOND-OFFLINE",
+          label: "Offline pack",
+          price: "10",
+          active: true,
+        }),
+        offlineVariantId,
+      );
+      assert.ok(
+        automatic.variants.some((v) => v.id === offlineVariantId),
+        "provider failure preserves the local save",
+      );
+      assert.equal(automatic.automation_state, "review");
+      const afterOffline = creates;
+      outage = false;
+      automatic = await synchronizeCatalogueProduct(
+        automatic.id,
+        offlineVariantId,
+      );
+      assert.equal(
+        creates,
+        afterOffline,
+        "unknown creation outcome cannot issue a duplicate",
+      );
+      const offline = automatic.variants.find(
+        (v) => v.id === offlineVariantId,
+      )!;
+      assert.equal(offline.sync_state, "uncertain");
+      // Scope protection applies before any network operation, including uncertain legacy receipts.
+      process.env.HOSTINGER_STORE_ID = "another_store";
+      const beforeStoreChange = requests;
+      await assert.rejects(
+        createCatalogueRemoteSku(offline.id, offline.revision),
+        /another or unknown store/,
+      );
+      assert.equal(requests, beforeStoreChange);
+      process.env.HOSTINGER_STORE_ID = "store_test";
+
+      let batch = await saveCatalogueProduct(randomUUID(), null, {
+        name: "Cashews",
+        description: "Batch continuation",
+        currency: "INR",
+        status: "draft",
+      });
+      for (let n = 0; n < 5; n++)
+        batch = await saveCatalogueSku(batch.id, randomUUID(), null, {
+          sku: `CASHEW-${n}`,
+          label: `${n + 1}kg`,
+          price: "100",
+          active: true,
+        });
+      const beforeBatch = creates;
+      batch = await synchronizeCatalogueProduct(batch.id);
+      assert.equal(creates, beforeBatch + 3);
+      assert.equal(batch.automation_state, "pending");
+      batch = await synchronizeCatalogueProduct(batch.id);
+      assert.equal(
+        creates,
+        beforeBatch + 5,
+        "continuation reaches later variants instead of repeating the first batch",
+      );
+      assert.ok(batch.variants.every((v) => v.sync_state === "synced"));
+      assert.equal(batch.automation_state, "partial");
+      batch = await saveCatalogueProduct(batch.id, batch.revision, {
+        ...batch,
+        name: "Cashews edited",
+      });
+      afterMetadataPatch = async () => {
+        const latest = await catalogueProduct(batch.id);
+        await saveCatalogueProduct(latest.id, latest.revision, {
+          ...latest,
+          name: "Cashews newest",
+        });
+      };
+      batch = await synchronizeCatalogueProduct(batch.id);
+      assert.equal(batch.name, "Cashews newest");
+      assert.notEqual(
+        batch.variants[0].sync_state,
+        "synced",
+        "an older network response cannot certify a newer edit",
+      );
+      assert.notEqual(batch.automation_state, "partial");
+      delete process.env.HOSTINGER_API_TOKEN;
+      const localOnlyId = randomUUID();
+      automatic = await automateSavedCatalogue(
+        await saveCatalogueSku(automatic.id, localOnlyId, null, {
+          sku: "ALMOND-LOCAL-ONLY",
+          label: "Local only",
+          price: "10",
+          active: true,
+        }),
+        localOnlyId,
+      );
+      assert.ok(automatic.variants.some((v) => v.id === localOnlyId));
+      assert.match(automatic.automation_error!, /configuration is missing/);
+      process.env.HOSTINGER_API_TOKEN = "fixture-only";
     } finally {
       axios.defaults.adapter = original;
       await closePostgresPool();

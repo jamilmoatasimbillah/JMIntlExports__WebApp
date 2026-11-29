@@ -4,7 +4,7 @@
 
 Normal creation saves PostgreSQL first and automatically creates/updates each variant’s Hostinger physical product with the name `{product_name} - {variant_name}`. Operator-entered provider IDs are removed from the ordinary forms. Product galleries remain in PostgreSQL and are copied to physical products with durable per-image receipts. Provider failures preserve local saves and expose continuation/review states.
 
-Requested category creation/rename is blocked by the absence of a documented Hostinger category/collection CRUD API in the connector and official SDK. This is an explicit incomplete part of the request; no guessed endpoint or fake category association is acceptable. Historical catalogue IDs are preserved separately, not reinterpreted as category IDs. R47–R51 supersede earlier manual-first journeys below.
+Requested category creation/rename is blocked by the absence of a documented Hostinger category/collection CRUD API in the connector and official SDK. This is an explicit incomplete part of the request; no guessed endpoint or fake category association is acceptable. Historical catalogue IDs are preserved separately, not reinterpreted as category IDs. R47–R51 supersede earlier manual-first journeys below. Migration `0008_catalogue_automation_receipts.sql` is required in addition to the earlier migrations. Supported physical-product/image automation is implemented; category creation/rename remains blocked.
 
 ## Previous delivered outcome
 

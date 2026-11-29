@@ -100,3 +100,6 @@ User clarified the desired association: Hostinger catalogue ID → PostgreSQL pr
 4. Wire authorized save actions, remove normal ID/link forms, expose saved/pending/review and continuation states using existing UI.
 5. Exercise fixture-only PostgreSQL/provider integration, UI contracts and required checks; update operating guide and commit implementation.
 6. Leave category creation/rename explicitly blocked pending a supported provider operation. No live provider writes or deployment are included.
+
+
+Supported-operation result: migration 0008, automatic physical-product provisioning/update, local-first save orchestration, per-image copy receipts, bounded continuation and explicit UI recovery states are delivered and verified. Category CRUD remains blocked. See progress.md for exact checks and remaining provider/browser boundaries.

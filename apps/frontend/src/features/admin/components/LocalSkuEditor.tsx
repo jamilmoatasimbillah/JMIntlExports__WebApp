@@ -282,7 +282,8 @@ export function LocalSkuEditor({
               </strong>
             </p>
             <p className="break-all">
-              Product: {variant.hostinger_product_id ?? "Not linked"}
+              Physical product:{" "}
+              {variant.hostinger_product_id ?? "Creation pending"}
             </p>
             {variant.sync_error && (
               <p className="mt-2 text-amber-900">{variant.sync_error}</p>
@@ -297,42 +298,51 @@ export function LocalSkuEditor({
                 onClick={() => {
                   if (
                     window.confirm(
-                      "Create a dedicated physical SKU in Hostinger? It will be configured before it can accept application orders.",
+                      "Continue automatic setup of this physical product in Hostinger? Confirmed creations are reused.",
                     )
                   )
-                    void finish(logic.provision(id, variant.revision));
+                    void finish(logic.continueSync());
                 }}
               >
-                Create Hostinger SKU
+                Continue automatic setup
               </Button>
-              <form
-                onSubmit={(event) =>
-                  mapping.handleSubmit((values) =>
-                    finish(logic.link(id, variant.revision, values.productId)),
-                  )(event)
-                }
-                className="space-y-4 border-t border-stone-100 pt-5"
-              >
-                <h3 className="text-sm font-semibold">
-                  Or link an existing physical SKU
-                </h3>
-                <label className="block text-xs">
-                  Hostinger product ID
-                  <Input {...mapping.register("productId")} />
-                </label>
-                <p className="text-xs leading-5 text-stone-500">
-                  Enter the physical Hostinger product for this packaged option.
-                  Checkout details are resolved automatically. Tracked stock is
-                  required; an empty local balance adopts its confirmed quantity
-                  with an inventory movement.
-                </p>
-                <Button
-                  className="min-h-10 rounded-lg px-4 py-2 text-xs"
-                  disabled={logic.pending}
-                >
-                  Link existing SKU
-                </Button>
-              </form>
+              {variant.sync_state === "uncertain" && (
+                <details className="border-t border-stone-100 pt-4">
+                  <summary className="cursor-pointer text-xs font-medium">
+                    Recover uncertain creation
+                  </summary>
+                  <form
+                    onSubmit={(event) =>
+                      mapping.handleSubmit((values) =>
+                        finish(
+                          logic.link(id, variant.revision, values.productId),
+                        ),
+                      )(event)
+                    }
+                    className="space-y-4 border-t border-stone-100 pt-5"
+                  >
+                    <h3 className="text-sm font-semibold">
+                      Recover a creation with an uncertain outcome
+                    </h3>
+                    <label className="block text-xs">
+                      Hostinger product ID
+                      <Input {...mapping.register("productId")} />
+                    </label>
+                    <p className="text-xs leading-5 text-stone-500">
+                      Enter the physical Hostinger product for this packaged
+                      option. Checkout details are resolved automatically.
+                      Tracked stock is required; an empty local balance adopts
+                      its confirmed quantity with an inventory movement.
+                    </p>
+                    <Button
+                      className="min-h-10 rounded-lg px-4 py-2 text-xs"
+                      disabled={logic.pending}
+                    >
+                      Recover existing physical product
+                    </Button>
+                  </form>
+                </details>
+              )}
             </>
           ) : (
             <>

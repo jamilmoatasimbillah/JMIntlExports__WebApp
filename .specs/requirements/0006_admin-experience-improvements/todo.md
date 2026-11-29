@@ -57,12 +57,12 @@
 - [x] Update mapping tests and operating guidance; run required checks and commit.
 
 
-## Automatic provisioning revision — in progress
+## Automatic provisioning revision — supported operations delivered
 
 - [x] Define revised requirements, recovery invariants and actual provider capability boundary.
-- [ ] Add store-bound automation/image receipts and migration.
-- [ ] Implement automatic physical-product creation, generated names, local-first saves and bounded retry/continuation.
-- [ ] Remove normal manual ID inputs and expose precise synchronization/review status.
-- [ ] Copy multiple gallery images safely; preserve local gallery on remote failures.
-- [ ] Run integration/UI checks, lint/types/build and document/commit results.
+- [x] Add store-bound automation/image receipts and migration.
+- [x] Implement automatic physical-product creation, generated names, local-first saves and bounded retry/continuation.
+- [x] Remove normal manual ID inputs and expose precise synchronization/review status.
+- [x] Copy multiple gallery images safely; preserve local gallery on remote failures.
+- [x] Run integration/UI checks, lint/types/build and document/commit results.
 - [ ] Implement automatic category creation/rename when Hostinger exposes a documented API; currently blocked.

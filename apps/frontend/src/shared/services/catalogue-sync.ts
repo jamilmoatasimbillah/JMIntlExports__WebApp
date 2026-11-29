@@ -25,7 +25,7 @@ export function configuredStore() {
   const storeId = process.env.HOSTINGER_STORE_ID?.trim();
   if (!storeId)
     throw new AdminError(
-      "Configure the Hostinger store before linking or ordering a SKU.",
+      "Configure the Hostinger store before automatic synchronization or ordering.",
     );
   return storeId;
 }
@@ -427,16 +427,26 @@ export async function syncCatalogueVariant(id: string, expected: string) {
       )
         throw new Error("Synchronization could not be verified.");
       await api.update(remote.id, {
-        name: `${product.name} · ${local.label}`,
+        name: `${product.name} - ${local.label}`,
         description: product.description,
         status:
           product.status === "published" && local.active
             ? "published"
             : "draft",
       });
+      const verified = await api.product(remote.id);
+      const expectedStatus =
+        product.status === "published" && local.active ? "published" : "draft";
+      if (
+        verified.title !== `${product.name} - ${local.label}` ||
+        verified.status !== expectedStatus ||
+        (verified.description !== undefined &&
+          (verified.description ?? "") !== product.description)
+      )
+        throw new Error("Product details could not be verified.");
       const updated = await client.query(
-        "UPDATE catalogue_variants SET remote_quantity=$2,sync_state='synced',sync_error=NULL,checked_at=now() WHERE id=$1 AND revision=$3",
-        [id, local.on_hand, local.revision],
+        "UPDATE catalogue_variants SET remote_quantity=$2,sync_state='synced',sync_error=NULL,checked_at=now() WHERE id=$1 AND revision=$3 AND EXISTS(SELECT 1 FROM catalogue_products p WHERE p.id=product_id AND p.revision=$4)",
+        [id, local.on_hand, local.revision, product.revision],
       );
       if (!updated.rowCount) {
         await client.query(
@@ -458,7 +468,7 @@ export async function syncCatalogueVariant(id: string, expected: string) {
 }
 
 export async function createCatalogueRemoteSku(id: string, expected: string) {
-  return withCatalogueStoreLock(async (client) => {
+  return withCatalogueStoreLock(async (client, storeId) => {
     const local = variantRow(
       (
         await client.query<CatalogueVariant>(
@@ -478,10 +488,14 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
     const api = catalogueSyncDependencies.catalogue();
     const receipt = (
       await client.query(
-        "SELECT state,remote_product_id AS hostinger_product_id FROM catalogue_provisioning WHERE variant_id=$1",
+        "SELECT state,store_id,remote_product_id AS hostinger_product_id FROM catalogue_provisioning WHERE variant_id=$1",
         [id],
       )
     ).rows[0];
+    if (receipt && receipt.store_id !== storeId)
+      throw new AdminError(
+        "The creation receipt belongs to another or unknown store. Review it before continuing.",
+      );
     let remoteId: string = receipt?.hostinger_product_id;
     if (receipt && !remoteId)
       throw new AdminError(
@@ -489,12 +503,12 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
       );
     if (!receipt) {
       await client.query(
-        "INSERT INTO catalogue_provisioning(variant_id,state) VALUES($1,'pending')",
-        [id],
+        "INSERT INTO catalogue_provisioning(variant_id,state,store_id) VALUES($1,'pending',$2)",
+        [id, storeId],
       );
       try {
         remoteId = await api.create({
-          name: `${product.name} · ${local.label}`,
+          name: `${product.name} - ${local.label}`,
           description: product.description,
           price: local.price_minor,
           currency: product.currency.toLowerCase(),
@@ -515,7 +529,7 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
     }
     // Creation publishes immediately; disable the new external item until its tracked stock is initialized.
     await api.update(remoteId, {
-      name: `${product.name} · ${local.label}`,
+      name: `${product.name} - ${local.label}`,
       status: "draft",
     });
     const remote = await api.product(remoteId);
@@ -544,7 +558,6 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
       confirmed.inventory_quantity < 0
     )
       throw new AdminError("Created SKU stock setup needs review.");
-    const storeId = configuredStore();
     const mapped = await client.query(
       "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6 WHERE id=$1 AND revision=$7",
       [
