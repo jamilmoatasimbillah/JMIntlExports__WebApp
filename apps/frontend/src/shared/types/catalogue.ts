@@ -40,6 +40,9 @@ export type CatalogueVariant = {
   creation_store_id?: string | null;
   checkout_reference_id: string | null;
   remote_quantity: number | null;
+  checkout_policy: "stock_required" | "admin_confirmation";
+  remote_manages_inventory: boolean | null;
+  checkout_checked_revision: string | null;
   sync_state: "unlinked" | "pending" | "synced" | "review" | "uncertain";
   sync_error: string | null;
   order_review: boolean;

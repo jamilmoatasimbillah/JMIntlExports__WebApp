@@ -37,6 +37,10 @@ import {
   automateSavedCatalogue,
   synchronizeCatalogueProduct,
 } from "@/shared/services/catalogue-automation";
+import {
+  paidOrdersQueue,
+  decidePaidOrder,
+} from "@/shared/services/order-confirmation";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
 
 test(
@@ -345,6 +349,11 @@ test(
         price: "3.00",
         active: true,
       });
+      // Preserve explicit legacy coverage alongside the new default policy.
+      await pool.query(
+        "UPDATE catalogue_variants SET checkout_policy='stock_required' WHERE product_id=$1",
+        [p.id],
+      );
       assert.equal(requests, 0);
       assert.equal((await localStorefrontCatalog(1, "")).catalog.count, 0);
       await assert.rejects(
@@ -735,7 +744,7 @@ test(
       )!;
       assert.equal(autoRemote.title, "Almonds - 500g");
       assert.equal(autoRemote.status, "draft");
-      assert.equal(autoRemote.variants[0].manage_inventory, true);
+      assert.equal(autoRemote.variants[0].manage_inventory, false);
       assert.equal(autoRemote.variants[0].inventory_quantity, 0);
       assert.equal(autoRemote.variants[0].sku, "ALMOND-500");
       automatic = await automateSavedCatalogue(
@@ -948,6 +957,274 @@ test(
       assert.ok(automatic.variants.some((v) => v.id === localOnlyId));
       assert.match(automatic.automation_error!, /configuration is missing/);
       process.env.HOSTINGER_API_TOKEN = "fixture-only";
+
+      // Payment-first policy: zero stock remains orderable, but payment does not allocate stock.
+      automatic = await catalogueProduct(automatic.id);
+      automatic = await automateSavedCatalogue(
+        await adjustCatalogueStock(
+          autoId,
+          automatic.variants.find((v) => v.id === autoId)!.revision,
+          {
+            delta: -7,
+            reason: "Fixture zero-stock policy",
+            requestId: randomUUID(),
+          },
+          actor,
+        ),
+        autoId,
+      );
+      assert.equal(automatic.variants.find((v) => v.id === autoId)!.on_hand, 0);
+      const zero = await catalogueAvailability({
+        variantId: autoId,
+        quantity: 50,
+      });
+      assert.equal(zero.canOrder, true);
+      assert.equal(zero.state, "awaiting_confirmation");
+      assert.equal(
+        await checkoutLocalVariant({ variantId: autoId, quantity: 50 }),
+        "https://checkout.hostinger.com/fixture",
+      );
+      assert.equal(checkoutVariant, autoRemote.variants[0].id);
+      autoRemote.variants[0].manage_inventory = true;
+      assert.equal(
+        (await catalogueAvailability({ variantId: autoId, quantity: 1 }))
+          .canOrder,
+        false,
+        "provider stock enforcement must be disabled before accepting backorders",
+      );
+      autoRemote.variants[0].manage_inventory = false;
+      autoRemote.variants[0].prices[0].amount++;
+      assert.equal(
+        (await catalogueAvailability({ variantId: autoId, quantity: 1 }))
+          .canOrder,
+        false,
+        "price drift still blocks checkout",
+      );
+      autoRemote.variants[0].prices[0].amount--;
+      const makePaid = (id: string, quantity: number): ProviderOrder => ({
+        id,
+        status: "pending",
+        payment_status: "captured",
+        currency_code: "inr",
+        refunded_total: 0,
+        items: [
+          {
+            id: `line_${id}`,
+            variant_id: autoRemote.variants[0].id,
+            quantity,
+            unit_price: 34900,
+            returned_quantity: 0,
+          },
+        ],
+      });
+      const paid = makePaid("paid_confirmation", 3);
+      orders.push(paid);
+      const queue = await paidOrdersQueue();
+      let pendingOrder = queue.find((o) => o.id === paid.id)!;
+      assert.equal(pendingOrder.decision, "pending");
+      const beforeReview = await catalogueProduct(automatic.id);
+      await reviewCatalogueVariant(
+        autoId,
+        beforeReview.variants.find((v) => v.id === autoId)!.revision,
+        "Inventory reviewed without deciding paid order",
+        actor,
+      );
+      pendingOrder = (await paidOrdersQueue()).find((o) => o.id === paid.id)!;
+      assert.ok(
+        pendingOrder,
+        "inventory review must not turn an undecided paid order into a historical baseline",
+      );
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        0,
+      );
+      await assert.rejects(
+        decidePaidOrder(
+          paid.id,
+          pendingOrder.revision,
+          "confirmed",
+          "Attempt while out of stock",
+          actor,
+        ),
+        /Insufficient local stock/,
+      );
+      automatic = await catalogueProduct(automatic.id);
+      await automateSavedCatalogue(
+        await adjustCatalogueStock(
+          autoId,
+          automatic.variants.find((v) => v.id === autoId)!.revision,
+          {
+            delta: 5,
+            reason: "Stock for paid orders",
+            requestId: randomUUID(),
+          },
+          actor,
+        ),
+        autoId,
+      );
+      await assert.rejects(
+        decidePaidOrder(
+          paid.id,
+          pendingOrder.revision,
+          "confirmed",
+          "Stale stock review",
+          actor,
+        ),
+        /changed/,
+      );
+      pendingOrder = (await paidOrdersQueue()).find((o) => o.id === paid.id)!;
+      const decision = await decidePaidOrder(
+        paid.id,
+        pendingOrder.revision,
+        "confirmed",
+        "Stock and delivery confirmed",
+        actor,
+      );
+      assert.equal(decision.decision, "confirmed");
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        2,
+      );
+      assert.equal(
+        autoRemote.variants[0].inventory_quantity,
+        5,
+        "untracked provider mirror is not decremented by payment or local confirmation",
+      );
+      await decidePaidOrder(
+        paid.id,
+        pendingOrder.revision,
+        "confirmed",
+        "Replay",
+        actor,
+      );
+      await paidOrdersQueue();
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        2,
+        "payment replay and repeated confirmation allocate only once",
+      );
+      assert.equal(
+        (await catalogueAvailability({ variantId: autoId, quantity: 100 }))
+          .canOrder,
+        true,
+      );
+      const reject = makePaid("paid_rejected", 10);
+      orders.push(reject);
+      const rejection = (await paidOrdersQueue()).find(
+        (o) => o.id === reject.id,
+      )!;
+      await decidePaidOrder(
+        reject.id,
+        rejection.revision,
+        "rejected",
+        "Unable to supply; refund reviewed separately",
+        actor,
+      );
+      await paidOrdersQueue();
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        2,
+      );
+      assert.equal(
+        reject.payment_status,
+        "captured",
+        "local rejection never cancels or refunds a payment",
+      );
+      reject.refunded_total = 34900;
+      await assert.rejects(
+        decidePaidOrder(
+          reject.id,
+          rejection.revision,
+          "confirmed",
+          "Invalid refund confirmation",
+          actor,
+        ),
+        /payment, cancellation or return review/,
+      );
+      const changedOrder = makePaid("paid_changed", 1);
+      orders.push(changedOrder);
+      const changedSnapshot = (await paidOrdersQueue()).find(
+        (o) => o.id === changedOrder.id,
+      )!;
+      changedOrder.items[0].quantity = 2;
+      await assert.rejects(
+        decidePaidOrder(
+          changedOrder.id,
+          changedSnapshot.revision,
+          "confirmed",
+          "Stale quantity",
+          actor,
+        ),
+        /items changed/,
+      );
+      const multi = makePaid("paid_multi", 2);
+      multi.items.push({ ...multi.items[0], id: "line_paid_multi_second" });
+      orders.push(multi);
+      let multiple = (await paidOrdersQueue()).find((o) => o.id === multi.id)!;
+      await assert.rejects(
+        decidePaidOrder(
+          multi.id,
+          multiple.revision,
+          "confirmed",
+          "Combined quantity check",
+          actor,
+        ),
+        /Insufficient local stock/,
+      );
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        2,
+        "a multi-line order never partially allocates",
+      );
+      automatic = await catalogueProduct(automatic.id);
+      await adjustCatalogueStock(
+        autoId,
+        automatic.variants.find((v) => v.id === autoId)!.revision,
+        { delta: 3, reason: "Multi-line receipt", requestId: randomUUID() },
+        actor,
+      );
+      multiple = (await paidOrdersQueue()).find((o) => o.id === multi.id)!;
+      const overlap = await Promise.allSettled([
+        decidePaidOrder(
+          multi.id,
+          multiple.revision,
+          "confirmed",
+          "First confirmation",
+          actor,
+        ),
+        decidePaidOrder(
+          multi.id,
+          multiple.revision,
+          "confirmed",
+          "Concurrent confirmation",
+          actor,
+        ),
+      ]);
+      assert.ok(overlap.some((result) => result.status === "fulfilled"));
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        1,
+        "concurrent confirmation allocates the combined quantity once",
+      );
+      const appliedLines = (
+        await pool.query(
+          "SELECT count(*)::int AS count FROM inventory_movements WHERE reference LIKE $1",
+          [`sale:store_test:${multi.id}:%`],
+        )
+      ).rows[0].count;
+      assert.equal(appliedLines, 2);
     } finally {
       axios.defaults.adapter = original;
       await closePostgresPool();

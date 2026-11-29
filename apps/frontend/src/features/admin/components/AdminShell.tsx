@@ -19,6 +19,11 @@ export function AdminShell({
   const mobile = useRef<HTMLDialogElement>(null);
   const links = [
     {
+      href: "/admin/orders",
+      label: "Orders",
+      description: "Paid order confirmation",
+    },
+    {
       href: "/admin/products",
       label: "Products",
       description: "Catalogue, pricing & stock",

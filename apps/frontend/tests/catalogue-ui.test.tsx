@@ -58,6 +58,14 @@ test("local catalogue card shows a price range and requires explicit variant cho
   );
   assert.match(markup, /value="local-1" disabled=""/);
   assert.match(markup, /Select a variant to check availability/);
+  assert.match(
+    markup,
+    /Payment does not guarantee stock or order confirmation/,
+  );
+  assert.match(
+    markup,
+    /subject to admin confirmation of stock and delivery after payment/,
+  );
   assert.doesNotMatch(markup, /variant_remote|prod_remote/);
 });
 test("price range never combines different currencies and handles one/absent price", () => {

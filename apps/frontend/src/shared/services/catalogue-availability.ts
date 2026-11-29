@@ -40,6 +40,67 @@ export async function catalogueAvailability(
       checkedAt: null,
       stale: true,
     };
+    if (local.checkout_policy === "admin_confirmation") {
+      if (
+        local.store_id !== storeId ||
+        !local.hostinger_product_id ||
+        !local.checkout_reference_id ||
+        local.remote_manages_inventory !== false
+      )
+        return unavailable;
+      const api = new StorefrontApi(
+        process.env.HOSTINGER_SALES_CHANNEL_ID ?? "",
+      );
+      const context = await api.checkoutContext(local.checkout_reference_id);
+      const remote = await catalogueSyncDependencies
+        .catalogue()
+        .product(local.hostinger_product_id);
+      const item = remote.variants.find(
+        (variant) => variant.id === local.checkout_reference_id,
+      );
+      const price = item?.prices.find(
+        (price) => price.currency_code.toUpperCase() === local.currency,
+      );
+      if (
+        !context ||
+        context.product.id !== remote.id ||
+        remote.status !== "published" ||
+        remote.type !== "physical" ||
+        !item ||
+        item.manage_inventory ||
+        context.variant.manage_inventory ||
+        (price?.sale_amount ?? price?.amount) !== Number(local.price_minor) ||
+        !Number.isSafeInteger(Number(local.price_minor) * input.quantity) ||
+        (context.variant.prices.find(
+          (value) => value.currency_code.toUpperCase() === local.currency,
+        )?.sale_amount ??
+          context.variant.prices.find(
+            (value) => value.currency_code.toUpperCase() === local.currency,
+          )?.amount) !== Number(local.price_minor) ||
+        context.metadata.default_currency_code.toUpperCase() !==
+          local.currency ||
+        !(
+          context.metadata.has_payment_methods ||
+          context.metadata.is_test_payment_enabled
+        ) ||
+        !context.variant.is_available ||
+        !canQuickCheckout({ ...context.product, variants: [context.variant] })
+      )
+        return unavailable;
+      const checkedAt = new Date().toISOString();
+      const checked = await client.query(
+        "UPDATE catalogue_variants SET checked_at=$2,checkout_checked_revision=$3 WHERE id=$1 AND revision=$3",
+        [local.id, checkedAt, local.revision],
+      );
+      if (!checked.rowCount) return unavailable;
+      return {
+        ...unavailable,
+        state: "awaiting_confirmation",
+        canOrder: true,
+        checkedAt,
+        stale: false,
+      };
+    }
     if (
       local.store_id !== storeId ||
       !local.hostinger_product_id ||
@@ -48,9 +109,24 @@ export async function catalogueAvailability(
     )
       return unavailable;
     await pollCatalogueOrders(client, storeId);
-    local = (await client.query<CatalogueVariant & { status: string; currency: string }>("SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1", [input.variantId])).rows[0];
-    if (!local || local.status !== "published" || !local.active) throw new StockNotFound();
-    if (local.store_id !== storeId || !local.hostinger_product_id || !local.checkout_reference_id || local.sync_state !== "synced" || local.order_review) return unavailable;
+    local = (
+      await client.query<
+        CatalogueVariant & { status: string; currency: string }
+      >(
+        "SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1",
+        [input.variantId],
+      )
+    ).rows[0];
+    if (!local || local.status !== "published" || !local.active)
+      throw new StockNotFound();
+    if (
+      local.store_id !== storeId ||
+      !local.hostinger_product_id ||
+      !local.checkout_reference_id ||
+      local.sync_state !== "synced" ||
+      local.order_review
+    )
+      return unavailable;
     const api = new StorefrontApi(process.env.HOSTINGER_SALES_CHANNEL_ID ?? "");
     const context = await api.checkoutContext(local.checkout_reference_id);
     if (!context || context.product.id !== local.hostinger_product_id)
@@ -84,7 +160,20 @@ export async function catalogueAvailability(
       "UPDATE catalogue_variants SET checked_at=$2 WHERE id=$1",
       [local.id, checkedAt],
     );
-    if (local.on_hand === 0 || variant.inventory_quantity === 0) return stockDecision(input, { variantId: local.id, productId: local.product_id, quantity: 0, manageInventory: true, available: true }, true, true, checkedAt);
+    if (local.on_hand === 0 || variant.inventory_quantity === 0)
+      return stockDecision(
+        input,
+        {
+          variantId: local.id,
+          productId: local.product_id,
+          quantity: 0,
+          manageInventory: true,
+          available: true,
+        },
+        true,
+        true,
+        checkedAt,
+      );
     const eligible =
       canQuickCheckout({ ...context.product, variants: [context.variant] }) &&
       context.variant.is_available &&
@@ -124,9 +213,13 @@ export async function checkoutLocalVariant(input: {
     !row.active ||
     row.store_id !== storeId ||
     !row.checkout_reference_id ||
-    row.sync_state !== "synced" ||
-    row.order_review ||
-    row.on_hand < input.quantity ||
+    (row.checkout_policy === "stock_required" &&
+      (row.sync_state !== "synced" ||
+        row.order_review ||
+        row.on_hand < input.quantity)) ||
+    (row.checkout_policy === "admin_confirmation" &&
+      (row.remote_manages_inventory !== false ||
+        row.checkout_checked_revision !== row.revision)) ||
     !row.checked_at ||
     Date.now() - new Date(row.checked_at).getTime() > 30_000
   )

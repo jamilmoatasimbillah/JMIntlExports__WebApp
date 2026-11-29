@@ -9,7 +9,15 @@ export const stockInputSchema = z.object({
 export const availabilitySchema = z.object({
   variantId: z.string(),
   productId: z.string().nullable(),
-  state: z.enum(["in_stock", "out_of_stock", "insufficient_stock", "untracked", "unavailable", "unknown"]),
+  state: z.enum([
+    "in_stock",
+    "out_of_stock",
+    "insufficient_stock",
+    "awaiting_confirmation",
+    "untracked",
+    "unavailable",
+    "unknown",
+  ]),
   requestedQuantity: z.number().int(),
   canOrder: z.boolean(),
   checkedAt: z.string().nullable(),

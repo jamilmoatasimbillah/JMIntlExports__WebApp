@@ -48,13 +48,14 @@ export async function localStorefrontCatalog(
             product_id: local.id,
             title: variant.label,
             is_available:
-              variant.sync_state === "synced" &&
-              !variant.order_review &&
               !!variant.checkout_reference_id &&
-              variant.on_hand > 0,
+              (variant.checkout_policy === "admin_confirmation" ||
+                (variant.sync_state === "synced" &&
+                  !variant.order_review &&
+                  variant.on_hand > 0)),
             manage_inventory: true,
             inventory_quantity: null,
-        max_order_quantity: 10000,
+            max_order_quantity: 10000,
             prices: [
               {
                 amount: variant.price_minor,

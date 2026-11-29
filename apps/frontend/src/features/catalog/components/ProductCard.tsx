@@ -87,7 +87,8 @@ export function ProductCard({
         </div>
 
         <p className="mt-3 text-xs text-stone-500">
-          Delivery and applicable taxes calculated at checkout.
+          Delivery and applicable taxes calculated at checkout. Payment does not
+          guarantee stock or order confirmation.
         </p>
         <p role="status" className="mt-3 text-sm font-medium text-[#244b3f]">
           {availabilityText}
@@ -209,7 +210,7 @@ export function ProductCard({
           <p className="mt-4 text-xs leading-5 text-stone-500">
             {testMode
               ? "Test checkout is enabled. Live payments are not available yet."
-              : "Continue to secure checkout. No account needed."}
+              : "Pay through Hostinger. Your order is subject to admin confirmation of stock and delivery after payment."}
           </p>
         </form>
       </div>

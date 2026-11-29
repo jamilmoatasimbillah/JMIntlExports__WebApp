@@ -84,3 +84,6 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 
 
 `0008_catalogue_automation_receipts.sql` adds persistent product synchronization feedback, store-bound physical-product creation receipts and per-variant/image attachment receipts. Known legacy receipt stores are backfilled from existing mappings; unmapped receipts remain unscoped and cannot be replayed automatically. Image-copy receipts intentionally survive local image removal. Apply before using automatic catalogue saves; migrations do not create or alter live Hostinger records.
+
+
+`0009_payment_first_confirmation.sql` changes current/new catalogue variants to payment before admin confirmation, records observed provider enforcement mode and adds audited order decisions. Already-applied sales and historical baselines remain confirmed; migration does not reverse inventory history. Synchronize existing physical products afterward to disable provider stock enforcement while retaining quantity mirrors. Only the admin confirmation transaction allocates stock for new paid orders. The migration itself makes no provider calls or customer payments.

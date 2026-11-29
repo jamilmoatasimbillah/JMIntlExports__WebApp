@@ -340,9 +340,10 @@ export function LocalSkuEditor({
                 Reconcile and synchronize
               </Button>
               <p className="text-xs leading-5 text-stone-500">
-                Sends local price and stock after verifying the last remote
-                baseline. Local publication controls whether the external SKU is
-                enabled.
+                Sends local price and quantity after verifying the remote
+                baseline. Payment-first items accept orders without provider
+                stock enforcement; admins confirm stock in Orders. Local
+                publication controls whether the item is enabled.
               </p>
               {(variant.sync_state === "review" ||
                 variant.sync_state === "uncertain" ||

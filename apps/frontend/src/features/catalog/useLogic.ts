@@ -89,6 +89,8 @@ export function useLogic(
       ? "Checking availability…"
       : {
           in_stock: "In stock",
+          awaiting_confirmation:
+            "Available to order — admin confirmation follows payment.",
           out_of_stock: "Out of stock",
           insufficient_stock: "Insufficient stock for this quantity",
           untracked: "Ordering unavailable while stock is confirmed",

@@ -122,3 +122,6 @@ Supported-operation result: migration 0008, automatic physical-product provision
 4. Add captured-order review/confirmation/rejection services and authenticated compact admin queue; confirmation allocates stock exactly once.
 5. Verify isolated checkout/order/inventory edge cases and required checks; update operating guidance and commit.
 6. Apply the new migration to the local app and synchronize existing mapped items under the requested policy; inspect provider/read-only eligibility without creating payments. Live changes remain subject to tool approval review.
+
+
+Payment-first result: migration 0009, fresh stock-independent eligibility, customer notice, transactional admin decisions and the Orders queue are delivered. Local migration and provider activation were verified on the existing published Kaju variants. No real customer checkout/payment or order decision was created during validation. See progress.md for fixture, browser and live-readback evidence.

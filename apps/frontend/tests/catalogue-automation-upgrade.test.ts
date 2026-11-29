@@ -50,7 +50,30 @@ test(
         [known, unknown],
       );
 
+      await pool.query(
+        "INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,applied) VALUES('store_legacy','ord_historical','line_historical',$1,1,100,'INR','captured','pending',true)",
+        [known],
+      );
       await runMigrations(pool, migrations);
+      const policy = (
+        await pool.query(
+          "SELECT checkout_policy,remote_manages_inventory FROM catalogue_variants WHERE id=$1",
+          [known],
+        )
+      ).rows[0];
+      assert.deepEqual(policy, {
+        checkout_policy: "admin_confirmation",
+        remote_manages_inventory: true,
+      });
+      assert.equal(
+        (
+          await pool.query(
+            "SELECT confirmation_state FROM catalogue_order_lines WHERE order_id='ord_historical'",
+          )
+        ).rows[0].confirmation_state,
+        "confirmed",
+        "already-applied sales are not deducted twice",
+      );
       const receipts = (
         await pool.query(
           "SELECT variant_id,store_id,remote_product_id,state FROM catalogue_provisioning ORDER BY variant_id",

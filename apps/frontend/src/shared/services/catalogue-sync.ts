@@ -146,15 +146,24 @@ export async function reconcileCatalogueOrders(
             )
           ).rows[0];
           const shouldApply =
-            !review && !previous?.baseline && !previous?.applied;
+            !review &&
+            !previous?.baseline &&
+            !previous?.applied &&
+            (initial.checkout_policy !== "admin_confirmation" ||
+              previous?.confirmation_state === "confirmed");
           if (
             shouldApply &&
             (current.on_hand < line.quantity ||
-              current.remote_quantity === null ||
-              current.remote_quantity < line.quantity)
+              (current.remote_manages_inventory !== false &&
+                (current.remote_quantity === null ||
+                  current.remote_quantity < line.quantity)))
           )
             review = true;
-          if (shouldApply && !review) {
+          if (
+            shouldApply &&
+            !review &&
+            previous?.confirmation_state !== "rejected"
+          ) {
             await postInventoryMovement(
               client,
               current,
@@ -164,10 +173,11 @@ export async function reconcileCatalogueOrders(
               null,
             );
             // A known sale reduces the last confirmed remote baseline; it never raises it.
-            await client.query(
-              "UPDATE catalogue_variants SET remote_quantity=GREATEST(0,remote_quantity-$2) WHERE id=$1",
-              [current.id, line.quantity],
-            );
+            if (current.remote_manages_inventory !== false)
+              await client.query(
+                "UPDATE catalogue_variants SET remote_quantity=GREATEST(0,remote_quantity-$2) WHERE id=$1",
+                [current.id, line.quantity],
+              );
           }
           await client.query(
             `INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,applied,needs_review)
@@ -183,7 +193,9 @@ export async function reconcileCatalogueOrders(
               order.currency_code.toUpperCase(),
               order.payment_status,
               order.status,
-              shouldApply && !review,
+              shouldApply &&
+                !review &&
+                previous?.confirmation_state !== "rejected",
               review,
             ],
           );
@@ -255,7 +267,6 @@ export async function linkCatalogueVariant(
       remote.type !== "physical" ||
       remote.variants.length !== 1 ||
       !item ||
-      !item.manage_inventory ||
       item.inventory_quantity === null ||
       item.inventory_quantity < 0
     )
@@ -274,6 +285,10 @@ export async function linkCatalogueVariant(
       ).rows[0];
       if (!local || local.revision !== expected)
         throw new AdminError("SKU changed. Reload before linking.");
+      if (local.checkout_policy === "stock_required" && !item.manage_inventory)
+        throw new AdminError(
+          "Legacy stock-required items must track provider inventory.",
+        );
       if (local.checkout_reference_id)
         throw new AdminError(
           "This SKU is already mapped; use synchronization instead of replacing its baseline.",
@@ -292,7 +307,7 @@ export async function linkCatalogueVariant(
           actor,
         );
       await client.query(
-        "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,checked_at=now() WHERE id=$1",
+        "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,remote_manages_inventory=$7,checked_at=now() WHERE id=$1",
         [
           id,
           storeId,
@@ -300,6 +315,7 @@ export async function linkCatalogueVariant(
           remoteVariantId,
           item.inventory_quantity,
           randomUUID(),
+          item.manage_inventory,
         ],
       );
       for (const order of orders)
@@ -371,7 +387,8 @@ export async function syncCatalogueVariant(id: string, expected: string) {
     if (
       remote.type !== "physical" ||
       !current ||
-      !current.manage_inventory ||
+      (local.checkout_policy === "stock_required" &&
+        !current.manage_inventory) ||
       current.inventory_quantity !== local.remote_quantity
     ) {
       await client.query(
@@ -408,7 +425,7 @@ export async function syncCatalogueVariant(id: string, expected: string) {
         variant_id: current.id,
         sku: local.sku,
         inventory_quantity: local.on_hand,
-        manage_inventory: true,
+        manage_inventory: local.checkout_policy === "stock_required",
         prices,
       });
       const confirmed = (await api.product(remote.id)).variants.find(
@@ -419,7 +436,8 @@ export async function syncCatalogueVariant(id: string, expected: string) {
       );
       if (
         !confirmed ||
-        !confirmed.manage_inventory ||
+        confirmed.manage_inventory !==
+          (local.checkout_policy === "stock_required") ||
         confirmed.sku !== local.sku ||
         confirmed.inventory_quantity !== local.on_hand ||
         (confirmedPrice?.sale_amount ?? confirmedPrice?.amount) !==
@@ -445,8 +463,14 @@ export async function syncCatalogueVariant(id: string, expected: string) {
       )
         throw new Error("Product details could not be verified.");
       const updated = await client.query(
-        "UPDATE catalogue_variants SET remote_quantity=$2,sync_state='synced',sync_error=NULL,checked_at=now() WHERE id=$1 AND revision=$3 AND EXISTS(SELECT 1 FROM catalogue_products p WHERE p.id=product_id AND p.revision=$4)",
-        [id, local.on_hand, local.revision, product.revision],
+        "UPDATE catalogue_variants SET remote_quantity=$2,sync_state='synced',sync_error=NULL,remote_manages_inventory=$5,checked_at=now() WHERE id=$1 AND revision=$3 AND EXISTS(SELECT 1 FROM catalogue_products p WHERE p.id=product_id AND p.revision=$4)",
+        [
+          id,
+          local.on_hand,
+          local.revision,
+          product.revision,
+          confirmed.manage_inventory,
+        ],
       );
       if (!updated.rowCount) {
         await client.query(
@@ -538,23 +562,29 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
         "Review the created product: expected one checkout variant.",
       );
     const variant = remote.variants[0];
-    if (!variant.manage_inventory)
+    if (
+      variant.manage_inventory !==
+        (local.checkout_policy === "stock_required") ||
+      variant.sku !== local.sku
+    )
       await api.updateVariant(remoteId, {
         variant_id: variant.id,
         sku: local.sku,
         inventory_quantity: 0,
-        manage_inventory: true,
+        manage_inventory: local.checkout_policy === "stock_required",
       });
     // Persist the creation ID above; a failure here can be resumed without another creation.
     const confirmed = (await api.product(remoteId)).variants[0];
     if (
-      !confirmed?.manage_inventory ||
+      !confirmed ||
+      confirmed.manage_inventory !==
+        (local.checkout_policy === "stock_required") ||
       confirmed.inventory_quantity === null ||
       confirmed.inventory_quantity < 0
     )
       throw new AdminError("Created SKU stock setup needs review.");
     const mapped = await client.query(
-      "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6 WHERE id=$1 AND revision=$7",
+      "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,remote_manages_inventory=$8 WHERE id=$1 AND revision=$7",
       [
         id,
         storeId,
@@ -563,6 +593,7 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
         confirmed.inventory_quantity,
         randomUUID(),
         expected,
+        confirmed.manage_inventory,
       ],
     );
     if (!mapped.rowCount)
@@ -603,7 +634,9 @@ export async function reviewCatalogueVariant(
       (value) => value.id === local.checkout_reference_id,
     );
     if (
-      !variant?.manage_inventory ||
+      !variant ||
+      (local.checkout_policy === "stock_required" &&
+        !variant.manage_inventory) ||
       variant.inventory_quantity !== local.on_hand
     )
       throw new AdminError(
@@ -636,8 +669,14 @@ export async function reviewCatalogueVariant(
           (value) => value.variant_id === local.checkout_reference_id,
         ))
           await client.query(
-            "UPDATE catalogue_order_lines SET review_signature=$4,needs_review=false,baseline=baseline OR NOT applied WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
-            [storeId, order.id, line.id, lineSignature(order, line)],
+            "UPDATE catalogue_order_lines SET review_signature=$4,needs_review=false,baseline=baseline OR (NOT applied AND $5) WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
+            [
+              storeId,
+              order.id,
+              line.id,
+              lineSignature(order, line),
+              local.checkout_policy === "stock_required",
+            ],
           );
       const recorded = (
         await client.query<{ order_id: string; line_id: string }>(

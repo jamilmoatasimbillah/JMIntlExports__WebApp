@@ -1,6 +1,6 @@
 # Admin management
 
-Current catalogue/inventory ownership is documented in [Independent catalogue and packaged SKU inventory](catalogue-inventory.md). PostgreSQL now owns product listings, variants, images and inventory history; Hostinger holds mapped physical checkout SKUs. Product/variant saves automatically provision physical products and copy saved galleries. Category creation remains blocked by the missing documented provider API; see the independent-catalogue guide. Apply migrations 0005–0008 before deploying this revision. Earlier ISSU-5/ISSU-6 operating notes below remain useful for legacy remote/draft recovery, but the independent-catalogue guide takes precedence where ownership differs.
+Current catalogue/inventory ownership is documented in [Independent catalogue and packaged SKU inventory](catalogue-inventory.md). PostgreSQL now owns product listings, variants, images and inventory history; Hostinger holds mapped physical checkout SKUs. Product/variant saves automatically provision physical products and copy saved galleries. Category creation remains blocked by the missing documented provider API; see the independent-catalogue guide. The current storefront takes payment before admin stock confirmation; use Orders to approve inventory allocation or record rejection. Apply migrations 0005–0009 before deploying this revision. Earlier ISSU-5/ISSU-6 operating notes below remain useful for legacy remote/draft recovery, but the independent-catalogue guide takes precedence where ownership differs.
 
 ## Configuration
 

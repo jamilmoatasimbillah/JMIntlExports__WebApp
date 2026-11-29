@@ -80,8 +80,8 @@
 ## Payment-first ordering revision
 
 - [x] Clarify payment timing and define superseding requirements.
-- [ ] Add policy/tracking-mode and order-confirmation migration.
-- [ ] Implement stock-independent checkout eligibility and accurate customer wording.
-- [ ] Implement audited paid-order admin confirmation/rejection and inventory allocation.
-- [ ] Verify integration/UI/migration behavior, required checks and docs; commit.
-- [ ] Apply local migration and activate/read back policy on current mapped physical products without creating a customer payment.
+- [x] Add policy/tracking-mode and order-confirmation migration.
+- [x] Implement stock-independent checkout eligibility and accurate customer wording.
+- [x] Implement audited paid-order admin confirmation/rejection and inventory allocation.
+- [x] Verify integration/UI/migration behavior, required checks and docs; commit.
+- [x] Apply local migration and activate/read back policy on current mapped physical products without creating a customer payment.
