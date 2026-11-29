@@ -544,11 +544,6 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
         sku: local.sku,
         inventory_quantity: 0,
         manage_inventory: true,
-        prices: variant.prices.map((price) => ({
-          currency: price.currency_code,
-          amount: price.amount,
-          sale_amount: price.sale_amount,
-        })),
       });
     // Persist the creation ID above; a failure here can be resumed without another creation.
     const confirmed = (await api.product(remoteId)).variants[0];

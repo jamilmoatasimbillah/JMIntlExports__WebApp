@@ -16,6 +16,7 @@ import { Button } from "@/shared/ui/atoms/Button";
 import { DataTable } from "@/shared/ui/organisms/DataTable";
 import { localMovementsAction } from "@/features/admin/catalogue-actions";
 import { useUnsavedChanges } from "@/shared/hooks/useUnsavedChanges";
+import { VariantHostingerStatus } from "@/features/admin/components/VariantHostingerStatus";
 import type { useLocalCatalogue } from "@/features/admin/catalogue-useLogic";
 
 type Logic = ReturnType<typeof useLocalCatalogue>;
@@ -272,23 +273,7 @@ export function LocalSkuEditor({
       )}
       {tab === "hostinger" && variant && (
         <div className="space-y-5">
-          <div className="rounded-lg bg-stone-50 p-4 text-xs leading-6">
-            <p>
-              State:{" "}
-              <strong>
-                {variant.order_review
-                  ? "Order review required"
-                  : variant.sync_state}
-              </strong>
-            </p>
-            <p className="break-all">
-              Physical product:{" "}
-              {variant.hostinger_product_id ?? "Creation pending"}
-            </p>
-            {variant.sync_error && (
-              <p className="mt-2 text-amber-900">{variant.sync_error}</p>
-            )}
-          </div>
+          <VariantHostingerStatus variant={variant} />
           {!variant.checkout_reference_id ? (
             <>
               <Button
@@ -301,7 +286,7 @@ export function LocalSkuEditor({
                       "Continue automatic setup of this physical product in Hostinger? Confirmed creations are reused.",
                     )
                   )
-                    void finish(logic.continueSync());
+                    void finish(logic.continueSync(id));
                 }}
               >
                 Continue automatic setup

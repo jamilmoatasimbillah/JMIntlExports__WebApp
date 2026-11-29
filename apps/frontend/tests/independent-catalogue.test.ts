@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import axios, { AxiosHeaders } from "axios";
+import axios, { AxiosHeaders, AxiosError } from "axios";
 import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
 import { runMigrations } from "@/shared/database/migrations";
 import {
@@ -114,6 +114,7 @@ test(
     let checkoutVariant = "";
     let attachments = 0;
     let loseAttachment = false;
+    let rejectTrackingSetup = false;
     let afterMetadataPatch: (() => Promise<void>) | null = null;
     const attachmentPrimaries: boolean[] = [];
     axios.defaults.adapter = async (config) => {
@@ -230,21 +231,46 @@ test(
         )!;
         const patch = body.variants[0],
           item = p.variants.find((v) => v.id === patch.variant_id)!;
+        if (
+          (rejectTrackingSetup && !item.manage_inventory) ||
+          patch.prices?.some(
+            (price: { sale_amount?: number | null }) =>
+              price.sale_amount === null,
+          )
+        ) {
+          throw new AxiosError(
+            "Rejected fixture setup",
+            "ERR_BAD_REQUEST",
+            config,
+            undefined,
+            {
+              config,
+              data: { message: "The given data was invalid." },
+              status: 422,
+              statusText: "Unprocessable Entity",
+              headers: new AxiosHeaders(),
+            },
+          );
+        }
         Object.assign(item, {
           inventory_quantity: patch.inventory_quantity,
           manage_inventory: patch.manage_inventory,
           sku: patch.sku ?? item.sku,
-          prices: patch.prices.map(
-            (price: {
-              currency: string;
-              amount: number;
-              sale_amount: number | null;
-            }) => ({
-              currency_code: price.currency,
-              amount: price.amount,
-              sale_amount: price.sale_amount,
-            }),
-          ),
+          ...(patch.prices
+            ? {
+                prices: patch.prices.map(
+                  (price: {
+                    currency: string;
+                    amount: number;
+                    sale_amount?: number | null;
+                  }) => ({
+                    currency_code: price.currency,
+                    amount: price.amount,
+                    sale_amount: price.sale_amount ?? null,
+                  }),
+                ),
+              }
+            : {}),
         });
         if (losePatch) throw new Error("patch response lost");
         data = {};
@@ -682,11 +708,27 @@ test(
         active: true,
       };
       const createCount = creates;
+      rejectTrackingSetup = true;
       automatic = await automateSavedCatalogue(
         await saveCatalogueSku(automatic.id, autoId, null, autoInput),
         autoId,
       );
       assert.equal(creates, createCount + 1);
+      assert.equal(automatic.variants[0].hostinger_product_id, null);
+      assert.equal(automatic.variants[0].checkout_reference_id, null);
+      assert.equal(automatic.variants[0].creation_state, "complete");
+      assert.ok(
+        automatic.variants[0].created_product_id,
+        "confirmed creation remains visible even when tracking setup is rejected",
+      );
+      assert.equal(automatic.automation_state, "review");
+      rejectTrackingSetup = false;
+      automatic = await synchronizeCatalogueProduct(automatic.id, autoId);
+      assert.equal(
+        creates,
+        createCount + 1,
+        "setup continuation uses its durable product ID instead of creating another product",
+      );
       assert.equal(automatic.variants[0].sync_state, "synced");
       const autoRemote = remotes.get(
         automatic.variants[0].hostinger_product_id!,

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 
+import { VariantHostingerStatus } from "@/features/admin/components/VariantHostingerStatus";
 import { CatalogueSyncStatus } from "@/features/admin/components/CatalogueSyncStatus";
 import { ProductCard } from "@/features/catalog/components/ProductCard";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
@@ -112,4 +113,41 @@ test("a product without variants does not claim physical products were synchroni
   );
   assert.match(empty, /Product saved; add variants to begin setup/);
   assert.doesNotMatch(empty, /Physical products synchronized/);
+});
+
+test("confirmed physical creation is shown separately from unfinished stock setup", () => {
+  const base = {
+    hostinger_product_id: null,
+    checkout_reference_id: null,
+    order_review: false,
+    sync_state: "unlinked" as const,
+    sync_error: "Tracking setup could not be confirmed.",
+  };
+  const created = render(
+    <VariantHostingerStatus
+      variant={{
+        ...base,
+        created_product_id: "prod_confirmed",
+        creation_state: "complete",
+      }}
+    />,
+  );
+  assert.match(created, /Created — setup incomplete/);
+  assert.match(created, /prod_confirmed/);
+  assert.match(created, /reuse this existing product/);
+  assert.doesNotMatch(created, /Creation pending|Not yet created/);
+  const unknown = render(
+    <VariantHostingerStatus
+      variant={{
+        ...base,
+        created_product_id: null,
+        creation_state: "uncertain",
+      }}
+    />,
+  );
+  assert.match(unknown, /Creation outcome needs review/);
+  assert.match(unknown, /Not yet confirmed/);
+  const unstarted = render(<VariantHostingerStatus variant={base} />);
+  assert.match(unstarted, /Setup not started/);
+  assert.match(unstarted, /Not yet created/);
 });

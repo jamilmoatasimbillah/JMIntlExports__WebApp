@@ -18,7 +18,7 @@ The intended Hostinger category is named after the local product and should cont
 
 ### Failures and existing records
 
-A failed provider request does not discard a successful PostgreSQL save. Configure the Hostinger management credentials/store before retrying pending setup. An ambiguous physical-product creation is held for review and cannot be blindly repeated. Creation receipts are tied to their store; legacy receipts with no recoverable store association require review.
+A failed provider request does not discard a successful PostgreSQL save. Configure the Hostinger management credentials/store before retrying pending setup. An ambiguous physical-product creation is held for review and cannot be blindly repeated. A confirmed physical creation whose later stock setup fails is shown as **Created — setup incomplete**, with its ID read from the durable receipt. This differs from an unknown creation outcome. Continue setup reuses that ID; it does not create another physical product. Creation receipts are tied to their store; legacy receipts with no recoverable store association require review.
 
 Ordinary forms no longer ask for provider IDs or require a separate Create Hostinger SKU step. The variant Hostinger panel exposes physical IDs as read-only references. Its **Recover uncertain creation** disclosure allows a verified existing physical-product ID only after a creation has an uncertain outcome. This exceptional recovery uses the existing single-checkout-item validation and unique mapping constraints.
 

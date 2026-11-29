@@ -103,3 +103,12 @@ User clarified the desired association: Hostinger catalogue ID → PostgreSQL pr
 
 
 Supported-operation result: migration 0008, automatic physical-product provisioning/update, local-first save orchestration, per-image copy receipts, bounded continuation and explicit UI recovery states are delivered and verified. Category CRUD remains blocked. See progress.md for exact checks and remaining provider/browser boundaries.
+
+
+## Confirmed creation status correction
+
+1. Read the reported product and its store-bound creation receipt; reproduce setup failure without new creation.
+2. Project creation receipts into admin DTOs and expose accurate created/incomplete/uncertain states; target variant continuation.
+3. Normalize optional sale prices at the API boundary and initialize tracking independently of pricing.
+4. Add regression coverage for a confirmed creation followed by rejected setup, safe resumption and status rendering. Run required checks and commit.
+5. Request explicit approval before any further live diagnostic/setup mutation rejected by automatic approval review. Keep local/isolated work moving independently.

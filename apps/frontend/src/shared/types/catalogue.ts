@@ -35,6 +35,9 @@ export type CatalogueVariant = {
   revision: string;
   store_id: string | null;
   hostinger_product_id: string | null;
+  created_product_id?: string | null;
+  creation_state?: "pending" | "complete" | "uncertain" | null;
+  creation_store_id?: string | null;
   checkout_reference_id: string | null;
   remote_quantity: number | null;
   sync_state: "unlinked" | "pending" | "synced" | "review" | "uncertain";

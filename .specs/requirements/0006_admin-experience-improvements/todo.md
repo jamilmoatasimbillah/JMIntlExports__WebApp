@@ -66,3 +66,12 @@
 - [x] Copy multiple gallery images safely; preserve local gallery on remote failures.
 - [x] Run integration/UI checks, lint/types/build and document/commit results.
 - [ ] Implement automatic category creation/rename when Hostinger exposes a documented API; currently blocked.
+
+
+## Confirmed creation status correction
+
+- [x] Inspect reported local page and confirm known physical product in creation receipt.
+- [x] Show confirmed creation separately from tracking/mapping readiness and target variant continuation.
+- [x] Correct optional sale-price serialization and isolate initial tracking setup from price replacement.
+- [x] Verify setup-rejection/resumption and UI states; run required checks and commit.
+- [ ] Resume the existing live item after explicit approval; the additional diagnostic mutation was blocked by automatic approval review.

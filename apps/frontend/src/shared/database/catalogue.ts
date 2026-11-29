@@ -54,7 +54,9 @@ export async function catalogueProduct(
   );
   if (!found.rows[0]) throw new AdminError("Catalogue product not found.");
   const variants = await db.query<CatalogueVariant>(
-    "SELECT * FROM catalogue_variants WHERE product_id=$1 ORDER BY created_at,id",
+    `SELECT v.*,r.remote_product_id AS created_product_id,r.state AS creation_state,r.store_id AS creation_store_id
+     FROM catalogue_variants v LEFT JOIN catalogue_provisioning r ON r.variant_id=v.id
+     WHERE v.product_id=$1 ORDER BY v.created_at,v.id`,
     [id],
   );
   const images = await db.query<{ id: string; is_primary: boolean }>(

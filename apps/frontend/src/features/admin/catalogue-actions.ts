@@ -148,10 +148,18 @@ export async function localManageImageAction(
     return automateSavedCatalogue(saved);
   });
 }
-export async function continueCatalogueAutomationAction(id: string) {
+export async function continueCatalogueAutomationAction(
+  id: string,
+  variantId?: string,
+) {
   return result(async () => {
     await writeAccess();
-    return automateSavedCatalogue(await catalogueProduct(z.uuid().parse(id)));
+    const product = await catalogueProduct(z.uuid().parse(id));
+    const target =
+      variantId === undefined ? undefined : z.uuid().parse(variantId);
+    if (target && !product.variants.some((variant) => variant.id === target))
+      throw new AdminError("Variant does not belong to this product.");
+    return automateSavedCatalogue(product, target);
   });
 }
 

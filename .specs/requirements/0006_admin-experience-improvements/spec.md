@@ -61,3 +61,8 @@ Broader storefront redesign, shared bulk/packing conversions, warehouse reservat
 Use the user-requested ecommerce-development and data-table-design guidance. Standard semantic tables serve catalogue/SKU comparisons; recent inventory history is read-only. Local metadata, categories, images, inventory movements and provider synchronization retain distinct save boundaries. Professional editor layouts and the select/review/save/gallery image flow are retained.
 
 Detailed acceptance criteria are in requirements.md; architecture, lifecycle and verification results are maintained in plan.md, todo.md and progress.md. Durable operating guidance is in `apps/frontend/wiki/admin/catalogue-inventory.md`.
+
+
+## Confirmed creation/setup recovery correction
+
+R52–R53 address a reported local Kaju 200g record: the durable receipt contains a confirmed Hostinger product ID, but stock setup failed with HTTP 422 before the final variant mapping. The UI must show “Created — setup incomplete” and the known ID, and continuation must reuse it. Keep creation completion distinct from tracking/mapping readiness. Correct absent sale-price serialization and avoid replacing prices during initial tracking setup. The precise live validation field remains unconfirmed; additional live diagnostic mutation was rejected by automatic approval review and requires explicit user approval after code/fixture verification.

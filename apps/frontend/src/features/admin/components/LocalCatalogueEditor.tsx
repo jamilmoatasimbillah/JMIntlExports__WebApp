@@ -219,7 +219,11 @@ export function LocalCatalogueEditor({
                       id: "remote",
                       label: "Hostinger stock",
                       numeric: true,
-                      render: (row) => row.remote_quantity ?? "Awaiting setup",
+                      render: (row) =>
+                        row.remote_quantity ??
+                        (row.created_product_id
+                          ? "Setup incomplete"
+                          : "Awaiting setup"),
                     },
                     {
                       id: "sync",
@@ -229,9 +233,12 @@ export function LocalCatalogueEditor({
                           <span className="capitalize">
                             {row.order_review
                               ? "Order review required"
-                              : row.sync_state === "unlinked"
-                                ? "Setup pending"
-                                : row.sync_state}
+                              : !row.checkout_reference_id &&
+                                  row.created_product_id
+                                ? "Created; setup incomplete"
+                                : row.sync_state === "unlinked"
+                                  ? "Setup pending"
+                                  : row.sync_state}
                           </span>
                           {row.checked_at && (
                             <p className="mt-1 text-[10px] text-stone-400">

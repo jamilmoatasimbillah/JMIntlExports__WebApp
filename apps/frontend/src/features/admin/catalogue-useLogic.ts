@@ -168,9 +168,9 @@ export function useLocalCatalogue(
     saveCategories,
     upload,
     manageImage,
-    continueSync: () =>
+    continueSync: (variantId?: string) =>
       product
-        ? run(() => continueCatalogueAutomationAction(product.id))
+        ? run(() => continueCatalogueAutomationAction(product.id, variantId))
         : Promise.resolve(false),
     saveSku: (id: string, expected: string | null, values: unknown) =>
       run(() => saveLocalSkuAction(product!.id, id, expected, values)),

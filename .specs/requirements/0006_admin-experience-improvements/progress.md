@@ -181,3 +181,19 @@
 | Operator feedback and normal ID-free forms | Pass for exercised screens | Browser creation/variant forms and seven UI tests |
 | Automatic Hostinger categories | Blocked | Connector and official SDK expose no verified category create/rename/list contract |
 | Live provider behavior and full browser image-picker interaction | Unverified | Fixture-only writes; picker event timed out |
+
+
+## Confirmed creation status correction — started 2026-11-29
+
+- User reported “Creation pending” despite a created physical product and supplied a local admin page. Authenticated browser/read-only database/provider inspection confirmed the receipt has a physical product ID while the variant mapping remains null. Hostinger reads confirm one default checkout item, draft visibility, zero quantity and inventory tracking disabled.
+- Resuming the existing receipt reproduced HTTP 422 at tracking setup without a second creation. The precise validation field is not confirmed. Automatic approval review rejected a further live validation-inspection update because it could alter SKU/tracking/quantity/prices. No workaround or further live write will be attempted without explicit approval; code and isolated checks proceed.
+
+
+## Confirmed creation status correction — code verified 2026-11-29
+
+- Admin catalogue reads now join durable creation receipts. A confirmed creation ID is visible before the final tracking/checkout mapping exists. Both the variant table and Hostinger panel distinguish created/incomplete setup from a creation whose outcome is unknown or has not started. No migration or fabricated final mapping is required.
+- The variant-panel continuation action targets its own validated variant instead of a general product batch. Existing store-bound receipt/resumption and duplicate-creation safeguards are retained.
+- Initial stock tracking setup no longer sends a price replacement. The management API boundary validates batch inputs, omits absent optional sale amounts, preserves numeric sale values including zero, and keeps the complete currency list. This is covered by payload tests; the exact live HTTP 422 validation field remains unconfirmed.
+- Expanded the isolated provider/database fixture to reject tracking setup after physical creation, assert that the receipt ID remains visible while the final mapping is absent, then resume successfully and assert that creation count stays at one. Fixture batch validation also rejects explicit null sale prices. The suite passed.
+- Passed lint, typecheck, production build, 30 default tests (six optional database suites skipped), eight UI tests and git whitespace checks. Browser reloaded the supplied localhost page and verified the actual 200g Hostinger panel shows “Created — setup incomplete”, its existing physical product ID, and an explanation that continuation reuses the product. The table also shows incomplete setup for the subsequently added 500g variant.
+- A read-only Hostinger query confirmed the existing 200g physical product has draft status, quantity zero, one default checkout item and tracking disabled. The earlier known-receipt continuation reproduced HTTP 422 without a new creation. Subsequent live mutation was blocked by automatic approval review; no workaround or further live write was performed. Final tracking/stock/price/image setup remains awaiting explicit user approval. No credentials were stored in source or documentation.
