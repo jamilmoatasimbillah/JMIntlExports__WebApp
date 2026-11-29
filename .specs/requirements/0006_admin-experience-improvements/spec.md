@@ -66,3 +66,8 @@ Detailed acceptance criteria are in requirements.md; architecture, lifecycle and
 ## Confirmed creation/setup recovery correction
 
 R52–R53 address a reported local Kaju 200g record: the durable receipt contains a confirmed Hostinger product ID, but stock setup failed with HTTP 422 before the final variant mapping. The UI must show “Created — setup incomplete” and the known ID, and continuation must reuse it. Keep creation completion distinct from tracking/mapping readiness. Correct absent sale-price serialization and avoid replacing prices during initial tracking setup. The precise live validation field remains unconfirmed; additional live diagnostic mutation was rejected by automatic approval review and requires explicit user approval after code/fixture verification.
+
+
+## Payment-first ordering revision — active
+
+The user chose Hostinger payment first and admin confirmation afterward, irrespective of stock availability. R54–R59 supersede the earlier physical-stock ordering gate for the current catalogue. Local inventory remains authoritative, but provider stock enforcement is disabled for these mapped items so hosted checkout can accept backorders. Paid order lines are imported for admin review; local stock is deducted only on explicit confirmation, with insufficient stock retaining the pending decision. Rejection is an audited local decision and does not automatically refund payment. Published/private/price/mapping/payment safeguards remain enforced. No redesign of the wider storefront or automatic fulfillment/refund workflow is included.

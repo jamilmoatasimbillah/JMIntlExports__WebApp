@@ -205,3 +205,10 @@
 - Live readback confirmed the same physical product is published, SKU KAJU001, inventory tracking enabled, quantity zero and price 10000 INR minor units. PostgreSQL now retains its final physical/checkout mapping with synced state, confirmed remote quantity zero and no synchronization error or order-review hold.
 - Both saved gallery images were uploaded and attached. Their per-image receipts are complete and Hostinger media readback shows two items. This verifies the corrected setup payload and image-copy flow for this specific live item; broader provider concurrency guarantees remain unverified.
 - The product-level status remains pending because its other packaged variant is unfinished. The 500g variant was outside the explicitly approved recovery and was not synchronized in this operation. Category automation remains blocked as previously documented.
+
+
+## Payment-first ordering revision — started 2026-11-29
+
+- User changed the business policy: accept orders regardless of stock and let admin confirm afterward. Explicit clarification chose Hostinger checkout/payment first, rather than unpaid requests.
+- Existing local/provider stock gates cannot implement this by simply enabling a button. Provider inventory enforcement must be disabled for mapped items, inventory tracking retained in PostgreSQL, and paid-order confirmation separated from payment capture.
+- R54–R59 define the superseding behavior, transaction/replay boundaries and explicit refund/fulfillment exclusions before implementation.

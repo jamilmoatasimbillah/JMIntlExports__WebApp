@@ -112,3 +112,13 @@ Supported-operation result: migration 0008, automatic physical-product provision
 3. Normalize optional sale prices at the API boundary and initialize tracking independently of pricing.
 4. Add regression coverage for a confirmed creation followed by rejected setup, safe resumption and status rendering. Run required checks and commit.
 5. Request explicit approval before any further live diagnostic/setup mutation rejected by automatic approval review. Keep local/isolated work moving independently.
+
+
+## Payment-first ordering revision
+
+1. Commit R54–R59 and the explicit payment-first decision before implementation.
+2. Add forward-only policy/tracking-mode/confirmation schema, preserving historical applied movements.
+3. Separate checkout eligibility from stock, update truthful storefront/return copy, and sync physical items without provider stock enforcement.
+4. Add captured-order review/confirmation/rejection services and authenticated compact admin queue; confirmation allocates stock exactly once.
+5. Verify isolated checkout/order/inventory edge cases and required checks; update operating guidance and commit.
+6. Apply the new migration to the local app and synchronize existing mapped items under the requested policy; inspect provider/read-only eligibility without creating payments. Live changes remain subject to tool approval review.
