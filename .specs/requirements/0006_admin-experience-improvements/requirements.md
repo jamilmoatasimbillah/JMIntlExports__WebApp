@@ -1,5 +1,7 @@
 # ISSU-6 requirements and acceptance criteria
 
+Status: Completed at the user’s request on 2026-11-29. Later superseding requirements define the delivered policy. Provider-blocked category automation and deferred verification are retained in [pull-request.md](pull-request.md) and progress.md; closure does not mark them implemented.
+
 ## Navigation and ownership
 
 - R1: Keep `/admin/login`, `/admin/products`, `/admin/products/new`, `/admin/products/[id]`, `/admin/drafts/[id]`, and `/admin/categories`. `/admin` and successful login continue to lead to products. The shell shows Products and Categories with the correct active state, including product creation and draft/recovery routes, plus account, View store, and Sign out controls. Do not add empty navigation destinations.

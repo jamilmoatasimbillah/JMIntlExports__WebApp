@@ -162,3 +162,8 @@ Delivered: migration 0011, scoped order details, durable provenance-aware timeli
 
 
 Presentation refinement delivered: pure refund-presentation policy, compact status/header/attention layout, conditional active/terminal summaries, focused native dialog, relevant fields and fresh-provider reload recovery. No backend/provider/schema changes. Verification and remaining zoom/assistive-technology limits are recorded in progress.md.
+
+
+## Closure — 2026-11-29
+
+Completed at the user's request after implementation checkpoint `9b0efa1`. Added the requested issue.md and pull-request.md supplementary handoff files and marked the central tracker completed. Remaining provider-blocked, verification and release work is explicitly deferred, not represented as delivered functionality. No additional application implementation is pending in this closed issue.

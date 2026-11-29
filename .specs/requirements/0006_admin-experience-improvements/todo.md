@@ -1,5 +1,7 @@
 # ISSU-6 tasks
 
+Status: Completed at the user’s request on 2026-11-29. Delivered tasks are checked below; unchecked items are deferred verification, provider-blocked capability or separate release/future scope, not active work in this closed issue.
+
 ## Planning deliverable
 
 - [x] Inspect current admin source and existing ISSU-5 boundaries.
@@ -112,3 +114,11 @@
 - [x] Implement tested shared refund-presentation policy and compact page hierarchy.
 - [x] Add conditional summaries and focused refund editor with accessibility/recovery behavior.
 - [x] Verify fixtures/UI/responsive/keyboard, required checks and docs; record zoom verification limit and commit implementation.
+
+
+## Closure
+
+- [x] Create issue.md and pull-request.md supplementary handoff files.
+- [x] Update central tracker and lifecycle summaries to Completed.
+- [x] Retain provider limitations and deferred work without claiming completion.
+- [x] Verify closure documentation consistency and commit.

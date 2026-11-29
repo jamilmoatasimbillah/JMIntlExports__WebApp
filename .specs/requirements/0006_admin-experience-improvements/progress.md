@@ -282,3 +282,11 @@
 - Saved and reopened a final cropped screenshot showing the summary without customer contact/address data at /tmp/jmintl-order-details-design/order-refund-summary.jpg; screenshots are not committed. Ordinary/terminal/stale variants are fixture/UI tested, not live-mutated into those states.
 - The current address display DTO does not establish field completeness, so shipping/billing remain separately visible rather than guessing equivalence. Timeline provenance text uses stronger contrast. Actual 200% browser zoom could not be activated through available shortcuts; zoom and screen-reader coverage remain unverified. Browser checks of all success/terminal transition screens were not performed on real data.
 - Validation: lint, strict types, 34 default tests (six optional database suites skipped), 12 UI tests, production build/standalone preparation and whitespace checks. No migration, new runtime dependency or backend contract change was introduced. Pre-existing .agent submodule changes remain untouched.
+
+
+## User-requested closure — 2026-11-29
+
+- Marked ISSU-6 completed in the central tracker and current lifecycle summaries. Added the two requested supplementary files: issue.md for the business outcome and pull-request.md for developer/release handoff. No remote issue or pull request was created.
+- Preserved category automation as provider-blocked, actual refunds as externally executed, and production release/accessibility/image verification as deferred. Historical stock-required checkout rules are explicitly superseded by the delivered payment-first policy.
+- Latest application checkpoint `9b0efa1` passed lint, strict types, 34 default tests (six optional database suites skipped), 12 UI tests, production build and whitespace checks. Isolated database/migration suites and browser results are recorded above. This closure changes documentation only; application checks were not repeated without a source change. Closure verification checks lifecycle files, local links, status consistency and whitespace.
+- Pre-existing .agent submodule changes remain untouched.

@@ -1,6 +1,12 @@
 # ISSU-6: Independent catalogue, inventory and admin experience
 
-## Automatic provisioning revision — current work
+## Closure
+
+Completed at the user's request on 2026-11-29. The final workflow uses PostgreSQL catalogue/inventory, automatically provisioned Hostinger physical SKUs, payment before admin confirmation, order details/timeline and conditional local refund follow-up. Earlier stock-required and manual-linking requirements below are historical where superseded by R47–R71.
+
+[Issue summary](issue.md) describes the delivered outcome; [pull request handoff](pull-request.md) records changes, validation, release notes and known limits. Category creation/rename remains blocked by the documented provider API. This closure does not claim that blocked capability, actual refund execution, production deployment or deferred checks were completed.
+
+## Automatic provisioning revision — delivered capabilities and provider limit
 
 Normal creation saves PostgreSQL first and automatically creates/updates each variant’s Hostinger physical product with the name `{product_name} - {variant_name}`. Operator-entered provider IDs are removed from the ordinary forms. Product galleries remain in PostgreSQL and are copied to physical products with durable per-image receipts. Provider failures preserve local saves and expose continuation/review states.
 
@@ -10,9 +16,9 @@ Requested category creation/rename is blocked by the absence of a documented Hos
 
 The application owns its catalogue and packaged SKU inventory in PostgreSQL. Hostinger holds mapped physical SKU records, their checkout prices/quantities, and hosted checkout/orders. The admin area supports independent products, variants, image galleries, reasoned inventory adjustments, movement history, and explicit provider adoption/linking/provisioning/synchronization.
 
-The storefront keeps its existing visual design for now. It lists published local products and their active variants, shows a same-currency price range, requires an explicit variant choice, then resolves the local SKU to its trusted external checkout variant on the server. Current stock and price must agree before checkout starts.
+The storefront keeps its existing visual design for now. It lists published local products and their active variants, shows a same-currency price range, requires an explicit variant choice, then resolves the local SKU to its trusted external checkout variant on the server. Current identity, publication, price and payment configuration must pass fresh server checks; current stock does not block payment-first checkout. Admin confirmation allocates inventory afterward.
 
-Status: Implemented with local automated, isolated PostgreSQL/provider-fixture, and browser verification. Live deployment, real-store synchronization and atomic provider last-unit enforcement are separate/unverified. See progress.md for actual checks and limits.
+Status: Completed at the user’s request on 2026-11-29. Local automated, isolated PostgreSQL/provider-fixture and browser verification are recorded in progress.md. Selected existing product synchronization and local migrations were verified during implementation; production release remains separate. Category automation is provider-blocked; actual refund execution and outstanding accessibility/image checks remain explicitly deferred.
 
 ## Scope and ownership
 
@@ -81,7 +87,7 @@ Payment-first delivery requires migration `0009_payment_first_confirmation.sql`.
 R60–R61 refine checkout and order-decision readiness. The storefront's initial disabled state means a variant must be chosen, not that stock is unavailable. Hostinger's reported completed order uses `not_required` while authenticated `paid_total` equals `total`; settlement must be assessed from both status and monetary totals rather than `captured` alone. Readiness explanations accompany disabled admin decisions. Existing payment-first policy, explicit admin decision, immutable inventory and refund/changed-order safeguards remain intact.
 
 
-## Order detail and refund follow-up revision — active
+## Order detail and refund follow-up revision — delivered locally
 
 R62–R66 extend order management with an admin-only details page, permanent timeline and a local refund-progress workflow. Hostinger refund execution is still unavailable through the verified API; recorded operator progress and observed provider refund totals are separate facts. This scope supersedes earlier exclusions only for order details/history and refund status tracking, not automatic refund/cancellation/fulfillment or restocking. No financial/order decision will be changed on live data during verification.
 
