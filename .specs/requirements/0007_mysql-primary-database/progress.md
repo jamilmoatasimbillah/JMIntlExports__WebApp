@@ -38,3 +38,5 @@ Production deployment and remote database cutover are outside scope.
 
 - MySQL migration integration suite passed after compatibility changes. Production read-only diagnostic confirms MariaDB dialect, only 0001 failed and 0002–0012 pending.
 - Automatic approval review rejected production schema recovery/full migration because explicit user authorization was not yet recorded. Requested approval; no production snapshot/recovery command executed and production remains unchanged.
+
+- User explicitly selected “Leave production unchanged.” Production recovery is deferred at the user's request; no production writes, schema snapshot, history repair or migration command executed. Compatibility/recovery fix committed as 58577f4; v0.0.5 source package regenerated and the user's version bump remains uncommitted. Disposable test containers removed.

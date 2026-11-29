@@ -13,5 +13,5 @@ Production deployment and remote cutover remain separate release work.
 
 - [x] Add MariaDB compatibility, clear diagnostics and strict initial-failure recovery.
 - [x] Reproduce/validate MariaDB recovery and application behavior; retain MySQL coverage.
-- [ ] Recover the observed production initial schema and verify readiness without importing data.
+- [ ] Deferred at user request: production initial-schema recovery and readiness verification. Production must remain unchanged until newly authorized.
 - [x] Run lint/types/tests/build/whitespace and refresh the source package.
