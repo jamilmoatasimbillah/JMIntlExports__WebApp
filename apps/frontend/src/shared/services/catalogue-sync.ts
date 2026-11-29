@@ -100,14 +100,14 @@ export async function reconcileCatalogueOrders(
   try {
     const variants = (
       await client.query<CatalogueVariant>(
-        "SELECT * FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id IS NOT NULL ORDER BY id FOR UPDATE",
+        "SELECT * FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id IS NOT NULL ORDER BY id FOR UPDATE",
         [storeId],
       )
     ).rows;
     for (const initial of variants) {
       for (const order of orders)
         for (const line of order.items.filter(
-          (item) => item.variant_id === initial.remote_variant_id,
+          (item) => item.variant_id === initial.checkout_reference_id,
         )) {
           const previous = (
             await client.query(
@@ -201,7 +201,7 @@ export async function reconcileCatalogueOrders(
       const observed = new Set(
         orders.flatMap((order) =>
           order.items
-            .filter((line) => line.variant_id === initial.remote_variant_id)
+            .filter((line) => line.variant_id === initial.checkout_reference_id)
             .map((line) => `${order.id}:${line.id}`),
         ),
       );
@@ -229,7 +229,7 @@ export async function reconcileCatalogueOrders(
 export async function pollCatalogueOrders(client: PoolClient, storeId: string) {
   const mapped = (
     await client.query(
-      "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id IS NOT NULL LIMIT 1",
+      "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id IS NOT NULL LIMIT 1",
       [storeId],
     )
   ).rowCount;
@@ -245,15 +245,12 @@ export async function linkCatalogueVariant(
   id: string,
   expected: string,
   remoteProductId: string,
-  remoteVariantId: string,
   actor: string,
 ) {
   return withCatalogueStoreLock(async (client, storeId) => {
     const api = catalogueSyncDependencies.catalogue();
     const remote = await api.product(remoteProductId);
-    const item = remote.variants.find(
-      (variant) => variant.id === remoteVariantId,
-    );
+    const item = remote.variants.length === 1 ? remote.variants[0] : undefined;
     if (
       remote.type !== "physical" ||
       remote.variants.length !== 1 ||
@@ -263,8 +260,9 @@ export async function linkCatalogueVariant(
       item.inventory_quantity < 0
     )
       throw new AdminError(
-        "Link a physical Hostinger product with one tracked, known-stock variant.",
+        "Link a physical Hostinger product with tracked, known stock and one unambiguous checkout item.",
       );
+    const remoteVariantId = item.id;
     const orders = await catalogueSyncDependencies.orders().all();
     await client.query("BEGIN");
     try {
@@ -276,7 +274,7 @@ export async function linkCatalogueVariant(
       ).rows[0];
       if (!local || local.revision !== expected)
         throw new AdminError("SKU changed. Reload before linking.");
-      if (local.remote_variant_id)
+      if (local.checkout_reference_id)
         throw new AdminError(
           "This SKU is already mapped; use synchronization instead of replacing its baseline.",
         );
@@ -294,7 +292,7 @@ export async function linkCatalogueVariant(
           actor,
         );
       await client.query(
-        "UPDATE catalogue_variants SET store_id=$2,remote_product_id=$3,remote_variant_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,checked_at=now() WHERE id=$1",
+        "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6,checked_at=now() WHERE id=$1",
         [
           id,
           storeId,
@@ -355,8 +353,8 @@ export async function syncCatalogueVariant(id: string, expected: string) {
         "Inventory changed during reconciliation. Reload before synchronizing.",
       );
     if (
-      !local.remote_product_id ||
-      !local.remote_variant_id ||
+      !local.hostinger_product_id ||
+      !local.checkout_reference_id ||
       local.store_id !== storeId
     )
       throw new AdminError("Link or create the Hostinger SKU first.");
@@ -366,9 +364,9 @@ export async function syncCatalogueVariant(id: string, expected: string) {
       );
     const product = await catalogueProduct(local.product_id, client);
     const api = catalogueSyncDependencies.catalogue();
-    const remote = await api.product(local.remote_product_id);
+    const remote = await api.product(local.hostinger_product_id);
     const current = remote.variants.find(
-      (item) => item.id === local.remote_variant_id,
+      (item) => item.id === local.checkout_reference_id,
     );
     if (
       remote.type !== "physical" ||
@@ -472,7 +470,7 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
           throw new AdminError("SKU not found.");
         })(),
     );
-    if (local.revision !== expected || local.remote_variant_id)
+    if (local.revision !== expected || local.checkout_reference_id)
       throw new AdminError(
         "SKU changed or already mapped. Reload before continuing.",
       );
@@ -480,11 +478,11 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
     const api = catalogueSyncDependencies.catalogue();
     const receipt = (
       await client.query(
-        "SELECT * FROM catalogue_provisioning WHERE variant_id=$1",
+        "SELECT state,remote_product_id AS hostinger_product_id FROM catalogue_provisioning WHERE variant_id=$1",
         [id],
       )
     ).rows[0];
-    let remoteId: string = receipt?.remote_product_id;
+    let remoteId: string = receipt?.hostinger_product_id;
     if (receipt && !remoteId)
       throw new AdminError(
         "An earlier creation may have reached Hostinger. Review and link the existing record; do not create another copy.",
@@ -548,7 +546,7 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
       throw new AdminError("Created SKU stock setup needs review.");
     const storeId = configuredStore();
     const mapped = await client.query(
-      "UPDATE catalogue_variants SET store_id=$2,remote_product_id=$3,remote_variant_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6 WHERE id=$1 AND revision=$7",
+      "UPDATE catalogue_variants SET store_id=$2,hostinger_product_id=$3,checkout_reference_id=$4,remote_quantity=$5,sync_state='pending',sync_error=NULL,revision=$6 WHERE id=$1 AND revision=$7",
       [
         id,
         storeId,
@@ -586,15 +584,15 @@ export async function reviewCatalogueVariant(
       !local ||
       local.revision !== expected ||
       local.store_id !== storeId ||
-      !local.remote_product_id ||
-      !local.remote_variant_id
+      !local.hostinger_product_id ||
+      !local.checkout_reference_id
     )
       throw new AdminError("SKU changed. Reload before accepting a review.");
     const remote = await catalogueSyncDependencies
       .catalogue()
-      .product(local.remote_product_id);
+      .product(local.hostinger_product_id);
     const variant = remote.variants.find(
-      (value) => value.id === local.remote_variant_id,
+      (value) => value.id === local.checkout_reference_id,
     );
     if (
       !variant?.manage_inventory ||
@@ -606,7 +604,7 @@ export async function reviewCatalogueVariant(
     for (const order of orders) {
       if (
         order.items.some(
-          (line) => line.variant_id === local.remote_variant_id,
+          (line) => line.variant_id === local.checkout_reference_id,
         ) &&
         order.payment_status !== "captured" &&
         !/cancel|refund|fail/i.test(`${order.status} ${order.payment_status}`)
@@ -627,7 +625,7 @@ export async function reviewCatalogueVariant(
         throw new AdminError("Inventory changed during review.");
       for (const order of orders)
         for (const line of order.items.filter(
-          (value) => value.variant_id === local.remote_variant_id,
+          (value) => value.variant_id === local.checkout_reference_id,
         ))
           await client.query(
             "UPDATE catalogue_order_lines SET review_signature=$4,needs_review=false,baseline=baseline OR NOT applied WHERE store_id=$1 AND order_id=$2 AND line_id=$3",
@@ -642,7 +640,7 @@ export async function reviewCatalogueVariant(
       const seen = new Set(
         orders.flatMap((order) =>
           order.items
-            .filter((line) => line.variant_id === local.remote_variant_id)
+            .filter((line) => line.variant_id === local.checkout_reference_id)
             .map((line) => `${order.id}:${line.id}`),
         ),
       );

@@ -5,6 +5,12 @@ export const catalogueInputSchema = z.object({
   description: z.string().max(10000),
   currency: z.string().regex(/^[A-Z]{3}$/),
   status: z.enum(["draft", "published", "archived"]),
+  hostingerCatalogId: z
+    .string()
+    .trim()
+    .max(128)
+    .regex(/^$|^[a-zA-Z0-9_-]+$/)
+    .optional(),
 });
 export const skuInputSchema = z.object({
   sku: z.string().trim().min(1).max(100),
@@ -34,8 +40,8 @@ export type CatalogueVariant = {
   on_hand: number;
   revision: string;
   store_id: string | null;
-  remote_product_id: string | null;
-  remote_variant_id: string | null;
+  hostinger_product_id: string | null;
+  checkout_reference_id: string | null;
   remote_quantity: number | null;
   sync_state: "unlinked" | "pending" | "synced" | "review" | "uncertain";
   sync_error: string | null;
@@ -45,6 +51,7 @@ export type CatalogueVariant = {
 export type CatalogueProduct = CatalogueInput & {
   id: string;
   revision: string;
+  hostinger_store_id: string | null;
   variants: CatalogueVariant[];
   images: { id: string; is_primary: boolean; url: string }[];
   categoryIds: string[];

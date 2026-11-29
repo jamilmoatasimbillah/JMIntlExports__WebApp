@@ -48,7 +48,8 @@ export async function catalogueProduct(
   db: Db = getPostgresPool(),
 ): Promise<CatalogueProduct> {
   const found = await db.query(
-    "SELECT id,name,description,currency,status,revision FROM catalogue_products WHERE id=$1",
+    `SELECT id,name,description,currency,status,revision,hostinger_store_id,
+     COALESCE(hostinger_catalog_id,'') AS "hostingerCatalogId" FROM catalogue_products WHERE id=$1`,
     [id],
   );
   if (!found.rows[0]) throw new AdminError("Catalogue product not found.");
@@ -81,6 +82,26 @@ export async function saveCatalogueProduct(
   input: unknown,
 ) {
   const values = catalogueInputSchema.parse(input);
+  function referenceStore(
+    catalogId: string | null,
+    current?: {
+      hostinger_catalog_id: string | null;
+      hostinger_store_id: string | null;
+    },
+  ) {
+    if (!catalogId) return null;
+    if (
+      current?.hostinger_catalog_id === catalogId &&
+      current.hostinger_store_id
+    )
+      return current.hostinger_store_id;
+    const storeId = process.env.HOSTINGER_STORE_ID?.trim();
+    if (!storeId || !/^[a-zA-Z0-9_-]{1,128}$/.test(storeId))
+      throw new AdminError(
+        "Configure the Hostinger store before linking a catalogue ID.",
+      );
+    return storeId;
+  }
   // Reject unknown currencies before storing prices or creating any provider SKU.
   toMinorUnits("1", values.currency);
   await catalogueTransaction(async (client) => {
@@ -88,8 +109,16 @@ export async function saveCatalogueProduct(
       if (values.status !== "draft")
         throw new AdminError("Create a private catalogue draft first.");
       await client.query(
-        "INSERT INTO catalogue_products(id,name,description,currency,status,revision) VALUES($1,$2,$3,$4,'draft',$5) ON CONFLICT(id) DO NOTHING",
-        [id, values.name, values.description, values.currency, randomUUID()],
+        "INSERT INTO catalogue_products(id,name,description,currency,status,revision,hostinger_catalog_id,hostinger_store_id) VALUES($1,$2,$3,$4,'draft',$5,$6,$7) ON CONFLICT(id) DO NOTHING",
+        [
+          id,
+          values.name,
+          values.description,
+          values.currency,
+          randomUUID(),
+          values.hostingerCatalogId || null,
+          referenceStore(values.hostingerCatalogId || null),
+        ],
       );
       return;
     }
@@ -123,8 +152,13 @@ export async function saveCatalogueProduct(
       throw new AdminError(
         "Add an active variant before publishing this catalogue product.",
       );
+    const catalogId =
+      values.hostingerCatalogId === undefined
+        ? current.hostinger_catalog_id
+        : values.hostingerCatalogId || null;
+    const storeId = referenceStore(catalogId, current);
     await client.query(
-      "UPDATE catalogue_products SET name=$2,description=$3,currency=$4,status=$5,revision=$6,updated_at=now() WHERE id=$1",
+      "UPDATE catalogue_products SET name=$2,description=$3,currency=$4,status=$5,revision=$6,hostinger_catalog_id=$7,hostinger_store_id=$8,updated_at=now() WHERE id=$1",
       [
         id,
         values.name,
@@ -132,10 +166,12 @@ export async function saveCatalogueProduct(
         values.currency,
         values.status,
         randomUUID(),
+        catalogId,
+        storeId,
       ],
     );
     await client.query(
-      "UPDATE catalogue_variants SET sync_state=CASE WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE product_id=$1 AND remote_variant_id IS NOT NULL",
+      "UPDATE catalogue_variants SET sync_state=CASE WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE product_id=$1 AND checkout_reference_id IS NOT NULL",
       [id],
     );
   });
@@ -174,7 +210,7 @@ export async function saveCatalogueSku(
       );
     else {
       const changed = await client.query(
-        "UPDATE catalogue_variants SET sku=$3,label=$4,price_minor=$5,active=$6,revision=$7,sync_state=CASE WHEN remote_variant_id IS NULL THEN 'unlinked' WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE id=$1 AND product_id=$2 AND revision=$8",
+        "UPDATE catalogue_variants SET sku=$3,label=$4,price_minor=$5,active=$6,revision=$7,sync_state=CASE WHEN checkout_reference_id IS NULL THEN 'unlinked' WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE id=$1 AND product_id=$2 AND revision=$8",
         [
           id,
           productId,
@@ -272,7 +308,7 @@ export async function adjustCatalogueStock(
     );
     if (!duplicate)
       await client.query(
-        "UPDATE catalogue_variants SET sync_state=CASE WHEN remote_variant_id IS NULL THEN 'unlinked' WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE id=$1",
+        "UPDATE catalogue_variants SET sync_state=CASE WHEN checkout_reference_id IS NULL THEN 'unlinked' WHEN sync_state IN ('review','uncertain') THEN sync_state ELSE 'pending' END WHERE id=$1",
         [id],
       );
     return catalogueProduct(row.product_id, client);

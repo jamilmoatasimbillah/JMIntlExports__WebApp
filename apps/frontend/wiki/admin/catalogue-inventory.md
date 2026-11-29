@@ -11,7 +11,7 @@ Create a local draft, select its currency, and add independently stocked variant
 For each SKU, choose one of:
 
 - **Create Hostinger SKU:** creates a dedicated physical product, retains a durable creation receipt, disables its visibility while initializing tracked stock, and saves the product/checkout-variant mapping. Synchronize afterward. The provider creates physical products published before it accepts the follow-up visibility change; application ordering stays blocked until setup is confirmed. Other provider channels remain outside this application's gate.
-- **Link existing SKU:** supply product and checkout variant IDs. A physical product with one tracked, known-stock variant is required. An empty local balance adopts the verified remote stock through an inventory movement. A conflicting existing local balance requires explicit reconciliation first.
+- **Link existing SKU:** supply only the physical Hostinger product ID. The application resolves its internal checkout reference automatically. A physical product with one tracked, known-stock variant is required. An empty local balance adopts the verified remote stock through an inventory movement. A conflicting existing local balance requires explicit reconciliation first.
 - **Adopt into catalogue:** from Hostinger SKUs, create a private local product/SKU and link the current tracked balance. If linking fails after local creation, the error includes the local draft ID for recovery. Open that draft rather than creating another copy. Adoption copies product details and the SKU baseline; review and populate the separate local gallery/categories explicitly. Existing native multi-variant external products require an explicit migration plan; this revision uses one external physical product per packaged local SKU.
 
 Mappings are unique per configured store/product/checkout-variant. An ambiguous creation receipt never permits automatic duplicate creation. Known creation IDs are retained for continuation after a setup failure.
@@ -41,3 +41,18 @@ Catalogue images are stored separately in PostgreSQL. Draft/archived image bytes
 The first storefront step keeps the existing visual design: one card per published local product, active variants, a same-currency min/max range, and a mandatory explicit variant choice. Exact price appears after selection. Unsynchronized/unmapped/inactive/unavailable variants cannot order. The public catalogue does not expose exact internal stock balances; its quantity input has a request cap and the server verifies actual stock.
 
 `GET /api/stock/availability` and `POST /api/checkout` now take local SKU UUIDs. The server resolves the permanent mapping, reconciles sales, verifies local and remote stock, public membership, currency, price and synchronization state, and sends only the resolved external variant ID to hosted checkout. Raw external IDs cannot bypass local catalogue publication. Origin checks, rate budgets, checkout receipts and trusted return URLs remain in place. No inventory changes are inferred from success/cancel redirects.
+
+## Product and variant reference names
+
+The business mapping is explicit:
+
+| Local record | Hostinger reference |
+| --- | --- |
+| Catalogue product | Hostinger catalogue ID (`hostinger_catalog_id`, scoped by `hostinger_store_id`) |
+| Packaged variant | Hostinger physical product ID (`hostinger_product_id`) |
+
+Enter the catalogue ID in product details when available. It is an opaque association provided by the operator; the application does not invent an ID or claim to verify it through an undocumented catalogue API. A local draft can still exist without that reference. The app's own UUID primary keys remain stable.
+
+For a packaged variant, enter/select only its Hostinger physical product ID. The app resolves its single internal checkout/stock reference automatically. There is no operator-entered Hostinger variant ID. The internal `checkout_reference_id` is retained only so provider stock/order/checkout APIs continue working.
+
+Apply `0007_hostinger_business_references.sql` before deploying this revision. It preserves all existing mapped IDs, renames the internal columns, and adds the store-scoped catalogue reference with uniqueness checks. Existing products start with no catalogue reference until it is explicitly supplied.

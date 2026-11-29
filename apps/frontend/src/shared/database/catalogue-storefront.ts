@@ -50,7 +50,7 @@ export async function localStorefrontCatalog(
             is_available:
               variant.sync_state === "synced" &&
               !variant.order_review &&
-              !!variant.remote_variant_id &&
+              !!variant.checkout_reference_id &&
               variant.on_hand > 0,
             manage_inventory: true,
             inventory_quantity: null,

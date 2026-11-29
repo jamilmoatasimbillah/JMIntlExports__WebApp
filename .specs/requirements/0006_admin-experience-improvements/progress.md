@@ -74,18 +74,18 @@
 - Final diff whitespace and documentation-link checks passed. No new runtime/package dependency was added; only a separate test:ui script uses installed React tooling. Pre-existing `.agent` changes were left untouched.
 - The preview server was stopped. Temporary preview routes were removed; disposable database/container cleanup is performed after verification. No production migrations, deployment, live checkout creation, stock edits, or payments were performed.
 
-| Review area | Result | Evidence / limit |
-| --- | --- | --- |
-| Table patterns, identity, counts, typed money/stock semantics | Pass | Shared semantic table; summary/query tests and isolated draft pagination/receipt tests |
-| Permissions and mutation integrity | Pass for exercised contracts | Existing admin DB suite, stock/API origin/replay tests, server-only provider validation; no live account changes |
-| Stock snapshot persistence/freshness/concurrency | Pass for application contract | Isolated PostgreSQL stock suite and overlapping-lock tests; stale data never authorizes checkout |
-| Price precision and unknown quantity | Pass for exercised cases | Exact-money tests; variant validation observed in browser; stable field labels/error associations |
-| Image states and action permissions | Pass for rendered states | UI markup tests cover queued/saved separation, capacity, errors, main order, private actions, published recovery, empty gallery |
-| Browser navigation/category focus and narrow table overflow | Pass for earlier table checkpoint | Disposable fixture checks at 360/768/1440px; category Escape returned focus to invoking Edit control |
-| Final form/image layout and picker interaction | Unverified end to end | Browser session expired/stalled during later picker verification; final screenshots not obtained |
-| 200% zoom, screen reader coverage | Unverified | Must be checked in a functioning interactive browser/assistive-technology session |
-| Provider atomic checkout stock enforcement | Unverified | Preflight is not a reservation; direct provider endpoints remain separate |
-| Orders/payments/warehouse ledgers, deployment | Not applicable | Explicitly excluded from ISSU-6 |
+| Review area                                                   | Result                            | Evidence / limit                                                                                                                |
+| ------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Table patterns, identity, counts, typed money/stock semantics | Pass                              | Shared semantic table; summary/query tests and isolated draft pagination/receipt tests                                          |
+| Permissions and mutation integrity                            | Pass for exercised contracts      | Existing admin DB suite, stock/API origin/replay tests, server-only provider validation; no live account changes                |
+| Stock snapshot persistence/freshness/concurrency              | Pass for application contract     | Isolated PostgreSQL stock suite and overlapping-lock tests; stale data never authorizes checkout                                |
+| Price precision and unknown quantity                          | Pass for exercised cases          | Exact-money tests; variant validation observed in browser; stable field labels/error associations                               |
+| Image states and action permissions                           | Pass for rendered states          | UI markup tests cover queued/saved separation, capacity, errors, main order, private actions, published recovery, empty gallery |
+| Browser navigation/category focus and narrow table overflow   | Pass for earlier table checkpoint | Disposable fixture checks at 360/768/1440px; category Escape returned focus to invoking Edit control                            |
+| Final form/image layout and picker interaction                | Unverified end to end             | Browser session expired/stalled during later picker verification; final screenshots not obtained                                |
+| 200% zoom, screen reader coverage                             | Unverified                        | Must be checked in a functioning interactive browser/assistive-technology session                                               |
+| Provider atomic checkout stock enforcement                    | Unverified                        | Preflight is not a reservation; direct provider endpoints remain separate                                                       |
+| Orders/payments/warehouse ledgers, deployment                 | Not applicable                    | Explicitly excluded from ISSU-6                                                                                                 |
 
 ## Independent catalogue revision — started 2026-11-29
 
@@ -125,12 +125,28 @@
 - Production adoption/release is separate: apply 0005/0006, explicitly adopt or link existing physical SKUs, populate local images/categories, review stock, synchronize and publish. No existing live items were overwritten or automatically imported.
 - The preview server and temporary browser tab were closed; the disposable database container is removed after these checks. Pre-existing `.agent` changes remain untouched.
 
-| Current review area | Result | Evidence / boundary |
-| --- | --- | --- |
-| Independent catalogue/variants/images/categories | Pass | PostgreSQL integration and public/private image checks; no provider calls needed for local CRUD or browsing |
-| Inventory, replay, drift and synchronization recovery | Pass for application contract | Authenticated fixture order reads, immutable/idempotent movements, baseline/drift/uncertain-write tests, explicit manual review |
-| Local ID checkout, price range and explicit choice | Pass | Trusted external-ID resolution test, currency/range UI tests, browser storefront observation |
-| Existing authentication/publication recovery | Pass | Legacy isolated admin suite with current migrations |
-| Table/form responsive behavior | Pass for exercised screens | Actual local SKU/receipt/history screen and 360px document/scroll-width check |
-| Live provider concurrency/scale guarantees | Unverified | No compare-and-set or final atomic checkout guarantee established; polling bounded to 200 orders |
-| Broader storefront design, shared bulk/warehouse model | Not applicable | Explicitly deferred by scope |
+| Current review area                                    | Result                        | Evidence / boundary                                                                                                             |
+| ------------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Independent catalogue/variants/images/categories       | Pass                          | PostgreSQL integration and public/private image checks; no provider calls needed for local CRUD or browsing                     |
+| Inventory, replay, drift and synchronization recovery  | Pass for application contract | Authenticated fixture order reads, immutable/idempotent movements, baseline/drift/uncertain-write tests, explicit manual review |
+| Local ID checkout, price range and explicit choice     | Pass                          | Trusted external-ID resolution test, currency/range UI tests, browser storefront observation                                    |
+| Existing authentication/publication recovery           | Pass                          | Legacy isolated admin suite with current migrations                                                                             |
+| Table/form responsive behavior                         | Pass for exercised screens    | Actual local SKU/receipt/history screen and 360px document/scroll-width check                                                   |
+| Live provider concurrency/scale guarantees             | Unverified                    | No compare-and-set or final atomic checkout guarantee established; polling bounded to 200 orders                                |
+| Broader storefront design, shared bulk/warehouse model | Not applicable                | Explicitly deferred by scope                                                                                                    |
+
+## Hostinger product-only linking correction — started
+
+- User clarified that every local variant is a separate Hostinger product and there is no operator-facing variant ID.
+- Added R45 before changes. Official physical-product API documentation describes a single internal default variant; this is an integration detail, not a second business object the operator should manage.
+- Removing the manual external variant ID field and resolving the existing internal mapping server-side from the product ID.
+
+- User confirmed reference ownership: Hostinger catalogue IDs link to PostgreSQL products; Hostinger physical product IDs link to local variants. R46 adds explicit reference fields and preserves stable internal UUIDs. The earlier catalogue-scope question is resolved at the association level; no undocumented provider catalogue CRUD is assumed.
+
+## Hostinger reference correction — delivered 2026-11-29
+
+- Product details now accept an optional Hostinger catalogue ID, scoped to the configured store and unique within that store. Local variants store the Hostinger physical product ID. PostgreSQL UUIDs remain stable for relations, images, inventory and checkout requests.
+- Forward-only migration 0007 adds product references and renames existing variant mapping columns without discarding their values. Earlier applied migrations are unchanged. Catalogue references are stored associations; no undocumented provider catalogue lookup is assumed.
+- Removed operator entry/display of the provider's internal checkout reference. Linking a physical product resolves its single tracked checkout item automatically and rejects ambiguous mappings.
+- Passed the isolated PostgreSQL/provider-fixture suite, including migration mapping preservation, reference persistence/uniqueness/validation, product-only linking, ambiguous checkout rejection, creation recovery and trusted checkout mapping. No live Hostinger writes or production migration were performed.
+- Passed lint, types, 30 default tests (five optional database suites skipped), all five UI tests, production build and whitespace checks. Release requires migration 0007 in addition to earlier migrations. Existing broader visual/live-provider verification limits remain as recorded above.

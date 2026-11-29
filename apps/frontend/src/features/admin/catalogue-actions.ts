@@ -145,7 +145,6 @@ export async function linkLocalSkuAction(
   id: string,
   expected: string,
   productId: string,
-  variantId: string,
 ) {
   return result(async () => {
     const admin = await writeAccess();
@@ -153,7 +152,6 @@ export async function linkLocalSkuAction(
       z.uuid().parse(id),
       z.uuid().parse(expected),
       identifierSchema.parse(productId),
-      identifierSchema.parse(variantId),
       admin.id,
     );
   });
@@ -221,7 +219,7 @@ export async function adoptHostingerProductAction(
       );
     const mapped = (
       await getPostgresPool().query<{ product_id: string }>(
-        "SELECT product_id FROM catalogue_variants WHERE store_id=$1 AND remote_product_id=$2",
+        "SELECT product_id FROM catalogue_variants WHERE store_id=$1 AND hostinger_product_id=$2",
         [process.env.HOSTINGER_STORE_ID, remote.id],
       )
     ).rows[0];
@@ -245,7 +243,6 @@ export async function adoptHostingerProductAction(
         local.variants[0].id,
         local.variants[0].revision,
         remote.id,
-        variant.id,
         admin.id,
       );
     } catch (error) {

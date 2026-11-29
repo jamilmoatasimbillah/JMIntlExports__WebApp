@@ -76,10 +76,9 @@ export function LocalSkuEditor({
     resolver: zodResolver(
       z.object({
         productId: z.string().min(1).max(128),
-        variantId: z.string().min(1).max(128),
       }),
     ),
-    defaultValues: { productId: "", variantId: "" },
+    defaultValues: { productId: "" },
   });
   const review = useForm({
     resolver: zodResolver(
@@ -283,16 +282,13 @@ export function LocalSkuEditor({
               </strong>
             </p>
             <p className="break-all">
-              Product: {variant.remote_product_id ?? "Not linked"}
-            </p>
-            <p className="break-all">
-              Checkout variant: {variant.remote_variant_id ?? "Not linked"}
+              Product: {variant.hostinger_product_id ?? "Not linked"}
             </p>
             {variant.sync_error && (
               <p className="mt-2 text-amber-900">{variant.sync_error}</p>
             )}
           </div>
-          {!variant.remote_variant_id ? (
+          {!variant.checkout_reference_id ? (
             <>
               <Button
                 type="button"
@@ -312,14 +308,7 @@ export function LocalSkuEditor({
               <form
                 onSubmit={(event) =>
                   mapping.handleSubmit((values) =>
-                    finish(
-                      logic.link(
-                        id,
-                        variant.revision,
-                        values.productId,
-                        values.variantId,
-                      ),
-                    ),
+                    finish(logic.link(id, variant.revision, values.productId)),
                   )(event)
                 }
                 className="space-y-4 border-t border-stone-100 pt-5"
@@ -331,14 +320,11 @@ export function LocalSkuEditor({
                   Hostinger product ID
                   <Input {...mapping.register("productId")} />
                 </label>
-                <label className="block text-xs">
-                  Hostinger variant ID
-                  <Input {...mapping.register("variantId")} />
-                </label>
                 <p className="text-xs leading-5 text-stone-500">
-                  A tracked single-variant physical product is required. An
-                  empty local balance adopts its confirmed stock with an
-                  inventory movement.
+                  Enter the physical Hostinger product for this packaged option.
+                  Checkout details are resolved automatically. Tracked stock is
+                  required; an empty local balance adopts its confirmed quantity
+                  with an inventory movement.
                 </p>
                 <Button
                   className="min-h-10 rounded-lg px-4 py-2 text-xs"

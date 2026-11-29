@@ -122,6 +122,28 @@ export function LocalCatalogueEditor({
                     {...logic.form.register("description")}
                   />
                 </label>
+                <label className="block text-xs font-medium text-stone-600">
+                  Hostinger catalogue ID{" "}
+                  <span className="font-normal text-stone-400">(optional)</span>
+                  <Input
+                    {...logic.form.register("hostingerCatalogId")}
+                    maxLength={128}
+                    aria-invalid={!!numericError.hostingerCatalogId}
+                  />
+                  <span className="mt-2 block text-[11px] font-normal leading-5 text-stone-400">
+                    Links this product to its Hostinger catalogue entry. Each
+                    variant links to a separate Hostinger physical product.
+                  </span>
+                  {numericError.hostingerCatalogId && (
+                    <span
+                      role="alert"
+                      className="mt-2 block text-xs text-red-800"
+                    >
+                      Enter a valid catalogue ID using letters, numbers,
+                      underscores or hyphens.
+                    </span>
+                  )}
+                </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-xs font-medium text-stone-600">
                     Currency code
@@ -289,9 +311,12 @@ export function LocalCatalogueEditor({
               used at checkout.
             </p>
             {product && (
-              <p className="mt-4 break-all font-mono text-[10px] text-stone-400">
-                {product.id}
-              </p>
+              <dl className="mt-4 text-xs">
+                <dt className="text-stone-400">Hostinger catalogue ID</dt>
+                <dd className="mt-2 break-all font-mono text-[11px] text-stone-600">
+                  {product.hostingerCatalogId || "Not linked"}
+                </dd>
+              </dl>
             )}
           </EditorSection>
           {product && (

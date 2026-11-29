@@ -49,3 +49,9 @@
 - [x] Resolve local checkout IDs server-side and enforce local/remote eligibility and stock.
 - [x] Verify isolated CRUD, ledger, mapping, sync/order replay, image access and checkout contracts.
 - [x] Update operating guidance, run required checks and commit checkpoints.
+
+## Product-only linking correction
+
+- [x] Remove external variant ID inputs/display and resolve internal references from Hostinger product ID.
+- [x] Add product-level Hostinger catalogue references and preserve existing SKU mappings through migration 0007.
+- [x] Update mapping tests and operating guidance; run required checks and commit.

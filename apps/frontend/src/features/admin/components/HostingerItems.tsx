@@ -124,14 +124,11 @@ export function HostingerItems() {
           },
           {
             id: "sku",
-            label: "SKU / variant IDs",
+            label: "SKU",
             render: (row) =>
               (row.variants ?? []).map((variant) => (
                 <div key={variant.id} className="min-w-40 text-xs">
                   <p>{variant.sku || "SKU not assigned"}</p>
-                  <p className="mt-1 break-all text-[10px] text-stone-400">
-                    {variant.id}
-                  </p>
                 </div>
               )),
           },

@@ -45,6 +45,7 @@ export function useLocalCatalogue(
       description: "",
       currency: "INR",
       status: "draft",
+      hostingerCatalogId: "",
     },
   });
   const categories = useForm<{ ids: string[] }>({
@@ -163,8 +164,8 @@ export function useLocalCatalogue(
       run(() => saveLocalSkuAction(product!.id, id, expected, values)),
     adjust: (id: string, expected: string, values: unknown) =>
       run(() => adjustLocalStockAction(id, expected, values)),
-    link: (id: string, expected: string, remoteId: string, variantId: string) =>
-      run(() => linkLocalSkuAction(id, expected, remoteId, variantId)),
+    link: (id: string, expected: string, remoteId: string) =>
+      run(() => linkLocalSkuAction(id, expected, remoteId)),
     provision: (id: string, expected: string) =>
       run(() => provisionLocalSkuAction(id, expected)),
     sync: (id: string, expected: string) =>

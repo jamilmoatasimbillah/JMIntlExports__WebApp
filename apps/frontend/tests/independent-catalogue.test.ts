@@ -41,7 +41,29 @@ test(
   async (t) => {
     assert.equal(process.env.PGDATABASE, "issu6_catalogue_test");
     const pool = getPostgresPool();
+    const oldMappingColumns = (
+      await pool.query<{ exists: boolean }>(
+        "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='catalogue_variants' AND column_name='remote_product_id') AS exists",
+      )
+    ).rows[0].exists;
+    const previousMappings = oldMappingColumns
+      ? (
+          await pool.query(
+            "SELECT id,remote_product_id AS external_product,remote_variant_id AS checkout_reference FROM catalogue_variants ORDER BY id",
+          )
+        ).rows
+      : null;
     await runMigrations(pool, new URL("../migrations/", import.meta.url));
+    if (previousMappings)
+      assert.deepEqual(
+        (
+          await pool.query(
+            "SELECT id,hostinger_product_id AS external_product,checkout_reference_id AS checkout_reference FROM catalogue_variants ORDER BY id",
+          )
+        ).rows,
+        previousMappings,
+        "forward-only renaming preserves every existing mapping",
+      );
     await pool.query(
       "TRUNCATE catalogue_products,catalogue_variants,catalogue_images,catalogue_product_categories,catalogue_order_lines,catalogue_provisioning,inventory_movements,catalogue_sync_reviews,product_categories,admin_accounts CASCADE",
     );
@@ -240,7 +262,40 @@ test(
         description: "Independent details",
         currency: "INR",
         status: "draft",
+        hostingerCatalogId: "catalog_raisins",
       });
+      assert.equal(p.hostingerCatalogId, "catalog_raisins");
+      assert.equal(p.hostinger_store_id, "store_test");
+      p = await saveCatalogueProduct(p.id, p.revision, {
+        name: p.name,
+        description: p.description,
+        currency: p.currency,
+        status: "draft",
+      });
+      assert.equal(
+        p.hostingerCatalogId,
+        "catalog_raisins",
+        "older metadata requests do not silently clear the reference",
+      );
+      await assert.rejects(
+        saveCatalogueProduct(randomUUID(), null, {
+          name: "Duplicate catalogue",
+          description: "",
+          currency: "INR",
+          status: "draft",
+          hostingerCatalogId: "catalog_raisins",
+        }),
+        /already in use/,
+      );
+      await assert.rejects(
+        saveCatalogueProduct(randomUUID(), null, {
+          name: "Invalid reference",
+          description: "",
+          currency: "INR",
+          status: "draft",
+          hostingerCatalogId: "../../invalid",
+        }),
+      );
       p = await saveCatalogueSku(p.id, randomUUID(), null, {
         sku: "RAISIN-200",
         label: "200g",
@@ -343,8 +398,13 @@ test(
         p.variants[0].id,
         p.variants[0].revision,
         remote.id,
-        remote.variants[0].id,
         actor,
+      );
+      assert.equal(p.variants[0].hostinger_product_id, remote.id);
+      assert.equal(
+        p.variants[0].checkout_reference_id,
+        remote.variants[0].id,
+        "internal checkout reference is resolved without operator input",
       );
       assert.equal(
         p.variants[0].on_hand,
@@ -363,7 +423,6 @@ test(
           p.variants[1].id,
           p.variants[1].revision,
           remote.id,
-          remote.variants[0].id,
           actor,
         ),
         /duplicate key/,
@@ -373,6 +432,21 @@ test(
         0,
         "a duplicate mapping rolls back its proposed baseline movement",
       );
+      remote.variants.push({
+        ...remote.variants[0],
+        id: "variant_ambiguous",
+        sku: "AMBIGUOUS",
+      });
+      await assert.rejects(
+        linkCatalogueVariant(
+          p.variants[1].id,
+          p.variants[1].revision,
+          remote.id,
+          actor,
+        ),
+        /unambiguous checkout item/,
+      );
+      remote.variants.pop();
       const id = p.variants[0].id;
       orders.push(order("new", 2));
       remote.variants[0].inventory_quantity = 8;
@@ -516,7 +590,7 @@ test(
         p.variants[1].revision,
       );
       assert.equal(creates, 1);
-      assert.ok(p.variants[1].remote_variant_id);
+      assert.ok(p.variants[1].checkout_reference_id);
       p = await saveCatalogueSku(p.id, randomUUID(), null, {
         sku: "UNCERTAIN",
         label: "Uncertain",

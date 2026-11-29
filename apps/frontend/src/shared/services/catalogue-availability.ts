@@ -42,24 +42,24 @@ export async function catalogueAvailability(
     };
     if (
       local.store_id !== storeId ||
-      !local.remote_product_id ||
-      !local.remote_variant_id ||
+      !local.hostinger_product_id ||
+      !local.checkout_reference_id ||
       local.sync_state !== "synced"
     )
       return unavailable;
     await pollCatalogueOrders(client, storeId);
     local = (await client.query<CatalogueVariant & { status: string; currency: string }>("SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1", [input.variantId])).rows[0];
     if (!local || local.status !== "published" || !local.active) throw new StockNotFound();
-    if (local.store_id !== storeId || !local.remote_product_id || !local.remote_variant_id || local.sync_state !== "synced" || local.order_review) return unavailable;
+    if (local.store_id !== storeId || !local.hostinger_product_id || !local.checkout_reference_id || local.sync_state !== "synced" || local.order_review) return unavailable;
     const api = new StorefrontApi(process.env.HOSTINGER_SALES_CHANNEL_ID ?? "");
-    const context = await api.checkoutContext(local.remote_variant_id);
-    if (!context || context.product.id !== local.remote_product_id)
+    const context = await api.checkoutContext(local.checkout_reference_id);
+    if (!context || context.product.id !== local.hostinger_product_id)
       return unavailable;
     const product = await catalogueSyncDependencies
       .catalogue()
-      .product(local.remote_product_id);
+      .product(local.hostinger_product_id);
     const variant = product.variants.find(
-      (item) => item.id === local.remote_variant_id,
+      (item) => item.id === local.checkout_reference_id,
     );
     const price = variant?.prices.find(
       (item) => item.currency_code.toUpperCase() === local.currency,
@@ -123,7 +123,7 @@ export async function checkoutLocalVariant(input: {
     row.status !== "published" ||
     !row.active ||
     row.store_id !== storeId ||
-    !row.remote_variant_id ||
+    !row.checkout_reference_id ||
     row.sync_state !== "synced" ||
     row.order_review ||
     row.on_hand < input.quantity ||
@@ -134,7 +134,7 @@ export async function checkoutLocalVariant(input: {
   return new StorefrontApi(
     process.env.HOSTINGER_SALES_CHANNEL_ID ?? "",
   ).quickCheckout(
-    { variantId: row.remote_variant_id, quantity: input.quantity },
+    { variantId: row.checkout_reference_id, quantity: input.quantity },
     process.env.HOSTINGER_STORE_URL ?? "",
   );
 }

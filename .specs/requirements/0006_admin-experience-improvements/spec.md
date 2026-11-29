@@ -15,11 +15,11 @@ Status: Implemented with local automated, isolated PostgreSQL/provider-fixture, 
 | Catalogue product identity, description, currency, publication, categories and ordered images | PostgreSQL |
 | Packaged variant label, unique SKU, intended price and local sellable-unit balance | PostgreSQL |
 | Receipts, adjustments, verified sale deductions, movement and review audit | PostgreSQL |
-| External physical product/checkout-variant mapping and synchronization state | PostgreSQL |
+| Hostinger catalogue ID linked to products; Hostinger physical product ID linked to packaged variants; internal checkout reference and sync state | PostgreSQL |
 | Quantity and price actually offered through hosted checkout | Hostinger, explicitly synchronized and verified |
 | Hosted checkout, payment and provider order state | Hostinger, reconciled through authenticated reads |
 
-R37–R44 in requirements.md supersede earlier Hostinger-master catalogue/inventory requirements. R35–R36's professional form and image flow remain, with application-owned image editing separate from legacy provider-image constraints. All issue tracking remains in this repository's `.specs/`.
+R37–R46 in requirements.md supersede earlier Hostinger-master catalogue/inventory requirements. R35–R36's professional form and image flow remain, with application-owned image editing separate from legacy provider-image constraints. All issue tracking remains in this repository's `.specs/`.
 
 ## Operator journeys
 
@@ -32,7 +32,7 @@ R37–R44 in requirements.md supersede earlier Hostinger-master catalogue/invent
 
 ## Compatibility and migration
 
-Migrations `0005_independent_catalogue_inventory.sql` and `0006_inventory_posting_sequence.sql` add local catalogue/inventory/mapping/reconciliation tables and immutable-movement protection. Keep earlier applied migrations unchanged. Existing Hostinger products, old drafts/publication receipts and infrastructure are preserved; no live data is automatically imported, published or changed. Adoption is explicit. Existing native multi-variant provider products need a deliberate migration plan; this revision uses dedicated physical products per packaged SKU.
+Migrations `0005_independent_catalogue_inventory.sql`, `0006_inventory_posting_sequence.sql` and `0007_hostinger_business_references.sql` add local catalogue/inventory/mapping/reconciliation tables and immutable-movement protection. Keep earlier applied migrations unchanged. Existing Hostinger products, old drafts/publication receipts and infrastructure are preserved; no live data is automatically imported, published or changed. Adoption is explicit. Existing native multi-variant provider products need a deliberate migration plan; this revision uses dedicated physical products per packaged SKU.
 
 Keep existing opaque HttpOnly sessions, server authorization/origin checks, BaseApi providers, upload validation, exact currency arithmetic, checkout receipts and trusted return URLs. Extend the existing Next.js server and PostgreSQL database; no separate backend service is added. Reuse shared table/UI conventions, React state/Context, react-hook-form and Zod.
 

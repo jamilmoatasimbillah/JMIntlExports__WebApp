@@ -84,3 +84,9 @@ Run frontend lint, typecheck, production build, relevant tests, and repository `
 Assumptions: packaged SKUs have independent units; no shared bulk stock conversion. Existing records are adopted explicitly. No live provider writes, deployment, or production migrations are authorized by implementation testing.
 
 Independent catalogue delivery is implemented and committed at `6ba2e19`, followed by concurrency/UI recovery and stable ledger-order verification updates. Migrations 0005 and 0006 must be applied before release; existing records are adopted explicitly. Source checks and isolated/browser evidence are recorded in progress.md. No production migration, live provider mutation, or deployment was performed.
+
+## Hostinger product-only linking correction
+
+Remove the operator-entered external variant field. Change the link action/service to accept only a Hostinger product ID, read its single internal checkout record on the server, and retain that reference privately for inventory/order/checkout calls. Update SKU controls, external listing labels, operating guidance and mapping tests; no database migration is needed.
+
+User clarified the desired association: Hostinger catalogue ID → PostgreSQL products; Hostinger physical product ID → PostgreSQL variants. Add migration 0007 for the product's store-scoped catalogue reference and rename external mapping columns to `hostinger_product_id` / internal `checkout_reference_id`. Keep UUID primary keys and all existing associations unchanged. Expose only catalogue/product business references in the forms; do not invent an external catalogue endpoint or claim remote verification of an opaque catalogue reference.

@@ -341,7 +341,7 @@ export async function updateVariantAction(
     if (
       (
         await getPostgresPool().query(
-          "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND remote_variant_id=$2",
+          "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id=$2",
           [process.env.HOSTINGER_STORE_ID, values.id],
         )
       ).rowCount
