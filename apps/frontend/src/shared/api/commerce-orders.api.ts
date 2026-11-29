@@ -10,6 +10,8 @@ export const providerOrderSchema = z.object({
   status: z.string(),
   payment_status: z.string(),
   currency_code: z.string().regex(/^[a-zA-Z]{3}$/),
+  total: z.number().int().nonnegative().safe().optional(),
+  paid_total: z.number().int().nonnegative().safe().optional(),
   refunded_total: z.number().int().nonnegative().safe(),
   items: z.array(
     z.object({

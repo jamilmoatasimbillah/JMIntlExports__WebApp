@@ -85,3 +85,11 @@
 - [x] Implement audited paid-order admin confirmation/rejection and inventory allocation.
 - [x] Verify integration/UI/migration behavior, required checks and docs; commit.
 - [x] Apply local migration and activate/read back policy on current mapped physical products without creating a customer payment.
+
+
+## Disabled-action corrections
+
+- [x] Inspect real storefront/confirmation controls and authenticate order payment totals read-only.
+- [x] Implement clear storefront action states and visible admin disable reasons.
+- [x] Add amount-aware payment-readiness schema/provider/reconciliation/decision handling.
+- [x] Verify isolated regressions, required checks and actual button eligibility without a live decision; document and commit.

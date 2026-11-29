@@ -125,3 +125,15 @@ Supported-operation result: migration 0008, automatic physical-product provision
 
 
 Payment-first result: migration 0009, fresh stock-independent eligibility, customer notice, transactional admin decisions and the Orders queue are delivered. Local migration and provider activation were verified on the existing published Kaju variants. No real customer checkout/payment or order decision was created during validation. See progress.md for fixture, browser and live-readback evidence.
+
+
+## Disabled-action corrections
+
+1. Inspect the current storefront and reported order without checkout/payment/order-decision mutations.
+2. Define precise storefront action states and disabled admin decision reasons.
+3. Add forward-only minimal payment-total/readiness fields and a shared settlement predicate; thread it through provider parsing, reconciliation and fresh decisions.
+4. Test readiness states, not-required paid/unpaid/missing totals, refund/changed-order holds and UI states; run required checks.
+5. Apply the local schema/read-only reconciliation, verify actual buttons without creating payment or confirming an order, update docs and commit.
+
+
+Disabled-action result: checkout labels now reflect selection/quantity/checking/readiness; authenticated paid totals resolve the reported `not_required` order's false hold; disabled admin decisions explain their prerequisites. Migration 0010 is applied locally, the reported Confirm/Reject actions are enabled, and the order remains pending with no allocation. Validation and operating-guide updates are recorded in progress.md.

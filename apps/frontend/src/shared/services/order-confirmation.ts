@@ -11,6 +11,7 @@ import {
   reconcileCatalogueOrders,
   withCatalogueStoreLock,
 } from "@/shared/services/catalogue-sync";
+import { orderPaymentReady } from "@/shared/utils/order-payment";
 import { AdminError } from "@/shared/utils/admin-error";
 import type { CatalogueVariant } from "@/shared/types/catalogue";
 import type { ReviewOrder } from "@/shared/types/order-confirmation";
@@ -23,6 +24,9 @@ type Row = {
   unit_price: string;
   currency: string;
   payment_status: string;
+  payment_ready: boolean;
+  provider_order_total: string | null;
+  provider_paid_total: string | null;
   order_status: string;
   confirmation_state: ReviewOrder["decision"];
   decision_reason: string | null;
@@ -69,6 +73,9 @@ function groupOrders(rows: Row[]): ReviewOrder[] {
             row.unit_price,
             row.currency,
             row.payment_status,
+            row.payment_ready,
+            row.provider_order_total,
+            row.provider_paid_total,
             row.order_status,
             row.confirmation_state,
             row.needs_review,
@@ -82,6 +89,7 @@ function groupOrders(rows: Row[]): ReviewOrder[] {
     paymentStatus: lines.every((row) => row.payment_status === "captured")
       ? "captured"
       : lines[0].payment_status,
+    paymentReady: lines.every((row) => row.payment_ready),
     decision: lines.every((row) => row.confirmation_state === "confirmed")
       ? "confirmed"
       : lines.every((row) => row.confirmation_state === "rejected")
@@ -127,7 +135,7 @@ export async function decidePaidOrder(
     const remote = orders.find((order) => order.id === id);
     if (
       !remote ||
-      remote.payment_status !== "captured" ||
+      !orderPaymentReady(remote) ||
       remote.refunded_total ||
       /refund|cancel|fail/i.test(remote.status) ||
       remote.items.some((item) => item.returned_quantity)

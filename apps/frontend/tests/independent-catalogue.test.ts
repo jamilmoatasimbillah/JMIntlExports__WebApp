@@ -1225,6 +1225,70 @@ test(
         )
       ).rows[0].count;
       assert.equal(appliedLines, 2);
+
+      const noPaymentNeeded = makePaid("settled_not_required", 1);
+      noPaymentNeeded.payment_status = "not_required";
+      noPaymentNeeded.status = "completed";
+      noPaymentNeeded.total = 34900;
+      noPaymentNeeded.paid_total = 34900;
+      orders.push(noPaymentNeeded);
+      const settled = (await paidOrdersQueue()).find(
+        (o) => o.id === noPaymentNeeded.id,
+      )!;
+      assert.equal(settled.paymentReady, true);
+      assert.equal(settled.items[0].needsReview, false);
+      assert.equal(
+        settled.decision,
+        "pending",
+        "import never silently confirms an eligible order",
+      );
+      const settledDecision = await decidePaidOrder(
+        settled.id,
+        settled.revision,
+        "confirmed",
+        "Full paid total verified",
+        actor,
+      );
+      assert.equal(settledDecision.decision, "confirmed");
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        0,
+      );
+      await decidePaidOrder(
+        settled.id,
+        settled.revision,
+        "confirmed",
+        "Replay",
+        actor,
+      );
+      assert.equal(
+        (await catalogueProduct(automatic.id)).variants.find(
+          (v) => v.id === autoId,
+        )!.on_hand,
+        0,
+      );
+      const unpaidNotRequired = makePaid("unpaid_not_required", 1);
+      unpaidNotRequired.payment_status = "not_required";
+      unpaidNotRequired.total = 34900;
+      unpaidNotRequired.paid_total = 0;
+      orders.push(unpaidNotRequired);
+      const heldPayment = (await paidOrdersQueue()).find(
+        (o) => o.id === unpaidNotRequired.id,
+      )!;
+      assert.equal(heldPayment.paymentReady, false);
+      assert.equal(heldPayment.items[0].needsReview, true);
+      await assert.rejects(
+        decidePaidOrder(
+          heldPayment.id,
+          heldPayment.revision,
+          "confirmed",
+          "Must remain unpaid",
+          actor,
+        ),
+        /payment, cancellation or return review/,
+      );
     } finally {
       axios.defaults.adapter = original;
       await closePostgresPool();

@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 
+import { OrderDecisionControls } from "@/features/admin/components/OrderDecisionControls";
+import type { ReviewOrder } from "@/shared/types/order-confirmation";
 import { VariantHostingerStatus } from "@/features/admin/components/VariantHostingerStatus";
 import { CatalogueSyncStatus } from "@/features/admin/components/CatalogueSyncStatus";
 import { ProductCard } from "@/features/catalog/components/ProductCard";
@@ -58,6 +60,8 @@ test("local catalogue card shows a price range and requires explicit variant cho
   );
   assert.match(markup, /value="local-1" disabled=""/);
   assert.match(markup, /Select a variant to check availability/);
+  assert.match(markup, /disabled=""[^>]*>Choose a variant/);
+  assert.doesNotMatch(markup, />Unavailable</);
   assert.match(
     markup,
     /Payment does not guarantee stock or order confirmation/,
@@ -158,4 +162,60 @@ test("confirmed physical creation is shown separately from unfinished stock setu
   const unstarted = render(<VariantHostingerStatus variant={base} />);
   assert.match(unstarted, /Setup not started/);
   assert.match(unstarted, /Not yet created/);
+});
+
+test("order decision controls enable settled orders and explain unpaid or combined-stock holds", () => {
+  const order: ReviewOrder = {
+    id: "order_example",
+    revision: "a".repeat(64),
+    importedAt: "2026-11-29T12:00:00.000Z",
+    paymentStatus: "not_required",
+    paymentReady: true,
+    decision: "pending",
+    reason: null,
+    items: [
+      {
+        id: "line_example",
+        variantId: "variant_example",
+        product: "Kaju",
+        label: "200g",
+        sku: "KAJU001",
+        quantity: 20,
+        priceMinor: 10000,
+        currency: "INR",
+        onHand: 50,
+        needsReview: false,
+      },
+    ],
+  };
+  const ready = render(
+    <OrderDecisionControls order={order} busy={false} choose={() => {}} />,
+  );
+  assert.doesNotMatch(ready, /disabled=""/);
+  const unpaid = render(
+    <OrderDecisionControls
+      order={{ ...order, paymentReady: false }}
+      busy={false}
+      choose={() => {}}
+    />,
+  );
+  assert.match(unpaid, /disabled=""/);
+  assert.match(unpaid, /Hostinger has not confirmed payment settlement/);
+  assert.match(unpaid, /aria-describedby=/);
+  const shortage = render(
+    <OrderDecisionControls
+      order={{
+        ...order,
+        items: [
+          { ...order.items[0], quantity: 30 },
+          { ...order.items[0], id: "second_line", quantity: 30 },
+        ],
+      }}
+      busy={false}
+      choose={() => {}}
+    />,
+  );
+  assert.match(shortage, /Insufficient local stock/);
+  assert.match(shortage, /disabled=""[^>]*aria-label="Confirm order/);
+  assert.doesNotMatch(shortage, /disabled=""[^>]*aria-label="Reject order/);
 });

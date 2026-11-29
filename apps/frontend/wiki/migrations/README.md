@@ -87,3 +87,6 @@ The gallery upgrade test uses `GALLERY_UPGRADE_TEST=1` and a disposable database
 
 
 `0009_payment_first_confirmation.sql` changes current/new catalogue variants to payment before admin confirmation, records observed provider enforcement mode and adds audited order decisions. Already-applied sales and historical baselines remain confirmed; migration does not reverse inventory history. Synchronize existing physical products afterward to disable provider stock enforcement while retaining quantity mirrors. Only the admin confirmation transaction allocates stock for new paid orders. The migration itself makes no provider calls or customer payments.
+
+
+`0010_order_payment_readiness.sql` retains provider order/paid totals and cached payment readiness on imported lines. Captured history is initialized as ready; other statuses require a fresh authenticated order read. A `not_required` order is ready only when both validated totals are known and paid total covers total. This migration neither confirms an order nor allocates stock. Refresh Orders afterward to populate the live totals and readiness.

@@ -74,3 +74,8 @@ The user chose Hostinger payment first and admin confirmation afterward, irrespe
 
 
 Payment-first delivery requires migration `0009_payment_first_confirmation.sql`. It has been applied to the local application, and both published Kaju mappings have been synchronized/read back with provider enforcement disabled and their existing quantity/price mirrors preserved. Admin order review is available at `/admin/orders`; fulfillment/refund actions remain separate. Production deployment is not included.
+
+
+## Disabled controls correction
+
+R60–R61 refine checkout and order-decision readiness. The storefront's initial disabled state means a variant must be chosen, not that stock is unavailable. Hostinger's reported completed order uses `not_required` while authenticated `paid_total` equals `total`; settlement must be assessed from both status and monetary totals rather than `captured` alone. Readiness explanations accompany disabled admin decisions. Existing payment-first policy, explicit admin decision, immutable inventory and refund/changed-order safeguards remain intact.

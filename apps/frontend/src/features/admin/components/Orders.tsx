@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { OrderDecisionControls } from "@/features/admin/components/OrderDecisionControls";
+import { orderPaymentLabel } from "@/shared/utils/order-payment";
 import { useOrders } from "@/features/admin/orders-useLogic";
 import { DataTable, TablePagination } from "@/shared/ui/organisms/DataTable";
 import { Button } from "@/shared/ui/atoms/Button";
@@ -148,7 +150,7 @@ export function Orders() {
             label: "Payment / decision",
             render: (row) => (
               <div className="text-xs">
-                <p>{row.paymentStatus}</p>
+                <p>{orderPaymentLabel(row.paymentStatus, row.paymentReady)}</p>
                 <p className="mt-1 font-medium capitalize">{row.decision}</p>
                 {row.items.some((item) => item.needsReview) && (
                   <p className="mt-1 text-amber-900">
@@ -166,40 +168,13 @@ export function Orders() {
           {
             id: "action",
             label: "Decision",
-            render: (row) =>
-              row.decision === "pending" ? (
-                <div className="flex gap-3 text-xs">
-                  <button
-                    type="button"
-                    disabled={
-                      logic.loading ||
-                      logic.pending ||
-                      row.paymentStatus !== "captured" ||
-                      row.items.some((item) => item.needsReview)
-                    }
-                    onClick={() => logic.select(row, "confirmed")}
-                    className="min-h-9 text-[#244b3f] underline disabled:opacity-40"
-                    aria-label={`Confirm order ${row.id}`}
-                  >
-                    Confirm
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      logic.loading ||
-                      logic.pending ||
-                      row.paymentStatus !== "captured"
-                    }
-                    onClick={() => logic.select(row, "rejected")}
-                    className="min-h-9 text-red-800 underline disabled:opacity-40"
-                    aria-label={`Reject order ${row.id}`}
-                  >
-                    Reject
-                  </button>
-                </div>
-              ) : (
-                "Recorded"
-              ),
+            render: (row) => (
+              <OrderDecisionControls
+                order={row}
+                busy={logic.loading || logic.pending}
+                choose={logic.select}
+              />
+            ),
           },
         ]}
         footer={
@@ -225,8 +200,8 @@ export function Orders() {
         <form onSubmit={logic.submit} className="space-y-4">
           <h2 id="order-decision-title" className="text-lg font-semibold">
             {logic.selected?.decision === "rejected"
-              ? "Reject paid order"
-              : "Confirm paid order"}
+              ? "Reject order"
+              : "Confirm order"}
           </h2>
           <p className="break-all font-mono text-xs">
             {logic.selected?.order.id}

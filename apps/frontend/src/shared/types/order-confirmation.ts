@@ -4,6 +4,7 @@ export type ReviewOrder = {
   revision: string;
   importedAt: string;
   paymentStatus: string;
+  paymentReady: boolean;
   decision: OrderDecision;
   reason: string | null;
   items: {

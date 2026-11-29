@@ -5,7 +5,7 @@ import { useId } from "react";
 import { Button } from "@/shared/ui/atoms/Button";
 import type { StorefrontProduct } from "@/shared/types/storefront";
 import { variantPriceRange } from "@/shared/utils/catalogue-price";
-import { formatPrice } from "@/shared/utils/storefront";
+import { formatPrice, checkoutActionState } from "@/shared/utils/storefront";
 import { ProductGallery } from "@/features/catalog/components/ProductGallery";
 import { useLogic } from "@/features/catalog/useLogic";
 
@@ -36,11 +36,22 @@ export function ProductCard({
     available,
     availabilityText,
     retryAvailability,
+    checkingCheckout,
+    validQuantity,
+    canRetry,
     error,
     checkout,
     busy,
   } = useLogic(product, channelId, returnOrigin, currencyCode);
   const quantityError = form.formState.errors.quantity?.message;
+  const checkoutAction = checkoutActionState({
+    selected: !!form.watch("variantId"),
+    validQuantity,
+    checking: checkingCheckout,
+    available,
+    checkoutEnabled,
+    busy,
+  });
   const range = variantPriceRange(product.variants, currencyCode);
   const onSale =
     price && price.sale_amount !== null && price.sale_amount < price.amount;
@@ -93,13 +104,13 @@ export function ProductCard({
         <p role="status" className="mt-3 text-sm font-medium text-[#244b3f]">
           {availabilityText}
         </p>
-        {!available && !!form.watch("variantId") && (
+        {canRetry && (
           <button
             type="button"
             onClick={retryAvailability}
             className="mt-2 self-start text-sm underline"
           >
-            Check availability again
+            Check checkout again
           </button>
         )}
 
@@ -163,16 +174,10 @@ export function ProductCard({
 
               <Button
                 type="submit"
-                disabled={!available || !checkoutEnabled || busy}
+                disabled={checkoutAction.disabled}
                 className="flex-1"
               >
-                {busy
-                  ? "Opening checkout…"
-                  : !available
-                    ? "Unavailable"
-                    : !checkoutEnabled
-                      ? "Checkout unavailable"
-                      : "Buy now"}
+                {checkoutAction.label}
                 <span aria-hidden="true">↗</span>
               </Button>
             </div>

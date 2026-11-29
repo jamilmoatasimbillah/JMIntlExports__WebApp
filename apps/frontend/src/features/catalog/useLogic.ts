@@ -43,6 +43,9 @@ export function useLogic(
   const matches =
     availability?.variantId === variantId &&
     availability.requestedQuantity === quantity;
+  const validQuantity =
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= maxQuantity;
+  const checkingCheckout = !!variant && validQuantity && !matches;
   const available =
     canQuickCheckout(product) &&
     !!price &&
@@ -85,18 +88,20 @@ export function useLogic(
   };
   const availabilityText = !variantId
     ? "Select a variant to check availability"
-    : !matches
-      ? "Checking availability…"
-      : {
-          in_stock: "In stock",
-          awaiting_confirmation:
-            "Available to order — admin confirmation follows payment.",
-          out_of_stock: "Out of stock",
-          insufficient_stock: "Insufficient stock for this quantity",
-          untracked: "Ordering unavailable while stock is confirmed",
-          unavailable: "This option is unavailable",
-          unknown: "Availability unavailable. Please retry.",
-        }[availability!.state];
+    : !validQuantity
+      ? "Enter a valid whole quantity before checkout."
+      : !matches
+        ? "Checking checkout…"
+        : {
+            in_stock: "In stock",
+            awaiting_confirmation:
+              "Available to order — admin confirmation follows payment.",
+            out_of_stock: "Out of stock",
+            insufficient_stock: "Insufficient stock for this quantity",
+            untracked: "Ordering unavailable while stock is confirmed",
+            unavailable: "This option is unavailable",
+            unknown: "Availability unavailable. Please retry.",
+          }[availability!.state];
 
   const checkout = async (event: FormEvent<HTMLFormElement>) => {
     await form.handleSubmit(async (values) => {
@@ -145,6 +150,9 @@ export function useLogic(
     available,
     availabilityText,
     retryAvailability,
+    checkingCheckout,
+    validQuantity,
+    canRetry: !!variant && validQuantity && !!matches && !available,
     error,
     checkout,
     busy: form.formState.isSubmitting || redirecting,

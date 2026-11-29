@@ -4,13 +4,13 @@ PostgreSQL owns the customer-facing catalogue: product identity, description, cu
 
 ## Payment-first orders — current policy
 
-Apply migration `0009_payment_first_confirmation.sql` in addition to 0005–0008. Current/new variants use `admin_confirmation`; the former `stock_required` path remains internal compatibility behavior only. The migration preserves posted movements and historical applied/baseline order decisions; it does not create any customer checkout or payment.
+Apply migrations `0009_payment_first_confirmation.sql` and `0010_order_payment_readiness.sql` in addition to 0005–0008. Current/new variants use `admin_confirmation`; the former `stock_required` path remains internal compatibility behavior only. The migration preserves posted movements and historical applied/baseline order decisions; it does not create any customer checkout or payment.
 
 Customers can select a mapped published active variant and pay through Hostinger even at zero or insufficient stock. Stock-review holds do not prevent new payments. The server still verifies public membership, physical product identity, intended/current price and currency, payment configuration and checkout references. A successful eligibility response says `awaiting_confirmation`, not “In stock”. Payment-first checkout requires provider inventory enforcement to be disabled first through authorized synchronization; public reads never change that setting.
 
 The physical product retains a quantity mirror, while Hostinger's `manage_inventory` is false. Hostinger therefore does not automatically reduce that mirror when an order is paid. PostgreSQL remains the inventory ledger; do not inflate quantity or disable local inventory accounting to accept backorders. The last observed provider tracking mode is stored, preserving correct baseline arithmetic for older tracked orders during transition.
 
-In **Orders**, Refresh imports the bounded authenticated Hostinger order history. New mapped paid lines are pending admin confirmation; capture alone does not deduct inventory. The table shows product/variant/SKU, requested and current local units, unit prices, payment state and recorded decision. No customer address or email is retained in this queue.
+In **Orders**, Refresh imports the bounded authenticated Hostinger order history. New mapped paid lines are pending admin confirmation; capture alone does not deduct inventory. Payment readiness accepts `captured` or an authenticated `not_required` order whose known paid total covers its total. `not_required` without complete settled amounts remains blocked. The table shows plain payment labels and explains any disabled decision, including insufficient combined stock. The table shows product/variant/SKU, requested and current local units, unit prices, payment state and recorded decision. No customer address or email is retained in this queue.
 
 - **Confirm:** fresh provider data must show captured payment, unchanged supported items and no cancellation/refund/return issue. All mapped lines are confirmed atomically only when combined local stock is sufficient. Record a reason. Stock posts once per order line; repeated/concurrent confirmations cannot allocate twice. Insufficient stock leaves the order pending. Provider quantity becomes pending synchronization after allocation.
 - **Reject:** records an audited local rejection and reason without allocating stock. It does not refund/cancel a payment or send a message. Review and issue any required refund separately in Hostinger.
@@ -21,7 +21,7 @@ The storefront and return page explain that payment precedes admin stock/deliver
 
 ## Normal creation flow
 
-Apply migrations 0005–0009 using the existing migration manager before release. Applied migrations remain unchanged. Migration 0008 adds synchronization feedback, store-bound provisioning receipts and durable gallery-copy receipts. No live records are automatically imported by a migration.
+Apply migrations 0005–0010 using the existing migration manager before release. Applied migrations remain unchanged. Migration 0008 adds synchronization feedback, store-bound provisioning receipts and durable gallery-copy receipts. No live records are automatically imported by a migration.
 
 1. Create a private local product and select its currency. PostgreSQL saves the record first. The primary product list and storefront read PostgreSQL.
 2. Add a variant such as 200g or 1kg, its unique SKU and exact price. Saving automatically creates a dedicated Hostinger physical product named `{product_name} - {variant_name}`, initializes its quantity mirror and checkout policy and retains the returned provider IDs. For example, Raisins and 500g become **Raisins - 500g**. Product currency is fixed after adding variants.
