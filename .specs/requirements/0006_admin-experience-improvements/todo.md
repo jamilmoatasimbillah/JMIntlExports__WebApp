@@ -74,4 +74,4 @@
 - [x] Show confirmed creation separately from tracking/mapping readiness and target variant continuation.
 - [x] Correct optional sale-price serialization and isolate initial tracking setup from price replacement.
 - [x] Verify setup-rejection/resumption and UI states; run required checks and commit.
-- [ ] Resume the existing live item after explicit approval; the additional diagnostic mutation was blocked by automatic approval review.
+- [x] After explicit approval, resume the existing Kaju 200g item and verify its mapped ID, tracked zero stock, INR 100.00 price and both gallery attachments.
