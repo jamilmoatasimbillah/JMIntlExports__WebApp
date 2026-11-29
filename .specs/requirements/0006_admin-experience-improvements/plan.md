@@ -71,3 +71,14 @@ Run frontend lint, typecheck, production build, relevant tests, and repository `
 ## Image refinement files
 
 `AdminEditorLayout.tsx` supplies the consistent header/section hierarchy. `ImageSelection.tsx` separates the local queue from `SavedImageGallery.tsx`; `ProductPictureForm.tsx` owns explicit upload intent via the existing image hook. Existing/new product and draft editors compose these pieces while retaining their own domain saves. `tests/admin-image-ui.test.tsx` runs separately without React server conditions using `npm run test:ui`.
+
+## Independent catalogue revision — 2026-11-29
+
+1. Add migration 0005 for catalogue products/variants/images, ledger movements, remote mappings/provisioning receipts, and minimal order-line reconciliation baselines.
+2. Implement local CRUD, image access, revision-checked SKU adjustments and a server-only catalogue/inventory service. Preserve legacy draft/remote routes without making remote products the primary catalogue.
+3. Add provider order reads using authoritative SDK schemas. Add explicit link/adopt/create-and-sync operations with durable receipts, fresh baselines, drift detection and safe review states. Retain explicit limitations where the provider cannot guarantee atomic external quantity updates.
+4. Switch primary admin product list/create/detail to local catalogue and add SKU, mapping, adjustment, ledger and sync controls using shared tables/forms. Store images independently with protected draft/public published serving.
+5. Switch public loading to local products, add range display/mandatory option choice, and resolve local SKU IDs to trusted remote IDs in availability/checkout.
+6. Verify using isolated PostgreSQL plus provider fixtures, document migration/adoption/reconciliation policy, update tracking, and commit checkpoints.
+
+Assumptions: packaged SKUs have independent units; no shared bulk stock conversion. Existing records are adopted explicitly. No live provider writes, deployment, or production migrations are authorized by implementation testing.

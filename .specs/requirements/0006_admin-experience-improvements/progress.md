@@ -86,3 +86,10 @@
 | 200% zoom, screen reader coverage | Unverified | Must be checked in a functioning interactive browser/assistive-technology session |
 | Provider atomic checkout stock enforcement | Unverified | Preflight is not a reservation; direct provider endpoints remain separate |
 | Orders/payments/warehouse ledgers, deployment | Not applicable | Explicitly excluded from ISSU-6 |
+
+## Independent catalogue revision — started 2026-11-29
+
+- User requested implementation of the PostgreSQL-owned catalogue/inventory architecture discussed in the steelman review.
+- Added superseding R37–R44 before implementation. Current stock snapshots are insufficient as a catalogue/inventory master; introducing permanent local product/SKU IDs, ledger records and provider mappings.
+- Inspected existing routes, providers, catalogue loader, checkout service, forms and migration conventions. Verified official Hostinger SDK order list/retrieve and variant contracts; order polling is available, while atomic quantity compare-and-set and webhook guarantees remain unestablished.
+- Proceeding with independent packaged SKU balances. Shared bulk stock and automatic refund restocking require explicit policy and are excluded.
