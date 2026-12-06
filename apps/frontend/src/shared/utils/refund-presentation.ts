@@ -3,7 +3,7 @@ import type { OrderDetails } from "@/shared/types/order-details";
 type RefundContext = Pick<
   OrderDetails,
   "refund" | "paidTotal" | "providerRefundedTotal" | "refreshError"
-> & { review: Pick<NonNullable<OrderDetails["review"]>, "decision"> | null };
+> & { environment?: OrderDetails["environment"]; review: Pick<NonNullable<OrderDetails["review"]>, "decision"> | null };
 
 /** Presentation only: never opens a case, changes evidence or requests money. */
 export function refundPresentation(details: RefundContext) {
@@ -60,7 +60,7 @@ export function refundPresentation(details: RefundContext) {
       refund.requestedAmount === null
         ? null
         : Math.max(0, refund.requestedAmount - refund.recordedAmount),
-    canEdit: eligible && !details.refreshError,
+    canEdit: eligible && !details.refreshError && details.environment !== "mixed",
     title:
       !known && (active || rejectedReview)
         ? "Review payment details"

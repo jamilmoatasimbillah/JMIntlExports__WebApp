@@ -2,15 +2,15 @@ import "server-only";
 
 import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
-import { verifyPostgresConnection } from "@/shared/database/postgres";
+import { verifyMysqlConnection } from "@/shared/database/mysql";
 import { logConnectionChecks } from "@/shared/startup/diagnostics";
 
 export async function checkStartupConnections(): Promise<void> {
   await logConnectionChecks([
     {
-      service: "PostgreSQL",
-      guidance: "Check PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and database availability.",
-      check: verifyPostgresConnection,
+      service: "MySQL",
+      guidance: "Check MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD and database availability.",
+      check: verifyMysqlConnection,
     },
     {
       service: "Hostinger storefront",

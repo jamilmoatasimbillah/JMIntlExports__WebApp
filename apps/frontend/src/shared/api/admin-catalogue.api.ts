@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
+import { environmentName, environmentSku, hasTestName, hasTestSku } from "@/shared/utils/app-environment";
+
 import {
   AdminError,
   ImageAttachUncertainError,
@@ -80,14 +83,22 @@ export class AdminCatalogueApi extends BaseApi {
   }
 
   async list(page = 1, q = "", status = "") {
-    return listSchema.parse(
-      await this.get(`${this.path}/products`, {
-        page,
-        q,
-        "include[0]": "variants",
+    // Provider has no application-environment filter. Filter a complete bounded
+    // response before pagination so counts and pages never leak the other scope.
+    const data: z.infer<typeof adminProductSchema>[] = [];
+    for (let remotePage = 1; remotePage <= 200; remotePage++) {
+      const response = listSchema.parse(await this.get(`${this.path}/products`, {
+        page: remotePage, q, "include[0]": "variants",
         ...(status ? { "status[0]": status } : {}),
-      }),
-    );
+      }));
+      data.push(...response.data.filter((item) => remoteIsTest(item) === isTestApp()));
+      if (remotePage * response.meta.per_page >= response.meta.total) {
+        const current = Math.min(page, Math.max(1, Math.ceil(data.length / 25)));
+        return { data: data.slice((current - 1) * 25, current * 25), meta: { total: data.length, per_page: 25, current_page: current } };
+      }
+      if (!response.data.length) break;
+    }
+    throw new AdminError("The shared store catalogue exceeds the safe listing limit.");
   }
 
   async product(id: string) {
@@ -111,8 +122,11 @@ export class AdminCatalogueApi extends BaseApi {
       );
       variants.push(...response.data);
 
-      if (page * response.meta.per_page >= response.meta.total)
-        return { ...product, variants };
+      if (page * response.meta.per_page >= response.meta.total) {
+        const complete = { ...product, variants };
+        assertEnvironment(remoteIsTest(complete));
+        return complete;
+      }
       if (!response.data.length) break;
     }
 
@@ -125,9 +139,14 @@ export class AdminCatalogueApi extends BaseApi {
     price: number;
     currency: string;
   }) {
+    // The provider rejects an explicitly empty description on physical creation.
+    // Leave its optional description unset when the local product has no text.
+    const { description, ...values } = input;
+    values.name = environmentName(values.name, isTestApp());
+    const payload = description.trim() ? { ...values, description } : values;
     const result = z
       .object({ product: z.object({ id: identifierSchema }) })
-      .parse(await this.post(`${this.path}/products/physical`, input));
+      .parse(await this.post(`${this.path}/products/physical`, payload));
 
     return result.product.id;
   }
@@ -136,13 +155,20 @@ export class AdminCatalogueApi extends BaseApi {
     id: string,
     values: { name: string; description?: string; status: string },
   ) {
+    // Empty/null description updates are rejected by the provider. An unset
+    // optional description preserves the existing remote text.
+    await this.product(id);
+    const { description, ...fields } = values;
+    fields.name = environmentName(fields.name, isTestApp());
+    const payload = description?.trim() ? { ...fields, description } : fields;
     await this.patch(
       `${this.path}/products/${identifierSchema.parse(id)}`,
-      values,
+      payload,
     );
   }
 
   async uploadImage(id: string, file: File, primary: boolean) {
+    await this.product(id);
     const path = `${this.path}/products/${identifierSchema.parse(id)}/images`;
     const grant = imageUploadGrantSchema.parse(
       await this.post(`${path}/upload-url`, {}),
@@ -164,9 +190,14 @@ export class AdminCatalogueApi extends BaseApi {
   }
 
   async updateVariant(id: string, variant: unknown) {
+    const product = await this.product(id);
+    const values = variantUpdateSchema.parse(variant);
+    if (!product.variants.some((item) => item.id === values.variant_id)) throw new AdminError("Variant belongs to another product.");
+    if (values.sku !== undefined) values.sku = environmentSku(values.sku, isTestApp());
+    if (values.title !== undefined) values.title = environmentName(values.title, isTestApp());
     await this.patch(
       `${this.path}/products/${identifierSchema.parse(id)}/variants/batch`,
-      { variants: [variantUpdateSchema.parse(variant)] },
+      { variants: [values] },
     );
   }
 }
@@ -179,4 +210,8 @@ export function getAdminCatalogueApi() {
     throw new AdminError("Hostinger management configuration is missing.");
 
   return new AdminCatalogueApi(token, storeId);
+}
+
+function remoteIsTest(product: { title: string; variants?: {sku: string | null}[] }) {
+  return hasTestName(product.title) || !!product.variants?.some((item) => hasTestSku(item.sku ?? ""));
 }

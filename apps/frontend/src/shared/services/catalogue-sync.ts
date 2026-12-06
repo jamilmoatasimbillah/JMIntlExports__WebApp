@@ -1,9 +1,12 @@
 import "server-only";
 
-import { randomUUID, createHash } from "node:crypto";
-import type { PoolClient } from "pg";
+import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
+import { classifyOrder } from "@/shared/utils/app-environment";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { randomUUID, createHash } from "node:crypto";
+import type { PoolClient } from "@/shared/database/mysql";
+
+import { getMysqlPool } from "@/shared/database/mysql";
 import {
   catalogueProduct,
   postInventoryMovement,
@@ -17,6 +20,7 @@ import {
 import { observeOrder } from "@/shared/database/order-history";
 import { orderPaymentReady } from "@/shared/utils/order-payment";
 import { AdminError } from "@/shared/utils/admin-error";
+import { ApiConnectionError } from "@/shared/api/_base.api";
 import type { CatalogueVariant } from "@/shared/types/catalogue";
 
 export const catalogueSyncDependencies = {
@@ -36,12 +40,12 @@ export async function withCatalogueStoreLock<T>(
   work: (client: PoolClient, storeId: string) => Promise<T>,
 ) {
   const storeId = configuredStore();
-  const client = await getPostgresPool().connect();
+  const client = await getMysqlPool().connect();
   let locked = false;
   try {
     locked = (
       await client.query<{ locked: boolean }>(
-        "SELECT pg_try_advisory_lock(hashtextextended($1,66)) AS locked",
+        "SELECT GET_LOCK(SHA2(CONCAT('jm:66:', $1),256),0) AS locked",
         [storeId],
       )
     ).rows[0].locked;
@@ -52,7 +56,7 @@ export async function withCatalogueStoreLock<T>(
     try {
       if (locked)
         await client.query(
-          "SELECT pg_advisory_unlock(hashtextextended($1,66))",
+          "SELECT RELEASE_LOCK(SHA2(CONCAT('jm:66:', $1),256))",
           [storeId],
         );
       client.release();
@@ -102,12 +106,15 @@ export async function reconcileCatalogueOrders(
   // Fetch/validate the complete bounded provider response before starting this transaction.
   await client.query("BEGIN");
   try {
-    const variants = (
+    const allVariants = (
       await client.query<CatalogueVariant>(
         "SELECT * FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id IS NOT NULL ORDER BY id FOR UPDATE",
         [storeId],
       )
     ).rows;
+    const variants = allVariants.filter((variant) => variant.is_test === isTestApp());
+    const mappings = new Map(allVariants.map((variant) => [variant.checkout_reference_id!, variant.is_test]));
+    const environments = new Map<string, string>();
     const mapped = new Set(
       variants.map((variant) => variant.checkout_reference_id),
     );
@@ -117,7 +124,7 @@ export async function reconcileCatalogueOrders(
           (item) => item.variant_id && mapped.has(item.variant_id),
         )
       )
-        await observeOrder(client, storeId, order);
+        environments.set(order.id, await observeOrder(client, storeId, order, classifyOrder(order.items, mappings)));
     for (const initial of variants) {
       for (const order of orders)
         for (const line of order.items.filter(
@@ -135,6 +142,7 @@ export async function reconcileCatalogueOrders(
               [initial.product_id],
             )
           ).rows[0].currency;
+          const scopeMismatch = environments.get(order.id) !== (initial.is_test ? "test" : "production");
           let review =
             orderNeedsReview(order, line.returned_quantity) ||
             order.currency_code.toUpperCase() !== currency;
@@ -145,7 +153,7 @@ export async function reconcileCatalogueOrders(
               previous.currency !== order.currency_code.toUpperCase())
           )
             review = true;
-          if (previous?.review_signature === lineSignature(order, line))
+          if (!scopeMismatch && previous?.review_signature === lineSignature(order, line))
             review = false;
           if (
             !previous &&
@@ -153,6 +161,7 @@ export async function reconcileCatalogueOrders(
             line.unit_price !== Number(initial.price_minor)
           )
             review = true;
+          review = review || scopeMismatch;
           const current = (
             await client.query<CatalogueVariant>(
               "SELECT * FROM catalogue_variants WHERE id=$1",
@@ -196,7 +205,7 @@ export async function reconcileCatalogueOrders(
           await client.query(
             `INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status,applied,needs_review,provider_order_total,provider_paid_total,payment_ready)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-          ON CONFLICT(store_id,order_id,line_id) DO UPDATE SET payment_status=$8,order_status=$9,applied=catalogue_order_lines.applied OR $10,needs_review=$11,provider_order_total=$12,provider_paid_total=$13,payment_ready=$14`,
+          ON DUPLICATE KEY UPDATE payment_status=$8,order_status=$9,applied=catalogue_order_lines.applied OR $10,needs_review=$11,provider_order_total=$12,provider_paid_total=$13,payment_ready=$14`,
             [
               storeId,
               order.id,
@@ -300,6 +309,7 @@ export async function linkCatalogueVariant(
           [id],
         )
       ).rows[0];
+      if (local) assertEnvironment(local.is_test);
       if (!local || local.revision !== expected)
         throw new AdminError("SKU changed. Reload before linking.");
       if (local.checkout_policy === "stock_required" && !item.manage_inventory)
@@ -381,6 +391,7 @@ export async function syncCatalogueVariant(id: string, expected: string) {
           throw new AdminError("SKU not found.");
         })(),
     );
+    assertEnvironment(local.is_test);
     if (local.revision !== expected)
       throw new AdminError(
         "Inventory changed during reconciliation. Reload before synchronizing.",
@@ -521,6 +532,7 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
           throw new AdminError("SKU not found.");
         })(),
     );
+    assertEnvironment(local.is_test);
     if (local.revision !== expected || local.checkout_reference_id)
       throw new AdminError(
         "SKU changed or already mapped. Reload before continuing.",
@@ -558,13 +570,13 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
           "UPDATE catalogue_provisioning SET state='complete',remote_product_id=$2 WHERE variant_id=$1",
           [id, remoteId],
         );
-      } catch {
+      } catch (error) {
         await client.query(
           "UPDATE catalogue_provisioning SET state='uncertain' WHERE variant_id=$1",
           [id],
         );
         throw new AdminError(
-          "SKU creation could not be confirmed. Review Hostinger and link its record before another creation.",
+          `SKU creation could not be confirmed.${error instanceof ApiConnectionError ? ` ${error.message}${error.code ? ` (${error.code})` : ""}` : ""} Review Hostinger and link its record before another creation.`,
         );
       }
     }
@@ -636,6 +648,7 @@ export async function reviewCatalogueVariant(
         [id],
       )
     ).rows[0];
+    if (local) assertEnvironment(local.is_test);
     if (
       !local ||
       local.revision !== expected ||
@@ -660,6 +673,10 @@ export async function reviewCatalogueVariant(
         "Local and tracked remote quantities must agree first. Record a reasoned local adjustment if stock disposition requires it.",
       );
     for (const order of orders) {
+      if (order.items.some((line) => line.variant_id === local.checkout_reference_id)) {
+        const snapshot = (await client.query<{app_environment: string}>("SELECT app_environment FROM order_snapshots WHERE store_id=$1 AND order_id=$2", [storeId, order.id])).rows[0];
+        if (snapshot?.app_environment !== (local.is_test ? "test" : "production")) throw new AdminError("Mixed or cross-environment orders require review; their hold cannot be cleared here.");
+      }
       if (
         order.items.some(
           (line) => line.variant_id === local.checkout_reference_id,

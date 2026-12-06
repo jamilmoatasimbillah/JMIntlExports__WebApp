@@ -1,6 +1,6 @@
 # Current catalogue source
 
-The storefront now lists published PostgreSQL catalogue products and their active variants. Each card begins with a same-currency price range and requires a variant selection; exact price follows selection. Images use the application catalogue image endpoint. Public browsing does not depend on Hostinger. Stock/order confirmation still uses the mapped Hostinger SKU through server-only checks. See [catalogue and inventory operations](../admin/catalogue-inventory.md) for adoption, synchronization and reconciliation limits. Earlier provider-catalogue notes below describe the previous implementation.
+The storefront now lists published MySQL catalogue products and their active variants. Each card begins with a same-currency price range and requires a variant selection; exact price follows selection. Images use the application catalogue image endpoint. Public browsing does not depend on Hostinger. Stock/order confirmation still uses the mapped Hostinger SKU through server-only checks. See [catalogue and inventory operations](../admin/catalogue-inventory.md) for adoption, synchronization and reconciliation limits. Earlier provider-catalogue notes below describe the previous implementation.
 
 # Product catalog and quick checkout
 
@@ -14,9 +14,9 @@ ISSU-3 created custom channel `scha_01M8CC1PGJ7MRRKEME6J5J2BXP` on the existing 
 
 ## Categories and admin access
 
-ISSU-5 adds local PostgreSQL-backed category assignments and storefront category filters. Filtering is applied across all matching products from the public sales channel, then paginated; unpublished management data is not exposed. Empty categories are hidden, and stale product IDs are ignored. If category storage or indexing fails, the unfiltered catalogue remains available with a retry notice.
+ISSU-5 adds local MySQL-backed category assignments and storefront category filters. Filtering is applied across all matching products from the public sales channel, then paginated; unpublished management data is not exposed. Empty categories are hidden, and stale product IDs are ignored. If category storage or indexing fails, the unfiltered catalogue remains available with a retry notice.
 
-Manage categories and products at `/admin/login` on the deployed domain after configuring PostgreSQL, running migrations, and provisioning an account. Hostinger owns product prices and stock; categories are application-owned and do not synchronize with Hostinger collections. See [admin operations](../admin/README.md) and [connection setup](../integrations/README.md).
+Manage categories and products at `/admin/login` on the deployed domain after configuring MySQL, running migrations, and provisioning an account. Hostinger owns product prices and stock; categories are application-owned and do not synchronize with Hostinger collections. See [admin operations](../admin/README.md) and [connection setup](../integrations/README.md).
 
 ## Product picture gallery
 
@@ -57,7 +57,7 @@ Official API contracts: [Hostinger public storefront guides](https://api-ecommer
 
 ## Stock-aware checkout (ISSU-6)
 
-The storefront now uses `GET /api/stock/availability?variantId=...&quantity=...` for public availability and `POST /api/checkout` for checkout initiation. Both are no-store responses. The application server validates current public channel membership, published status, supported product configuration, currency/payment eligibility, and current variant stock, then stores the confirmed observation in PostgreSQL. Private credentials and exact warehouse quantities are not returned by the public availability endpoint.
+The storefront now uses `GET /api/stock/availability?variantId=...&quantity=...` for public availability and `POST /api/checkout` for checkout initiation. Both are no-store responses. The application server validates current public channel membership, published status, supported product configuration, currency/payment eligibility, and current variant stock, then stores the confirmed observation in MySQL. Private credentials and exact warehouse quantities are not returned by the public availability endpoint.
 
 The checkout request requires a same-origin browser request, a valid `Idempotency-Key` UUID, and `{ variantId, quantity }`. Durable receipts prevent repeating a provider checkout creation after an uncertain response. The browser keeps its selection and reuses the same receipt when retrying an unconfirmed attempt. The application never decrements stock on link creation or success/cancel return.
 

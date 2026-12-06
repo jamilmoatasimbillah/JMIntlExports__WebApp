@@ -13,7 +13,7 @@ import {
   migrationStatus,
   runMigrations,
 } from "@/shared/database/migrations";
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 
 async function fixture() {
   const directory = await mkdtemp(path.join(tmpdir(), "jm-migrations-"));
@@ -88,15 +88,15 @@ test("history validation detects edits, missing files, unverified legacy rows, a
 });
 
 test(
-  "isolated database: read-only status, serialized runs, rollback, drift, and legacy adoption",
+  "isolated database: read-only status, serialized runs, partial DDL failure, drift, and recovery",
   { skip: process.env.MIGRATION_TEST_DATABASE !== "1" },
   async () => {
-    assert.equal(process.env.PGDATABASE, "issu5_migrations_test");
-    const pool = getPostgresPool();
+    assert.equal(process.env.MYSQL_DATABASE, "issu5_migrations_test");
+    const pool = getMysqlPool();
     const { directory, url } = await fixture();
     try {
       await pool.query(
-        "DROP TABLE IF EXISTS public.app_migrations, migration_fixture, migration_second",
+        "DROP TABLE IF EXISTS app_migrations, migration_fixture, migration_second",
       );
       await writeFile(
         new URL("0001_initial.sql", url),
@@ -106,10 +106,10 @@ test(
       assert.equal(
         (
           await pool.query(
-            "SELECT to_regclass('public.app_migrations') AS name",
+            "SELECT table_name AS name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='app_migrations'",
           )
-        ).rows[0].name,
-        null,
+        ).rows[0]?.name,
+        undefined,
       );
       const runs = await Promise.all([
         runMigrations(pool, url),
@@ -137,23 +137,25 @@ test(
       assert.equal(
         (
           await pool.query(
-            "SELECT to_regclass('public.migration_second') AS name",
+            "SELECT table_name AS name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='migration_second'",
           )
         ).rows[0].name,
-        null,
+        "migration_second",
       );
       assert.equal(
         (
           await pool.query(
-            "SELECT count(*)::int AS count FROM public.app_migrations",
+            "SELECT count(*) AS count FROM app_migrations",
           )
         ).rows[0].count,
-        1,
+        3,
       );
+      await assert.rejects(runMigrations(pool, url), /failed/);
+      await pool.query("DELETE FROM app_migrations WHERE name IN ('0002_second.sql','0003_invalid.sql')");
       await rm(new URL("0003_invalid.sql", url));
       await rm(new URL("0002_second.sql", url));
       await pool.query(
-        "ALTER TABLE public.app_migrations DROP COLUMN checksum",
+        "UPDATE app_migrations SET checksum=NULL",
       );
       assert.equal((await migrationStatus(pool, url))[0].state, "unverified");
       await assert.rejects(runMigrations(pool, url), /unverified/);
@@ -162,7 +164,7 @@ test(
       await rm(new URL("0001_initial.sql", url));
       await assert.rejects(runMigrations(pool, url), /missing/);
     } finally {
-      await closePostgresPool();
+      await closeMysqlPool();
       await rm(directory, { recursive: true, force: true });
     }
   },

@@ -20,21 +20,15 @@ services:
   #     file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
   #     service: mongodb
 
-  postgres:
-    container_name: ${COMPOSE_PROJECT_NAME}-postgres
+  mysql:
+    container_name: ${COMPOSE_PROJECT_NAME}-mysql
     extends:
       file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
-      service: postgres
+      service: mysql
     ports:
-      - "5432:5432"
+      - "3306:3306"
   
-  postgres-bootstrap:
-    container_name: ${COMPOSE_PROJECT_NAME}-postgres-bootstrap
-    extends:
-      file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
-      service: postgres-bootstrap
 
-  
   rabbitmq:
     container_name: ${COMPOSE_PROJECT_NAME}-rabbitmq
     extends:
@@ -57,14 +51,13 @@ services:
   #!SECTION - Tools
 #############################################################################################
 
-  pgadmin:
-    container_name: ${COMPOSE_PROJECT_NAME}-pgadmin
+  adminer:
+    container_name: ${COMPOSE_PROJECT_NAME}-adminer
     extends:
       file: ./docker/docker-compose.tools.yaml
-      service: pgadmin
-    ports: 
-      - "5050:80"
-
+      service: adminer
+    ports:
+      - "5050:8080"
 
 
 #############################################################################################
@@ -76,6 +69,9 @@ services:
     extends:
       file: ./docker-compose.${COMPOSE_ENV:-local}.yaml
       service: frontend
+    depends_on:
+      mysql:
+        condition: service_healthy
     env_file:
       - ./env_files/.env.frontend  # Load environment variables
 

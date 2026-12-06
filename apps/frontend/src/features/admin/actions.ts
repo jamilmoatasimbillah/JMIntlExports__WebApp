@@ -1,5 +1,7 @@
 "use server";
 
+import { assertRemoteOwnership } from "@/shared/database/remote-environment";
+
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -13,7 +15,7 @@ import { getAdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { ApiConnectionError } from "@/shared/api/_base.api";
 import { listCatalogueProducts } from "@/shared/database/catalogue";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { readProductStock } from "@/shared/database/stock";
 import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import {
@@ -153,6 +155,7 @@ export async function draftsAction(input: unknown) {
 export async function productAction(id: string) {
   return result(async () => {
     await requireAdmin();
+    await assertRemoteOwnership(identifierSchema.parse(id));
     const product = await getAdminCatalogueApi().product(
       identifierSchema.parse(id),
     );
@@ -241,7 +244,7 @@ export async function publishDraftAction(id: string, expected: string) {
   return result(async () => {
     const admin = await authorizeWrite();
     return publishDraft(
-      getPostgresPool(),
+      getMysqlPool(),
       getAdminCatalogueApi(),
       z.uuid().parse(id),
       z.uuid().parse(expected),
@@ -254,7 +257,8 @@ export async function uploadProductImageAction(id: string, form: FormData) {
   return result(async () => {
     await authorizeWrite();
     const api = getAdminCatalogueApi();
-    const product = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const product = await api.product(id);
     if (product.type !== "physical")
       throw new AdminError(
         "Pictures for this product type must be managed in Hostinger Store Manager.",
@@ -288,7 +292,8 @@ export async function updateProductAction(
     await authorizeWrite();
     const values = productInputSchema.parse(input);
     const api = getAdminCatalogueApi();
-    const current = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const current = await api.product(id);
 
     if (revision(current) !== expected)
       throw new AdminError(
@@ -321,7 +326,8 @@ export async function updateVariantAction(
     await authorizeWrite();
     const values = variantInputSchema.parse(input);
     const api = getAdminCatalogueApi();
-    const current = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const current = await api.product(id);
 
     if (revision(current) !== expected)
       throw new AdminError(
@@ -340,7 +346,7 @@ export async function updateVariantAction(
 
     if (
       (
-        await getPostgresPool().query(
+        await getMysqlPool().query(
           "SELECT 1 FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id=$2",
           [process.env.HOSTINGER_STORE_ID, values.id],
         )
@@ -367,7 +373,8 @@ export async function updateVariantAction(
 export async function assignCategoriesAction(id: string, ids: string[]) {
   return result(async () => {
     await authorizeWrite();
-    await getAdminCatalogueApi().product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    await getAdminCatalogueApi().product(id);
     const values = z.array(z.uuid()).max(1000).parse(ids);
     await assignCategories(id, [...new Set(values)]);
 

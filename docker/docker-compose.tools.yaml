@@ -1,14 +1,11 @@
 services:
 
-  pgadmin:
-    container_name: pgadmin
-    image: dpage/pgadmin4
+  adminer:
+    container_name: adminer
+    image: adminer:5
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@retinawise.com
-      PGADMIN_DEFAULT_PASSWORD: 123456
-    volumes:
-      - ../.data/pgadmin:/var/lib/pgadmin
-  
+      ADMINER_DEFAULT_SERVER: mysql
+
   certbot:
     container_name: certbot
     image: certbot/certbot:latest

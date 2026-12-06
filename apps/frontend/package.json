@@ -1,6 +1,6 @@
 {
   "name": "jmintl-frontend",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
@@ -12,17 +12,20 @@
     "typecheck": "next typegen && tsc --noEmit",
     "check:integrations": "node --conditions=react-server --import tsx scripts/check-integrations.ts",
     "admin": "node --conditions=react-server --import tsx scripts/admin.ts",
-    "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
+    "test": "APP_ENV=production node --conditions=react-server --import tsx --test tests/*.test.ts",
     "migration:create": "node --conditions=react-server --import tsx scripts/migrations.ts create",
     "migration:status": "node --conditions=react-server --import tsx scripts/migrations.ts status",
     "migration:check": "node --conditions=react-server --import tsx scripts/migrations.ts check",
+    "migration:diagnose": "node --conditions=react-server --import tsx scripts/migrations.ts diagnose",
     "migration:run": "node --conditions=react-server --import tsx scripts/migrations.ts run",
-    "test:ui": "node --import tsx --test tests/*-ui.test.tsx"
+    "test:ui": "node --import tsx --test tests/*-ui.test.tsx",
+    "database:transfer": "node scripts/transfer-postgres.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
     "@iconify/react": "^6.0.2",
     "axios": "^1.20.0",
+    "mysql2": "^3.24.6",
     "next": "16.3.4",
     "pg": "^8.23.1",
     "react": "19.2.8",
@@ -34,7 +37,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
-    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

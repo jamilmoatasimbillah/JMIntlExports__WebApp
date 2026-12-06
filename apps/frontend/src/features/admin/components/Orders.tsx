@@ -96,7 +96,7 @@ export function Orders() {
                   className="break-all font-mono text-xs text-[#244b3f] underline"
                   aria-label={`View order ${row.id}`}
                 >
-                  {row.id}
+                  {row.environment === "test" ? "[TEST] " : row.environment === "mixed" ? "[MIXED · REVIEW] " : ""}{row.id}
                 </Link>
                 <p className="mt-1 text-xs text-stone-400">
                   {new Date(row.importedAt).toLocaleString("en-IN", {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { resetTestDatabase } from "./mysql-fixture";
 import axios, { AxiosHeaders, AxiosError } from "axios";
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
-import { runMigrations } from "@/shared/database/migrations";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 import {
   catalogueProduct,
   saveCatalogueProduct,
@@ -52,34 +52,9 @@ test(
   "isolated catalogue: local CRUD, immutable ledger, sale replay, synchronization, privacy and checkout mapping",
   { skip: process.env.CATALOGUE_TEST_DATABASE !== "1" },
   async (t) => {
-    assert.equal(process.env.PGDATABASE, "issu6_catalogue_test");
-    const pool = getPostgresPool();
-    const oldMappingColumns = (
-      await pool.query<{ exists: boolean }>(
-        "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='catalogue_variants' AND column_name='remote_product_id') AS exists",
-      )
-    ).rows[0].exists;
-    const previousMappings = oldMappingColumns
-      ? (
-          await pool.query(
-            "SELECT id,remote_product_id AS external_product,remote_variant_id AS checkout_reference FROM catalogue_variants ORDER BY id",
-          )
-        ).rows
-      : null;
-    await runMigrations(pool, new URL("../migrations/", import.meta.url));
-    if (previousMappings)
-      assert.deepEqual(
-        (
-          await pool.query(
-            "SELECT id,hostinger_product_id AS external_product,checkout_reference_id AS checkout_reference FROM catalogue_variants ORDER BY id",
-          )
-        ).rows,
-        previousMappings,
-        "forward-only renaming preserves every existing mapping",
-      );
-    await pool.query(
-      "TRUNCATE order_snapshots,catalogue_products,catalogue_variants,catalogue_images,catalogue_product_categories,catalogue_order_lines,catalogue_provisioning,inventory_movements,catalogue_sync_reviews,product_categories,admin_accounts CASCADE",
-    );
+    assert.equal(process.env.MYSQL_DATABASE, "issu6_catalogue_test");
+    const pool = getMysqlPool();
+    await resetTestDatabase(pool);
     const actor = randomUUID();
     await pool.query(
       "INSERT INTO admin_accounts(id,email,password_hash) VALUES($1,'fixture@example.test','fixture-only')",
@@ -476,7 +451,7 @@ test(
           remote.id,
           actor,
         ),
-        /duplicate key/,
+        /Duplicate entry/,
       );
       assert.equal(
         (await catalogueProduct(p.id)).variants[1].on_hand,
@@ -1225,7 +1200,7 @@ test(
       );
       const appliedLines = (
         await pool.query(
-          "SELECT count(*)::int AS count FROM inventory_movements WHERE reference LIKE $1",
+          "SELECT count(*) AS count FROM inventory_movements WHERE reference LIKE $1",
           [`sale:store_test:${multi.id}:%`],
         )
       ).rows[0].count;
@@ -1367,7 +1342,7 @@ test(
         JSON.stringify(
           (
             await pool.query(
-              "SELECT to_jsonb(s) AS value FROM order_snapshots s WHERE order_id=$1",
+              "SELECT * FROM order_snapshots WHERE order_id=$1",
               [refundOrder.id],
             )
           ).rows,
@@ -1564,7 +1539,7 @@ test(
       process.env.HOSTINGER_STORE_ID = "store_test";
     } finally {
       axios.defaults.adapter = original;
-      await closePostgresPool();
+      await closeMysqlPool();
     }
   },
 );

@@ -216,6 +216,13 @@ test("management reads observed title/type contracts, paginates variants, and se
     }),
     "prod_new",
   );
+  assert.deepEqual(requests.at(-1)?.data, { name: "New", price: 100, currency: "inr" });
+  await api.create({ name: "Described", description: "Product information", price: 100, currency: "inr" });
+  assert.deepEqual(requests.at(-1)?.data, { name: "Described", price: 100, currency: "inr", description: "Product information" });
+  await api.update("prod_test", { name: "Blank", description: "  ", status: "draft" });
+  assert.deepEqual(requests.at(-1)?.data, { name: "Blank", status: "draft" });
+  await api.update("prod_test", { name: "Described", description: "Product information", status: "draft" });
+  assert.deepEqual(requests.at(-1)?.data, { name: "Described", status: "draft", description: "Product information" });
 });
 
 test("filtered public catalogue paginates the complete selection and loads only visible variants", async () => {

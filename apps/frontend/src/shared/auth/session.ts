@@ -5,7 +5,7 @@ import { AdminError } from "@/shared/utils/admin-error";
 import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { hashToken, verifyPassword } from "@/shared/auth/password";
 import { loginSchema } from "@/shared/types/admin";
 
@@ -26,7 +26,7 @@ export async function currentAdmin() {
 
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
 
-  const result = await getPostgresPool().query<{ id: string; email: string }>(
+  const result = await getMysqlPool().query<{ id: string; email: string }>(
     `SELECT a.id, a.email FROM admin_sessions s JOIN admin_accounts a ON a.id=s.account_id
      WHERE s.token_hash=$1 AND s.expires_at > now()`,
     [hashToken(token)],
@@ -77,19 +77,27 @@ export async function assertSameOrigin() {
 export async function login(input: unknown) {
   await assertSameOrigin();
   const values = loginSchema.parse(input);
-  const pool = getPostgresPool();
+  const pool = getMysqlPool();
   // A shared global gate also bounds distributed attempts using different email addresses.
   for (const key of ["global", `email:${values.email}`]) {
-    const result = await pool.query<{ attempts: number }>(
+    const client = await pool.connect();
+    let attempts: number;
+    try {
+      await client.query("BEGIN");
+    await client.query(
       `INSERT INTO admin_login_attempts(key_hash) VALUES($1)
-       ON CONFLICT(key_hash) DO UPDATE SET
-       attempts=CASE WHEN admin_login_attempts.window_start < now()-interval '15 minutes' THEN 1 ELSE admin_login_attempts.attempts+1 END,
-       window_start=CASE WHEN admin_login_attempts.window_start < now()-interval '15 minutes' THEN now() ELSE admin_login_attempts.window_start END
-       RETURNING attempts`,
+       ON DUPLICATE KEY UPDATE
+       attempts=CASE WHEN admin_login_attempts.window_start < now()-INTERVAL 15 MINUTE THEN 1 ELSE admin_login_attempts.attempts+1 END,
+       window_start=CASE WHEN admin_login_attempts.window_start < now()-INTERVAL 15 MINUTE THEN now() ELSE admin_login_attempts.window_start END`,
       [hashToken(key)],
     );
 
-    if (result.rows[0].attempts > (key === "global" ? 100 : 5))
+      attempts = (await client.query<{ attempts: number }>("SELECT attempts FROM admin_login_attempts WHERE key_hash=$1", [hashToken(key)])).rows[0].attempts;
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
+
+    if (attempts > (key === "global" ? 100 : 5))
       throw new AdminError(
         "Too many sign-in attempts. Please try again in 15 minutes.",
       );
@@ -128,7 +136,7 @@ export async function login(input: unknown) {
         hashToken(old),
       ]);
     await client.query(
-      "INSERT INTO admin_sessions(token_hash, account_id, expires_at) VALUES($1,$2,now()+interval '8 hours')",
+      "INSERT INTO admin_sessions(token_hash, account_id, expires_at) VALUES($1,$2,now()+INTERVAL 8 HOUR)",
       [hashToken(token), account.id],
     );
     await client.query("COMMIT");
@@ -148,7 +156,7 @@ export async function logout() {
   const token = jar.get(cookieName)?.value;
 
   if (token)
-    await getPostgresPool().query(
+    await getMysqlPool().query(
       "DELETE FROM admin_sessions WHERE token_hash=$1",
       [hashToken(token)],
     );

@@ -1,6 +1,9 @@
 import "server-only";
 
-import type { Pool } from "pg";
+import { environmentSku } from "@/shared/utils/app-environment";
+import { assertEnvironment } from "@/shared/config/app-environment";
+
+import type { Pool } from "@/shared/database/mysql";
 import { z } from "zod";
 
 import type { AdminCatalogueApi } from "@/shared/api/admin-catalogue.api";
@@ -13,7 +16,7 @@ import {
 
 export async function publishDraft(
   pool: Pool,
-  api: Pick<AdminCatalogueApi, "create" | "uploadImage">,
+  api: Pick<AdminCatalogueApi, "create" | "uploadImage"> & Partial<Pick<AdminCatalogueApi, "product" | "updateVariant">>,
   id: string,
   expected: string,
   accountId: string,
@@ -24,7 +27,7 @@ export async function publishDraft(
   try {
     locked = (
       await client.query<{ locked: boolean }>(
-        "SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked",
+        "SELECT GET_LOCK(SHA2(CONCAT('jm:0:', $1),256),0) AS locked",
         [id],
       )
     ).rows[0].locked;
@@ -33,6 +36,7 @@ export async function publishDraft(
         "This draft is being saved or published. Wait and reload before trying again.",
       );
     const found = await client.query<{
+      is_test: boolean;
       name: string;
       description: string;
       price: string;
@@ -42,6 +46,7 @@ export async function publishDraft(
     }>("SELECT * FROM product_drafts WHERE id=$1", [id]);
     const draft = found.rows[0];
     if (!draft) throw new AdminError("Draft not found.");
+    assertEnvironment(draft.is_test);
     let productId = draft.product_id;
 
     if (!productId) {
@@ -103,6 +108,15 @@ export async function publishDraft(
             "Publication could not be confirmed. Check Hostinger and the product list before publishing another copy.",
           );
         }
+      }
+    }
+
+    if (draft.is_test) {
+      if (!api.product || !api.updateVariant) throw new AdminError("The test product is created, but its SKU setup needs review.");
+      const remote = await api.product(productId);
+      for (const variant of remote.variants) {
+        const sku = environmentSku(variant.sku || variant.id, true);
+        if (variant.sku !== sku) await api.updateVariant(productId, { variant_id: variant.id, sku });
       }
     }
 
@@ -169,7 +183,7 @@ export async function publishDraft(
         [picture.id],
       );
       const pending = await client.query<{ count: number }>(
-        "SELECT count(*)::int AS count FROM draft_product_images WHERE draft_id=$1 AND state <> 'attached'",
+        "SELECT count(*) AS count FROM draft_product_images WHERE draft_id=$1 AND state <> 'attached'",
         [id],
       );
       // One picture per action keeps each upload within the host request timeout.
@@ -182,7 +196,7 @@ export async function publishDraft(
     try {
       if (locked)
         await client.query(
-          "SELECT pg_advisory_unlock(hashtextextended($1,0))",
+          "SELECT RELEASE_LOCK(SHA2(CONCAT('jm:0:', $1),256))",
           [id],
         );
     } catch (error) {

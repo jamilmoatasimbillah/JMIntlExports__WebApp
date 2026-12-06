@@ -1,5 +1,7 @@
 "use client";
 
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 
@@ -220,7 +222,7 @@ export function Categories({ initial }: { initial: Category[] }) {
               <label htmlFor="category-name" className="text-sm font-medium">
                 Name
               </label>
-              <Input
+              <EnvironmentInput
                 id="category-name"
                 aria-invalid={!!errors.name}
                 aria-describedby={

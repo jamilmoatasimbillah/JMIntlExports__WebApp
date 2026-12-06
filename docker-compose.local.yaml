@@ -22,16 +22,11 @@ services:
   #   ports:
   #     - 27017:27017
 
-  postgres:
+  mysql:
     extends:
       file: ./docker/docker-compose.infra.yaml
-      service: postgres
+      service: mysql
   
-  postgres-bootstrap:
-    extends:
-      file: ./docker/docker-compose.infra.yaml
-      service: postgres-bootstrap
-
 
   rabbitmq:
     extends:

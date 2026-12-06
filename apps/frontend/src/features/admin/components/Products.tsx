@@ -280,7 +280,7 @@ export function Products() {
       <p className="mb-4 text-xs leading-5 text-stone-500">
         {draftView
           ? "These are earlier Hostinger-publication drafts retained for recovery. New products are created in the independent local catalogue."
-          : "Products, variant prices and stock balances come from PostgreSQL. Open a product to manage its SKU mappings and Hostinger synchronization."}
+          : "Products, variant prices and stock balances come from MySQL. Open a product to manage its SKU mappings and Hostinger synchronization."}
       </p>
       {draftView ? (
         <DataTable

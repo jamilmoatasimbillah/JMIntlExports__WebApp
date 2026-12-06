@@ -1,12 +1,14 @@
 import "server-only";
 
+import { isTestApp } from "@/shared/config/app-environment";
+
 import { z } from "zod";
-import { getPostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool } from "@/shared/database/mysql";
 import { currentAdmin } from "@/shared/auth/session";
 
 export const catalogueImageDependencies = {
   admin: currentAdmin,
-  pool: getPostgresPool,
+  pool: getMysqlPool,
 };
 
 export async function catalogueImageResponse(
@@ -25,7 +27,7 @@ export async function catalogueImageResponse(
       await catalogueImageDependencies
         .pool()
         .query<{ image_bytes: Buffer; content_type: string; status: string }>(
-          "SELECT i.image_bytes,i.content_type,p.status FROM catalogue_images i JOIN catalogue_products p ON p.id=i.product_id WHERE i.id=$1",
+          `SELECT i.image_bytes,i.content_type,p.status FROM catalogue_images i JOIN catalogue_products p ON p.id=i.product_id WHERE i.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
           [id],
         )
     ).rows[0];

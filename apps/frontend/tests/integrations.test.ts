@@ -93,3 +93,18 @@ test("requires explicit credentials and store selection before making a request"
   await assert.rejects(getHostingerApi().getConfiguredStore(), /HOSTINGER_STORE_ID is required/);
   assert.equal(requested, false);
 });
+
+test("retains only allowlisted network codes without exposing provider request data", async () => {
+  process.env.HOSTINGER_API_TOKEN = "private-network-token";
+  process.env.HOSTINGER_STORE_ID = "target-store";
+  for (const [code, expected] of [["ECONNABORTED", "ECONNABORTED"], ["private-network-token", undefined]] as const) {
+    axios.defaults.adapter = async (config) => { throw new AxiosError("private-network-token", code, config); };
+    await assert.rejects(getHostingerApi().getConfiguredStore(), (error: unknown) => {
+      assert.ok(error instanceof ApiConnectionError);
+      assert.equal(error.code, expected);
+      assert.equal(JSON.stringify(error).includes("private-network-token"), false);
+      assert.equal(String(error).includes("private-network-token"), false);
+      return true;
+    });
+  }
+});

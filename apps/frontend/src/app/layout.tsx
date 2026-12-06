@@ -1,3 +1,7 @@
+import { connection } from "next/server";
+import { appEnvironment } from "@/shared/config/app-environment";
+import { AppEnvironmentProvider } from "@/shared/context/AppEnvironmentContext";
+
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -8,10 +12,16 @@ export const metadata: Metadata = {
   description: "Explore the JM International Exports collection and order with quick, secure checkout.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  await connection();
+
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AppEnvironmentProvider environment={appEnvironment()}>
+          {children}
+        </AppEnvironmentProvider>
+      </body>
     </html>
   );
 }

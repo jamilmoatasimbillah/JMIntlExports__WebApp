@@ -1,5 +1,7 @@
 "use client";
 
+import { baseTestName } from "@/shared/utils/app-environment";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -154,7 +156,7 @@ export function useCategoryLogic(initial: Category[]) {
 
   function edit(category?: Category) {
     setEditing(category?.id);
-    form.reset({ name: category?.name ?? "", slug: category?.slug ?? "" });
+    form.reset({ name: baseTestName(category?.name ?? ""), slug: category?.slug ?? "" });
   }
 
   return {
@@ -258,7 +260,7 @@ export function useEditorLogic(
   const form = useForm<ProductValues>({
     resolver: zodResolver(productInputSchema),
     defaultValues: {
-      name: initial.product.title,
+      name: baseTestName(initial.product.title),
       description: "",
       status: initial.product.status,
     },
@@ -313,7 +315,7 @@ export function useEditorLogic(
         }
         setSnapshot(result.data);
         form.reset({
-          name: result.data.product.title,
+          name: baseTestName(result.data.product.title),
           status: result.data.product.status,
           description: "",
         });
@@ -352,7 +354,7 @@ export function useEditorLogic(
       }
       setSnapshot(result.data);
       form.reset({
-        name: result.data.product.title,
+        name: baseTestName(result.data.product.title),
         status: result.data.product.status,
         description: "",
       });

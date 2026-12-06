@@ -27,6 +27,7 @@ export type SkuInput = z.infer<typeof skuInputSchema>;
 export type CatalogueVariant = {
   id: string;
   product_id: string;
+  is_test: boolean;
   sku: string;
   label: string;
   price_minor: number;
@@ -49,6 +50,7 @@ export type CatalogueVariant = {
   checked_at: string | null;
 };
 export type CatalogueProduct = CatalogueInput & {
+  is_test: boolean;
   id: string;
   revision: string;
   hostinger_store_id: string | null;

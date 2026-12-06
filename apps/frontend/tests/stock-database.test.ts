@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { resetTestDatabase } from "./mysql-fixture";
 import axios, { AxiosHeaders } from "axios";
 
-import { getPostgresPool, closePostgresPool } from "@/shared/database/postgres";
+import { getMysqlPool, closeMysqlPool } from "@/shared/database/mysql";
 import { withStockLock } from "@/shared/database/stock";
 import { checkLegacyAvailability as checkAvailability } from "@/shared/services/stock-availability";
 import { listDraftSummaries, getDraft } from "@/shared/database/drafts";
@@ -13,8 +14,8 @@ test(
   "isolated ISSU-6 database: stock freshness, provider checks, locks, and paginated receipt-aware drafts",
   { skip: process.env.ISSU6_TEST_DATABASE !== "1" },
   async () => {
-    assert.equal(process.env.PGDATABASE, "issu6_test");
-    const pool = getPostgresPool();
+    assert.equal(process.env.MYSQL_DATABASE, "issu6_test");
+    const pool = getMysqlPool();
     const adapter = axios.defaults.adapter;
     process.env.HOSTINGER_API_TOKEN = "fixture-only";
     process.env.HOSTINGER_STORE_ID = "store_test";
@@ -91,9 +92,7 @@ test(
       };
     };
     try {
-      await pool.query(
-        "TRUNCATE variant_stock_snapshots, product_drafts, admin_product_creations, admin_accounts CASCADE",
-      );
+      await resetTestDatabase(pool);
       const input = { variantId: "variant_test", quantity: 2 };
       assert.equal((await checkAvailability(input)).canOrder, true);
       quantity = 0;
@@ -118,7 +117,7 @@ test(
       assert.equal(
         (
           await pool.query(
-            "SELECT count(*)::int AS count FROM variant_stock_snapshots",
+            "SELECT count(*) AS count FROM variant_stock_snapshots",
           )
         ).rows[0].count,
         1,
@@ -190,7 +189,7 @@ test(
       );
     } finally {
       axios.defaults.adapter = adapter;
-      await closePostgresPool();
+      await closeMysqlPool();
     }
   },
 );
