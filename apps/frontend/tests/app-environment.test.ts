@@ -33,7 +33,7 @@ test("only exact APP_ENV=production selects production; prefixes are canonical, 
   assert.throws(() => environmentName("[TEST] Nuts", false));
   assert.throws(() => environmentSku("TEST-NUTS", false));
   assert.throws(() => environmentName("a".repeat(194), true));
-  assert.throws(() => environmentSku("a".repeat(96), true));
+  assert.throws(() => environmentSku("a".repeat(26), true));
   assert.throws(() => environmentName("[TEST]", true));
 });
 
@@ -75,6 +75,9 @@ test("provider test writes enforce markers and reject production targets before 
     assert.equal(writes[1].body.name, "[TEST] Removed tag");
     await api.updateVariant("prod_test", { variant_id: "v_test", sku: "REMOVED" });
     assert.equal((writes[2].body.variants as {sku: string}[])[0].sku, "TEST-REMOVED");
+    const beforeOversize = writes.length;
+    await assert.rejects(api.updateVariant("prod_test", { variant_id: "v_test", sku: "A".repeat(26) }), /30 characters/);
+    assert.equal(writes.length, beforeOversize, "oversize prefixed SKUs never reach provider writes");
     const count = writes.length;
     await assert.rejects(api.update("prod_live", { name: "Try overwrite", status: "draft" }), /different application environment/);
     await assert.rejects(api.updateVariant("prod_live", { variant_id: "v_test", inventory_quantity: 1 }), /different application environment/);
@@ -120,16 +123,23 @@ test("isolated APP_ENV ownership survives mode switches, blocks forged writes an
     assert.equal(draft.name, "[TEST] Nuts");
     let creations = 0;
     const published: Awaited<ReturnType<AdminCatalogueApi["product"]>> = { id: "prod_legacy_test", title: "[TEST] Nuts", type: "physical", status: "draft", variants: [{ id: "v_legacy_test", title: "Default", sku: null as string | null, inventory_quantity: 0, manage_inventory: false, prices: [] }] };
+    published.variants.push({ ...published.variants[0], id: `variant_${"a".repeat(26)}`, sku: null });
     const draftApi = {
       create: async (input: {name: string}) => { creations++; assert.equal(input.name, "[TEST] Nuts"); return published.id; },
       product: async () => published,
-      updateVariant: async (_id: string, input: unknown) => { published.variants[0].sku = (input as {sku: string}).sku; },
+      updateVariant: async (_id: string, input: unknown) => {
+        const values = input as { variant_id: string; sku: string };
+        assert.ok(values.sku.length <= 30);
+        published.variants.find((variant) => variant.id === values.variant_id)!.sku = values.sku;
+      },
       uploadImage: async () => {},
     };
     await publishDraft(pool, draftApi, draft.id, draft.revision, actor);
     await publishDraft(pool, draftApi, draft.id, draft.revision, actor);
     assert.equal(creations, 1);
     assert.equal(published.variants[0].sku, "TEST-v_legacy_test");
+    assert.match(published.variants[1].sku!, /^TEST-DF-[A-Za-z0-9_-]{22}$/);
+    assert.equal(published.variants[1].sku!.length, 30);
     await assert.rejects(getDraft(prodDraft.id), /different application environment/);
     await assert.rejects(saveCatalogueProduct(production.id, production.revision, productInput), /different application environment/);
     await assert.rejects(saveCatalogueSku(production.id, production.variants[0].id, production.variants[0].revision, skuInput), /different application environment/);

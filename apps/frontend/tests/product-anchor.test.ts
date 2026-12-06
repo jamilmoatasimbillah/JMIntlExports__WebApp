@@ -12,6 +12,7 @@ import { synchronizeCatalogueAnchor } from "@/shared/services/catalogue-anchor";
 import { synchronizeCatalogueGallery } from "@/shared/services/catalogue-gallery-sync";
 import { synchronizeCatalogueProduct } from "@/shared/services/catalogue-automation";
 import { catalogueSyncDependencies, linkCatalogueVariant } from "@/shared/services/catalogue-sync";
+import { anchorSku } from "@/shared/utils/anchor-sku";
 import { assertRemoteOwnership } from "@/shared/database/remote-environment";
 import type { AdminProduct, AdminVariant } from "@/shared/types/admin";
 import { resetTestDatabase } from "./mysql-fixture";
@@ -49,6 +50,7 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
     });
     await resetTestDatabase(pool);
     let creates = 0, loseCreation = false, failSetup = false, failImageTarget = "";
+    let omitDescriptions = false;
     let gate: Promise<void> | undefined;
     let expectedStarts = 0;
     let started: (() => void) | undefined;
@@ -61,7 +63,11 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
         if (loseCreation) throw new Error("Creation response lost");
         return id;
       },
-      async product(id: string) { return structuredClone(remotes.get(id)!); },
+      async product(id: string) {
+        const product = structuredClone(remotes.get(id)!);
+        if (omitDescriptions) delete product.description;
+        return product;
+      },
       async update(id: string, input: { name: string; description?: string; status: AdminProduct["status"] }) {
         const product = remotes.get(id)!;
         product.title = input.name;
@@ -80,6 +86,12 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
         uploads.push({ id, primary, bytes: [...new Uint8Array(await file.arrayBuffer())] });
         if (expectedStarts && uploads.length === expectedStarts) started?.();
         await gate;
+        const remote = remotes.get(id)!;
+        remote.media ??= [];
+        if (primary) remote.media.forEach((image) => { image.is_thumbnail = false; });
+        const url = `https://images.example.test/${uploads.length}-${id}.png`;
+        remote.media.push({ url, type: "image", is_thumbnail: primary });
+        if (primary) remote.thumbnail = url;
         if (id === failImageTarget) throw new Error("Image response lost");
       },
     };
@@ -97,7 +109,7 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
       assert.equal(remote.status, "draft");
       assert.equal(remote.variants[0].inventory_quantity, 0);
       assert.equal(remote.variants[0].manage_inventory, true);
-      assert.equal(remote.variants[0].sku, `ANCHOR-${product.id}`);
+      assert.equal(remote.variants[0].sku, anchorSku(product.id, false));
       assert.equal(product.variants.length, 0);
       await assert.rejects(assertRemoteOwnership(remote.id), /local catalogue product/);
       process.env.HOSTINGER_STORE_ID = "another_store";
@@ -108,6 +120,25 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
       await synchronizeCatalogueAnchor(product.id);
       assert.equal(remote.title, "Roasted almonds");
       assert.equal(remote.description, "Updated shared description");
+    });
+    await t.test("old long anchor SKUs are shortened in place without creating another product", async () => {
+      const remoteId = product.anchor_product_id!;
+      const remote = remotes.get(remoteId)!;
+      const variantId = remote.variants[0].id;
+      const before = creates;
+      remote.variants[0].sku = `ANCHOR-${product.id}`;
+      await synchronizeCatalogueAnchor(product.id);
+      assert.equal(creates, before);
+      assert.equal((await catalogueProduct(product.id)).anchor_product_id, remoteId);
+      assert.equal(remote.variants[0].id, variantId);
+      assert.equal(remote.variants[0].sku, anchorSku(product.id, false));
+    });
+    await t.test("provider summaries without descriptions do not block confirmed anchor setup", async () => {
+      omitDescriptions = true;
+      try {
+        await synchronizeCatalogueAnchor(product.id);
+        assert.equal((await catalogueProduct(product.id)).anchor_state, "complete");
+      } finally { omitDescriptions = false; }
     });
     await t.test("uncertain creation never duplicates and confirmed IDs resume setup", async () => {
       const uncertain = await newProduct("Uncertain");
@@ -147,33 +178,61 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
         assert.equal(uploads.filter((upload) => upload.primary).length, 6);
       } finally { clearTimeout(timer); release(); gate = undefined; expectedStarts = 0; }
       assert.deepEqual(await operation, { warnings: [], pending: false });
+      assert.equal(remotes.get(product.anchor_product_id!)!.media!.length, 2, "only the anchor receives the full gallery");
+      assert.ok(product.variants.every((variant) => remotes.get(variant.hostinger_product_id!)!.media!.length === 1));
       const before = uploads.length;
       await synchronizeCatalogueGallery(product.id);
       assert.equal(uploads.length, before, "unchanged images do not reattach");
     });
-    await t.test("switching an existing image and switching back updates all targets and retains mappings", async () => {
+    await t.test("main-image changes never append duplicates; emptying remote variant galleries allows continuation", async () => {
       const originalImage = product.images.find((image) => image.is_primary)!;
       const otherImage = product.images.find((image) => !image.is_primary)!;
       for (const image of [otherImage, originalImage]) {
         const before = uploads.length;
         product = await manageCatalogueImage(product.id, image.id, "main");
+        const blocked = await synchronizeCatalogueGallery(product.id);
+        assert.equal(blocked.warnings.length, 5);
+        assert.ok(blocked.warnings.every((warning) => warning.includes("replacement needs Hostinger Store Manager")));
+        assert.equal(uploads.length, before, "replacement must not be emulated by appending");
+        for (const variant of product.variants) {
+          const remote = remotes.get(variant.hostinger_product_id!)!;
+          remote.media = [];
+          remote.thumbnail = null;
+        }
         assert.deepEqual(await synchronizeCatalogueGallery(product.id), { warnings: [], pending: false });
-        assert.equal(uploads.length, before + 6);
+        assert.equal(uploads.length, before + 5);
         assert.ok(uploads.slice(before).every((upload) => upload.primary && upload.bytes[0] === (image.id === originalImage.id ? 1 : 2)));
       }
+      assert.equal(remotes.get(product.anchor_product_id!)!.media!.length, 2, "anchor gallery images are not duplicated on main selection changes");
       assert.deepEqual((await catalogueProduct(product.id)).variants.map((variant) => [variant.hostinger_product_id, variant.checkout_reference_id, variant.sku]), mappings);
+    });
+    await t.test("legacy variants with multiple images require cleanup without any new upload", async () => {
+      const remote = remotes.get(product.variants[0].hostinger_product_id!)!;
+      const original = [...remote.media!];
+      remote.media!.push({ url: "https://images.example.test/legacy-extra.png", type: "image", is_thumbnail: false });
+      const before = uploads.length;
+      const result = await synchronizeCatalogueGallery(product.id);
+      assert.equal(result.warnings.length, 1);
+      assert.match(result.warnings[0], /replacement needs Hostinger Store Manager/);
+      assert.equal(uploads.length, before);
+      remote.media = original;
     });
     await t.test("one failure retains five successes and does not blindly replay attachment", async () => {
       const oldIds = new Set(product.images.map((image) => image.id));
       product = await saveCatalogueImage(product.id, new Uint8Array([3]), "image/png");
       product = await manageCatalogueImage(product.id, product.images.find((image) => !oldIds.has(image.id))!.id, "main");
+      for (const variant of product.variants) {
+        const remote = remotes.get(variant.hostinger_product_id!)!;
+        remote.media = [];
+        remote.thumbnail = null;
+      }
       failImageTarget = product.variants[4].hostinger_product_id!;
       const before = uploads.length;
       const result = await synchronizeCatalogueGallery(product.id);
       assert.equal(uploads.length, before + 6);
       assert.equal(result.warnings.length, 1);
       assert.match(result.warnings[0], /Pack 4.*could not be confirmed/);
-      assert.equal((await pool.query("SELECT * FROM catalogue_primary_images WHERE product_id=$1 AND state='complete'", [product.id])).rowCount, 5);
+      assert.equal((await pool.query("SELECT * FROM catalogue_primary_images WHERE product_id=$1 AND state='complete'", [product.id])).rowCount, 4);
       failImageTarget = "";
       const after = uploads.length;
       const retry = await synchronizeCatalogueGallery(product.id);
@@ -190,7 +249,7 @@ test("ISSU-8: anchor upgrade, durable provisioning and parallel primary-picture 
         const saved = await catalogueProduct(testProduct.id);
         const remote = remotes.get(saved.anchor_product_id!)!;
         assert.match(remote.title, /^\[TEST\]/);
-        assert.equal(remote.variants[0].sku, `TEST-ANCHOR-${saved.id}`);
+        assert.equal(remote.variants[0].sku, anchorSku(saved.id, true));
         process.env.APP_ENV = "production";
         await assert.rejects(synchronizeCatalogueAnchor(saved.id), /environment/);
       } finally {
