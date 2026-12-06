@@ -17,3 +17,4 @@
 - R11: Recover only the observed empty MariaDB initial-migration failure after strict schema-prefix validation; preserve existing tables and records, reject any unexpected schema/data/history and never bypass failed-state checks generally.
 
 - R12: Investigate cloud-connected container logs, correct MySQL promise/session lifecycle errors, preserve cleanup of connection-scoped locks, and emit only safe connection-error identifiers. Verify live read-only requests and regression tests without database/provider writes.
+- R13: For user-authorized product diagnostics, preserve uncertain receipts and surface only allowlisted provider network codes/HTTP status; verify an explicitly labeled draft test product through variants, image, category, inventory and synchronization without payments/orders.

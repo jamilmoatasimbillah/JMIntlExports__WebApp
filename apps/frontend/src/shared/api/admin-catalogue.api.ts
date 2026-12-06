@@ -125,9 +125,13 @@ export class AdminCatalogueApi extends BaseApi {
     price: number;
     currency: string;
   }) {
+    // The provider rejects an explicitly empty description on physical creation.
+    // Leave its optional description unset when the local product has no text.
+    const { description, ...values } = input;
+    const payload = description.trim() ? { ...values, description } : values;
     const result = z
       .object({ product: z.object({ id: identifierSchema }) })
-      .parse(await this.post(`${this.path}/products/physical`, input));
+      .parse(await this.post(`${this.path}/products/physical`, payload));
 
     return result.product.id;
   }
@@ -136,9 +140,13 @@ export class AdminCatalogueApi extends BaseApi {
     id: string,
     values: { name: string; description?: string; status: string },
   ) {
+    // Empty/null description updates are rejected by the provider. An unset
+    // optional description preserves the existing remote text.
+    const { description, ...fields } = values;
+    const payload = description?.trim() ? { ...fields, description } : fields;
     await this.patch(
       `${this.path}/products/${identifierSchema.parse(id)}`,
-      values,
+      payload,
     );
   }
 

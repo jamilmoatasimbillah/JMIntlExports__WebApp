@@ -18,4 +18,4 @@ Production deployment and remote cutover remain separate release work.
 
 - [x] Correct and verify cloud-connected container promise/session lifecycle warnings.
 
-- [ ] Await user decision on controlled Kismis creation recovery; current uncertain receipts and Hostinger data remain unchanged.
+- [x] Perform explicitly authorized Kismis 100g recovery and complete [TEST] product creation; verify provider and browser readback. Inactive Kismis 200g was not retried.

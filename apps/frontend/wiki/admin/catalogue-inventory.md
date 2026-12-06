@@ -76,3 +76,5 @@ The first storefront step keeps the existing visual design: one card per publish
 MySQL UUIDs remain the stable product/variant identities used by relationships, images, inventory and public checkout requests. Hostinger physical product IDs and internal checkout references are saved automatically after creation. Operators never enter an internal Hostinger variant ID.
 
 The old `hostinger_catalog_id` and its store association are preserved for historical compatibility, but are no longer form fields and are not interpreted as category IDs. Category synchronization is explicitly marked unsupported until its provider API is established. No invented ID or manual catalogue reference is required to create a product.
+
+Empty/whitespace-only local descriptions are omitted from Hostinger physical creation and metadata updates. Hostinger rejects an explicit empty string (observed HTTP 400) and null (observed HTTP 422). Local blank descriptions remain blank; an omitted update preserves existing remote description text. Use Store Manager to clear existing remote text. Confirmed creation IDs remain durable during later setup failures.

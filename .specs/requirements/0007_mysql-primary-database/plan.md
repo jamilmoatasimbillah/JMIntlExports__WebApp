@@ -21,3 +21,7 @@ Production reports MariaDB 11.8.9. Read-only probes confirm REGEXP_LIKE is absen
 ## Container connection lifecycle correction
 
 Read bounded logs, distinguish successful startup from later promise/idle errors, and reproduce on read-only requests. Keep UTC session initialization on a confirmed promise connection and prevent use before initialization succeeds; destroy failed sessions. Preserve named-lock cleanup and report safe error codes. Validate targeted lifecycle tests, lint/types/build and container read-only requests; do not change cloud records or provider configuration.
+
+## Product creation correction and live verification
+
+User-authorized controlled writes confirmed provider HTTP 400 for explicit empty descriptions and success when omitted. Normalize blank optional descriptions out of create/update payloads, preserve nonempty replacement and remote text on empty updates, expose only safe network/HTTP diagnostics, and retain creation receipts throughout recovery. Recover only Kismis100g under the explicit approval; create and verify a labeled draft test fixture through all supported product flows. Retain inactive Kismis200 and remote category automation as deferred.

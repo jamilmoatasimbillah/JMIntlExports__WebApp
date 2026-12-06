@@ -17,6 +17,7 @@ import {
 import { observeOrder } from "@/shared/database/order-history";
 import { orderPaymentReady } from "@/shared/utils/order-payment";
 import { AdminError } from "@/shared/utils/admin-error";
+import { ApiConnectionError } from "@/shared/api/_base.api";
 import type { CatalogueVariant } from "@/shared/types/catalogue";
 
 export const catalogueSyncDependencies = {
@@ -558,13 +559,13 @@ export async function createCatalogueRemoteSku(id: string, expected: string) {
           "UPDATE catalogue_provisioning SET state='complete',remote_product_id=$2 WHERE variant_id=$1",
           [id, remoteId],
         );
-      } catch {
+      } catch (error) {
         await client.query(
           "UPDATE catalogue_provisioning SET state='uncertain' WHERE variant_id=$1",
           [id],
         );
         throw new AdminError(
-          "SKU creation could not be confirmed. Review Hostinger and link its record before another creation.",
+          `SKU creation could not be confirmed.${error instanceof ApiConnectionError ? ` ${error.message}${error.code ? ` (${error.code})` : ""}` : ""} Review Hostinger and link its record before another creation.`,
         );
       }
     }
