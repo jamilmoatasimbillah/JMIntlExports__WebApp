@@ -52,7 +52,11 @@ export async function catalogueProduct(
 ): Promise<CatalogueProduct> {
   const found = await db.query<CatalogueProduct>(
     `SELECT id,is_test,name,description,currency,status,revision,CAST(updated_at AS CHAR) AS automation_version,hostinger_store_id,automation_state,automation_error,category_sync_state,
-     COALESCE(hostinger_catalog_id,'') AS "hostingerCatalogId" FROM catalogue_products WHERE id=$1`,
+     COALESCE(hostinger_catalog_id,'') AS "hostingerCatalogId",
+     (SELECT a.hostinger_product_id FROM catalogue_anchors a WHERE a.product_id=catalogue_products.id) AS anchor_product_id,
+     (SELECT a.store_id FROM catalogue_anchors a WHERE a.product_id=catalogue_products.id) AS anchor_store_id,
+     (SELECT a.state FROM catalogue_anchors a WHERE a.product_id=catalogue_products.id) AS anchor_state
+     FROM catalogue_products WHERE id=$1`,
     [id],
   );
   if (!found.rows[0]) throw new AdminError("Catalogue product not found.");

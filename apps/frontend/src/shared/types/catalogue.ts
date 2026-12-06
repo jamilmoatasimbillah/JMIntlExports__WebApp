@@ -55,6 +55,9 @@ export type CatalogueProduct = CatalogueInput & {
   revision: string;
   hostinger_store_id: string | null;
   hostingerCatalogId: string;
+  anchor_product_id?: string | null;
+  anchor_store_id?: string | null;
+  anchor_state?: "pending" | "complete" | "uncertain" | null;
   automation_version: string;
   automation_state: "pending" | "partial" | "review";
   automation_error: string | null;
