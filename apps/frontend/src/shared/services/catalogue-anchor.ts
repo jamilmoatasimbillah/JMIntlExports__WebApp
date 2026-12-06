@@ -5,7 +5,7 @@ import {
   catalogueSyncDependencies,
   withCatalogueStoreLock,
 } from "@/shared/services/catalogue-sync";
-import { environmentSku } from "@/shared/utils/app-environment";
+import { anchorSku } from "@/shared/utils/anchor-sku";
 import { AdminError } from "@/shared/utils/admin-error";
 
 export async function synchronizeCatalogueAnchor(productId: string) {
@@ -70,7 +70,7 @@ export async function synchronizeCatalogueAnchor(productId: string) {
     const remote = await api.product(remoteId);
     if (remote.type !== "physical" || remote.variants.length !== 1)
       throw new AdminError("The anchor must be a physical product with one default variant.");
-    const sku = environmentSku(`ANCHOR-${productId}`, product.is_test);
+    const sku = anchorSku(productId, product.is_test);
     const variant = remote.variants[0];
     if (variant.sku !== sku || !variant.manage_inventory || variant.inventory_quantity !== 0)
       await api.updateVariant(remoteId, {
@@ -83,7 +83,8 @@ export async function synchronizeCatalogueAnchor(productId: string) {
     if (
       confirmed.status !== "draft" ||
       confirmed.title !== product.name ||
-      (confirmed.description ?? "") !== product.description ||
+      (confirmed.description !== undefined &&
+        (confirmed.description ?? "") !== product.description) ||
       confirmed.variants.length !== 1 ||
       confirmed.variants[0].sku !== sku ||
       !confirmed.variants[0].manage_inventory ||

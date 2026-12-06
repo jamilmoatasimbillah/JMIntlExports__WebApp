@@ -1,6 +1,7 @@
 "use client";
 
-import { baseTestSku } from "@/shared/utils/app-environment";
+import { baseTestSku, environmentSku } from "@/shared/utils/app-environment";
+import { useAppEnvironment } from "@/shared/context/AppEnvironmentContext";
 
 import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
 
@@ -41,9 +42,19 @@ export function LocalSkuEditor({
   const [requestId] = useState(() => crypto.randomUUID());
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const environment = useAppEnvironment();
   const details = useForm({
     resolver: zodResolver(
       skuInputSchema.superRefine((value, context) => {
+        try {
+          environmentSku(value.sku, environment === "test");
+        } catch {
+          context.addIssue({
+            code: "custom",
+            path: ["sku"],
+            message: "SKU must fit 30 characters including TEST- in test mode.",
+          });
+        }
         try {
           if (toMinorUnits(value.price, currency) <= 0) throw new Error();
         } catch {
@@ -214,7 +225,7 @@ export function LocalSkuEditor({
             </label>
             {Object.keys(details.formState.errors).length > 0 && (
               <p role="alert" className="text-xs text-red-800">
-                Enter a label, unique SKU and positive currency-correct price.
+                {details.formState.errors.sku?.message || "Enter a label, unique SKU and positive currency-correct price."}
               </p>
             )}
             <Button className="min-h-10 rounded-lg px-4 py-2 text-xs">

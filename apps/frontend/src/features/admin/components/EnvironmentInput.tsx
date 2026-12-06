@@ -3,6 +3,7 @@
 import type { InputHTMLAttributes } from "react";
 
 import { useAppEnvironment } from "@/shared/context/AppEnvironmentContext";
+import { maxSkuLength } from "@/shared/utils/app-environment";
 import { Input } from "@/shared/ui/atoms/Input";
 
 export function EnvironmentInput({ kind = "name", ...props }: InputHTMLAttributes<HTMLInputElement> & { kind?: "name" | "sku" }) {
@@ -16,7 +17,10 @@ export function EnvironmentInput({ kind = "name", ...props }: InputHTMLAttribute
         </span>
       )}
 
-      <Input {...props} />
+      <Input
+        {...props}
+        maxLength={kind === "sku" ? maxSkuLength - (environment === "test" ? 5 : 0) : props.maxLength}
+      />
     </span>
   );
 }
