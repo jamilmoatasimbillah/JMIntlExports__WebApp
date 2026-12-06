@@ -206,7 +206,7 @@ test("isolated 0013 upgrade preserves production and backfills legacy test owner
     await pool.query("INSERT INTO catalogue_order_lines(store_id,order_id,line_id,variant_id,quantity,unit_price,currency,payment_status,order_status) VALUES('store_test','order_old','line_old',$1,1,100,'INR','captured','completed')", [variant]);
     await pool.query("INSERT INTO order_snapshots(store_id,order_id,revision,provider_status,payment_status,currency,items) VALUES('store_test','order_old',$1,'completed','captured','INR',$2)", [randomUUID(), JSON.stringify([{ id: "line_old", variant_id: "v_old" }])]);
     const before = (await pool.query("SELECT * FROM inventory_movements")).rows;
-    assert.deepEqual(await runMigrations(pool, migrations), ["0013_application_environment.sql"]);
+    assert.deepEqual(await runMigrations(pool, migrations), ["0013_application_environment.sql", "0014_product_anchors.sql"]);
     assert.deepEqual((await pool.query("SELECT * FROM inventory_movements")).rows, before);
     assert.deepEqual((await pool.query("SELECT is_test,name FROM catalogue_products WHERE id=$1", [production])).rows[0], { is_test: false, name: "Live nuts" });
     assert.deepEqual((await pool.query("SELECT is_test,name FROM catalogue_products WHERE id=$1", [testing])).rows[0], { is_test: true, name: "[TEST] Legacy test" });
