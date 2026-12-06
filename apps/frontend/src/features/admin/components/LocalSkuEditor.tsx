@@ -1,5 +1,9 @@
 "use client";
 
+import { baseTestSku } from "@/shared/utils/app-environment";
+
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -52,7 +56,7 @@ export function LocalSkuEditor({
       }),
     ),
     defaultValues: {
-      sku: variant?.sku ?? "",
+      sku: variant?.is_test ? baseTestSku(variant.sku) : variant?.sku ?? "",
       label: variant?.label ?? "",
       price: variant ? displayUnits(variant.price_minor, currency) : "",
       active: variant?.active ?? true,
@@ -197,7 +201,7 @@ export function LocalSkuEditor({
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-xs font-medium">
                 Unique SKU
-                <Input {...details.register("sku")} placeholder="RAISIN-200" />
+                <EnvironmentInput kind="sku" {...details.register("sku")} placeholder="RAISIN-200" />
               </label>
               <label className="text-xs font-medium">
                 Price · {currency}

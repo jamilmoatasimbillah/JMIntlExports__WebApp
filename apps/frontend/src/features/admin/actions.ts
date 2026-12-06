@@ -1,5 +1,7 @@
 "use server";
 
+import { assertRemoteOwnership } from "@/shared/database/remote-environment";
+
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -153,6 +155,7 @@ export async function draftsAction(input: unknown) {
 export async function productAction(id: string) {
   return result(async () => {
     await requireAdmin();
+    await assertRemoteOwnership(identifierSchema.parse(id));
     const product = await getAdminCatalogueApi().product(
       identifierSchema.parse(id),
     );
@@ -254,7 +257,8 @@ export async function uploadProductImageAction(id: string, form: FormData) {
   return result(async () => {
     await authorizeWrite();
     const api = getAdminCatalogueApi();
-    const product = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const product = await api.product(id);
     if (product.type !== "physical")
       throw new AdminError(
         "Pictures for this product type must be managed in Hostinger Store Manager.",
@@ -288,7 +292,8 @@ export async function updateProductAction(
     await authorizeWrite();
     const values = productInputSchema.parse(input);
     const api = getAdminCatalogueApi();
-    const current = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const current = await api.product(id);
 
     if (revision(current) !== expected)
       throw new AdminError(
@@ -321,7 +326,8 @@ export async function updateVariantAction(
     await authorizeWrite();
     const values = variantInputSchema.parse(input);
     const api = getAdminCatalogueApi();
-    const current = await api.product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    const current = await api.product(id);
 
     if (revision(current) !== expected)
       throw new AdminError(
@@ -367,7 +373,8 @@ export async function updateVariantAction(
 export async function assignCategoriesAction(id: string, ids: string[]) {
   return result(async () => {
     await authorizeWrite();
-    await getAdminCatalogueApi().product(identifierSchema.parse(id));
+    await assertRemoteOwnership(identifierSchema.parse(id));
+    await getAdminCatalogueApi().product(id);
     const values = z.array(z.uuid()).max(1000).parse(ids);
     await assignCategories(id, [...new Set(values)]);
 

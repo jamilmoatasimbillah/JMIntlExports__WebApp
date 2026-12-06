@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
+import { environmentName } from "@/shared/utils/app-environment";
+
 import { AdminError } from "@/shared/utils/admin-error";
 
 import { randomUUID } from "node:crypto";
@@ -10,7 +13,7 @@ import { categorySchema, type Category } from "@/shared/types/admin";
 export async function listCategories(): Promise<Category[]> {
   const pool = getMysqlPool();
   const result = await pool.query<Omit<Category, "product_ids">>(
-    "SELECT id,name,slug FROM product_categories ORDER BY name,id",
+    `SELECT id,name,slug FROM product_categories WHERE is_test=${isTestApp() ? 1 : 0} ORDER BY name,id`,
   );
   const links = await pool.query<{ category_id: string; product_id: string }>(
     "SELECT category_id,product_id FROM product_category_links UNION SELECT category_id,product_id FROM catalogue_product_categories ORDER BY product_id",
@@ -22,6 +25,10 @@ export async function listCategories(): Promise<Category[]> {
 
 export async function saveCategory(id: string | undefined, input: unknown) {
   const values = categorySchema.parse(input);
+  values.name = environmentName(values.name, isTestApp(), 100);
+  if (isTestApp() && !values.slug.startsWith("test-")) values.slug = `test-${values.slug}`;
+  if (values.slug.length > 100) throw new AdminError("Category slug is too long including its test prefix.");
+  if (id) await assertCategoryEnvironment(id);
 
   try {
     if (id) {
@@ -36,8 +43,8 @@ export async function saveCategory(id: string | undefined, input: unknown) {
         );
     } else {
       await getMysqlPool().query(
-        "INSERT INTO product_categories(id,name,slug) VALUES($1,$2,$3)",
-        [randomUUID(), values.name, values.slug],
+        "INSERT INTO product_categories(id,name,slug,is_test) VALUES($1,$2,$3,$4)",
+        [randomUUID(), values.name, values.slug, isTestApp()],
       );
     }
   } catch (error) {
@@ -48,6 +55,7 @@ export async function saveCategory(id: string | undefined, input: unknown) {
 }
 
 export async function deleteCategory(id: string) {
+  await assertCategoryEnvironment(id);
   await getMysqlPool().query("DELETE FROM product_categories WHERE id=$1", [
     id,
   ]);
@@ -57,6 +65,7 @@ export async function assignCategories(
   productId: string,
   categoryIds: string[],
 ) {
+  for (const id of categoryIds) await assertCategoryEnvironment(id);
   const client = await getMysqlPool().connect();
 
   try {
@@ -86,4 +95,10 @@ export async function assignCategories(
   } finally {
     client.release();
   }
+}
+
+async function assertCategoryEnvironment(id: string) {
+  const row = (await getMysqlPool().query<{is_test: boolean}>("SELECT is_test FROM product_categories WHERE id=$1", [id])).rows[0];
+  if (!row) throw new AdminError("Category not found.");
+  assertEnvironment(row.is_test);
 }

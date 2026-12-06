@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isTestApp } from "@/shared/config/app-environment";
+
 import { getMysqlPool } from "@/shared/database/mysql";
 import { catalogueProduct } from "@/shared/database/catalogue";
 import { currencyDigits } from "@/shared/utils/admin-catalogue";
@@ -10,7 +12,7 @@ export async function localStorefrontCatalog(
   categorySlug: string,
 ) {
   const pool = getMysqlPool();
-  const where = `p.status='published' AND ($1='' OR EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN product_categories c ON c.id=pc.category_id WHERE pc.product_id=p.id AND c.slug=$1))`;
+  const where = `p.is_test=${isTestApp() ? 1 : 0} AND p.status='published' AND ($1='' OR EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN product_categories c ON c.id=pc.category_id WHERE pc.product_id=p.id AND c.slug=$1))`;
   const count = (
     await pool.query<{ count: number }>(
       `SELECT count(*) AS count FROM catalogue_products p WHERE ${where}`,
@@ -73,7 +75,7 @@ export async function localStorefrontCatalog(
   );
   const categories = (
     await pool.query<{ name: string; slug: string }>(
-      "SELECT c.name,c.slug FROM product_categories c WHERE EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN catalogue_products p ON p.id=pc.product_id WHERE pc.category_id=c.id AND p.status='published') ORDER BY c.name,c.id",
+      `SELECT c.name,c.slug FROM product_categories c WHERE EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN catalogue_products p ON p.id=pc.product_id WHERE pc.category_id=c.id AND p.status='published' AND p.is_test=${isTestApp() ? 1 : 0}) ORDER BY c.name,c.id`,
     )
   ).rows;
   return {

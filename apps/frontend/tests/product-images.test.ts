@@ -17,6 +17,10 @@ const grant = {
   object_name: "test-object",
   max_bytes: 30 * 1024 * 1024,
 };
+function ownership(config: { method?: string; url?: string }) {
+  if (config.method !== "get") return undefined;
+  return { data: config.url?.endsWith("/variants") ? [] : [{ id: "prod_test", title: "Product", type: "physical", status: "draft" }], meta: { current_page: 1, per_page: 25, total: config.url?.endsWith("/variants") ? 0 : 1 } };
+}
 const png = new File(
   [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])],
   "photo.png",
@@ -64,6 +68,7 @@ test("signed upload destinations are restricted to the verified HTTPS bucket", (
 test("image upload sends multipart fields/file without credentials, then attaches with main-picture choice", async () => {
   const calls: string[] = [];
   axios.defaults.adapter = async (config) => {
+    if (ownership(config)) return { data: ownership(config), config, status: 200, statusText: "OK", headers: new AxiosHeaders() };
     calls.push(config.url ?? "");
     let data: unknown = {};
     if (config.url?.endsWith("/upload-url")) {
@@ -102,6 +107,7 @@ test("image upload sends multipart fields/file without credentials, then attache
 test("failed storage upload never attaches; an ambiguous attach returns a sanitized review error", async () => {
   let attach = 0;
   axios.defaults.adapter = async (config) => {
+    if (ownership(config)) return { data: ownership(config), config, status: 200, statusText: "OK", headers: new AxiosHeaders() };
     if (config.url?.endsWith("/upload-url"))
       return {
         data: grant,
@@ -128,6 +134,7 @@ test("failed storage upload never attaches; an ambiguous attach returns a saniti
   );
   assert.equal(attach, 0);
   axios.defaults.adapter = async (config) => {
+    if (ownership(config)) return { data: ownership(config), config, status: 200, statusText: "OK", headers: new AxiosHeaders() };
     if (config.url?.endsWith("/upload-url"))
       return {
         data: grant,

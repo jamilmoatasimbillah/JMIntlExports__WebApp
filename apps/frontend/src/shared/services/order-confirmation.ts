@@ -1,5 +1,8 @@
 import "server-only";
 
+import { appEnvironment, isTestApp } from "@/shared/config/app-environment";
+import type { OrderEnvironment } from "@/shared/utils/app-environment";
+
 import { createHash } from "node:crypto";
 import type { PoolClient } from "@/shared/database/mysql";
 
@@ -21,6 +24,7 @@ import type { CatalogueVariant } from "@/shared/types/catalogue";
 import type { ReviewOrder } from "@/shared/types/order-confirmation";
 
 type Row = {
+  app_environment: OrderEnvironment;
   order_id: string;
   line_id: string;
   variant_id: string;
@@ -52,9 +56,10 @@ async function reviewRows(
 ) {
   return (
     await db.query<Row>(
-      `SELECT l.*,v.on_hand,v.revision,v.checkout_reference_id,p.name,v.label,v.sku FROM catalogue_order_lines l
+      `SELECT l.*,s.app_environment,v.on_hand,v.revision,v.checkout_reference_id,p.name,v.label,v.sku FROM catalogue_order_lines l
+     JOIN order_snapshots s ON s.store_id=l.store_id AND s.order_id=l.order_id
      JOIN catalogue_variants v ON v.id=l.variant_id JOIN catalogue_products p ON p.id=v.product_id
-     WHERE l.store_id=$1 AND v.checkout_policy='admin_confirmation' AND NOT l.baseline
+     WHERE p.is_test=${isTestApp() ? 1 : 0} AND (s.app_environment='${appEnvironment()}' OR s.app_environment='mixed') AND l.store_id=$1 AND v.checkout_policy='admin_confirmation' AND NOT l.baseline
        AND ($2 IS NULL OR l.order_id=$2)
      ORDER BY l.imported_at DESC,l.order_id,l.line_id`,
       [storeId, orderId ?? null],
@@ -68,10 +73,12 @@ function groupOrders(rows: Row[]): ReviewOrder[] {
     groups.set(row.order_id, [...(groups.get(row.order_id) ?? []), row]);
   return [...groups].map(([id, lines]) => ({
     id,
+    environment: lines[0].app_environment,
     revision: createHash("sha256")
       .update(
         JSON.stringify(
           lines.map((row) => [
+            row.app_environment,
             row.line_id,
             row.quantity,
             row.unit_price,
@@ -164,6 +171,7 @@ export async function decidePaidOrder(
       );
       const rows = await reviewRows(storeId, id, client);
       const current = groupOrders(rows)[0];
+      if (current?.environment === "mixed" || (current && current.environment !== appEnvironment())) throw new AdminError("Mixed or cross-environment orders are held for review. No stock or decision was changed.");
       if (
         !current ||
         remote.items.length !== rows.length ||

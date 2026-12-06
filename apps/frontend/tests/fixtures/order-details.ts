@@ -1,6 +1,7 @@
 import type { OrderDetails } from "@/shared/types/order-details";
 
 export const orderDetailsFixture: OrderDetails = {
+  environment: "production",
   id: "order_fixture",
   displayId: 1004,
   status: "completed",
@@ -26,6 +27,7 @@ export const orderDetailsFixture: OrderDetails = {
     },
   ],
   review: {
+    environment: "production",
     id: "order_fixture",
     revision: "a".repeat(64),
     importedAt: "2026-11-29T10:01:00Z",

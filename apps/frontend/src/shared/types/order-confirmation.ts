@@ -1,5 +1,6 @@
 export type OrderDecision = "pending" | "confirmed" | "rejected";
 export type ReviewOrder = {
+  environment: "test" | "production" | "mixed";
   id: string;
   revision: string;
   importedAt: string;

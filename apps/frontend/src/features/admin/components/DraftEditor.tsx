@@ -1,5 +1,7 @@
 "use client";
 
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import Link from "next/link";
 
 import type { ProductDraft } from "@/shared/database/drafts";
@@ -101,7 +103,7 @@ export function DraftEditor({ initial }: { initial: ProductDraft }) {
                     >
                       Product name
                     </label>
-                    <Input
+                    <EnvironmentInput
                       id="draft-name"
                       aria-invalid={!!logic.form.formState.errors.name}
                       {...logic.form.register("name")}

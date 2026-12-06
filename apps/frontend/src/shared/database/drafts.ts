@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
+import { environmentName } from "@/shared/utils/app-environment";
+
 import { randomUUID } from "node:crypto";
 
 import { getMysqlPool } from "@/shared/database/mysql";
@@ -14,6 +17,7 @@ export interface DraftPicture {
   has_bytes: boolean;
 }
 export interface ProductDraft {
+  is_test: boolean;
   id: string;
   name: string;
   description: string;
@@ -26,7 +30,7 @@ export interface ProductDraft {
   image_attached: boolean;
   images: DraftPicture[];
 }
-const columns = `d.id,d.name,d.description,d.price,d.currency,d.revision,
+const columns = `d.id,d.is_test,d.name,d.description,d.price,d.currency,d.revision,
  COALESCE(d.product_id,(SELECT r.product_id FROM admin_product_creations r WHERE r.request_id=d.id AND r.state='complete')) AS product_id,
  EXISTS(SELECT 1 FROM admin_product_creations r WHERE r.request_id=d.id) AS publication_started,
  EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.image_bytes IS NOT NULL) AS has_image,
@@ -39,6 +43,7 @@ export async function getDraft(id: string): Promise<ProductDraft> {
     [id],
   );
   if (!result.rows[0]) throw new AdminError("Draft not found.");
+  assertEnvironment(result.rows[0].is_test);
   return loadPictures(result.rows[0]);
 }
 
@@ -48,7 +53,7 @@ async function loadPictures(draft: ProductDraft): Promise<ProductDraft> {
 }
 
 export async function listDrafts() {
-  const result = await getMysqlPool().query<ProductDraft>(`SELECT ${columns} FROM product_drafts d WHERE d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached') ORDER BY d.updated_at DESC`);
+  const result = await getMysqlPool().query<ProductDraft>(`SELECT ${columns} FROM product_drafts d WHERE d.is_test=${isTestApp() ? 1 : 0} AND (d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached')) ORDER BY d.updated_at DESC`);
   return Promise.all(result.rows.map(loadPictures));
 }
 
@@ -62,6 +67,8 @@ export async function saveDraft(
     currency: string;
   },
 ) {
+  values = { ...values, name: environmentName(values.name, isTestApp(), 200) };
+  if (expected) await getDraft(id);
   const client = await getMysqlPool().connect();
   try {
     await client.query("BEGIN");
@@ -93,7 +100,7 @@ export async function saveDraft(
         throw new AdminError("Draft changed. Reload before saving.");
     } else {
       await client.query(
-        "INSERT INTO product_drafts(id,name,description,price,currency,revision) VALUES($1,$2,$3,$4,$5,$6) ON DUPLICATE KEY UPDATE id=id",
+        "INSERT INTO product_drafts(id,name,description,price,currency,revision,is_test) VALUES($1,$2,$3,$4,$5,$6,$7) ON DUPLICATE KEY UPDATE id=id",
         [
           id,
           values.name,
@@ -101,6 +108,7 @@ export async function saveDraft(
           values.price,
           values.currency,
           randomUUID(),
+          isTestApp(),
         ],
       );
     }
@@ -119,6 +127,7 @@ async function editPictures(
   expected: string,
   work: (client: import("@/shared/database/mysql").PoolClient) => Promise<void>,
 ) {
+  await getDraft(id);
   const client = await getMysqlPool().connect();
   try {
     await client.query("BEGIN");
@@ -234,6 +243,7 @@ export async function removeDraftPicture(
 }
 
 export async function draftImage(id: string, imageId?: string) {
+  await getDraft(id);
   return (
     await getMysqlPool().query<{
       image_bytes: Buffer | null;
@@ -268,7 +278,7 @@ export async function listDraftSummaries(input: {
       (SELECT count(*) FROM draft_product_images i WHERE i.draft_id=d.id) AS pictures,
       (SELECT count(*) FROM draft_product_images i WHERE i.draft_id=d.id AND i.state='attached') AS attached
     FROM product_drafts d LEFT JOIN admin_product_creations r ON r.request_id=d.id
-    WHERE d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached')
+    WHERE d.is_test=${isTestApp() ? 1 : 0} AND (d.product_id IS NULL OR EXISTS(SELECT 1 FROM draft_product_images i WHERE i.draft_id=d.id AND i.state <> 'attached'))
   ), filtered AS (SELECT * FROM summaries WHERE position(lower($1) in lower(name)) > 0 AND ($2='all' OR state=$2))`;
   try {
     await client.query("START TRANSACTION WITH CONSISTENT SNAPSHOT");

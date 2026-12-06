@@ -1,5 +1,7 @@
 "use client";
 
+import { baseTestName } from "@/shared/utils/app-environment";
+
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -41,7 +43,7 @@ export function useLocalCatalogue(
   const detailsRevision = useRef(initial?.revision ?? null);
   const form = useForm<CatalogueInput>({
     resolver: zodResolver(catalogueInputSchema),
-    defaultValues: initial ?? {
+    defaultValues: initial ? { ...initial, name: initial.is_test ? baseTestName(initial.name) : initial.name } : {
       name: "",
       description: "",
       currency: "INR",
@@ -66,7 +68,7 @@ export function useLocalCatalogue(
       setProduct(result.data);
       if (!form.formState.isDirty) {
         detailsRevision.current = result.data.revision;
-        form.reset(result.data);
+        form.reset({ ...result.data, name: result.data.is_test ? baseTestName(result.data.name) : result.data.name });
       }
       setMessage(
         result.data.automation_error
@@ -102,7 +104,7 @@ export function useLocalCatalogue(
         );
         if (result.ok) {
           detailsRevision.current = result.data.revision;
-          form.reset(result.data);
+          form.reset({ ...result.data, name: result.data.is_test ? baseTestName(result.data.name) : result.data.name });
         }
         return result;
       });
@@ -119,7 +121,7 @@ export function useLocalCatalogue(
     if (result.ok) {
       setProduct(result.data);
       detailsRevision.current = result.data.revision;
-      form.reset(result.data);
+      form.reset({ ...result.data, name: result.data.is_test ? baseTestName(result.data.name) : result.data.name });
       categories.reset({ ids: result.data.categoryIds });
       setMessage("Current local catalogue values loaded.");
     } else setMessage(result.error);

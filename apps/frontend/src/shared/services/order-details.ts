@@ -1,5 +1,7 @@
 import "server-only";
 
+import { appEnvironment } from "@/shared/config/app-environment";
+
 import { createHash, randomUUID } from "node:crypto";
 import { getMysqlPool } from "@/shared/database/mysql";
 import {
@@ -70,7 +72,7 @@ export async function orderDetails(
       [storeId, id],
     )
   ).rows[0];
-  if (!snapshot)
+  if (!snapshot || (snapshot.app_environment !== appEnvironment() && snapshot.app_environment !== "mixed"))
     throw new AdminError(
       "Order not found in this store's imported catalogue orders.",
     );
@@ -132,6 +134,7 @@ export async function orderDetails(
   );
   return {
     id,
+    environment: snapshot.app_environment,
     displayId: numberOrNull(snapshot.display_id),
     status: snapshot.provider_status,
     paymentStatus: snapshot.payment_status,
@@ -188,7 +191,7 @@ export async function updateRefundProgress(input: RefundUpdate, actor: string) {
   await withCatalogueStoreLock(async (client, storeId) => {
     const known = (
       await client.query(
-        "SELECT 1 FROM order_snapshots WHERE store_id=$1 AND order_id=$2",
+        `SELECT 1 FROM order_snapshots WHERE store_id=$1 AND order_id=$2 AND app_environment='${appEnvironment()}'`,
         [storeId, values.orderId],
       )
     ).rowCount;
@@ -217,7 +220,8 @@ export async function updateRefundProgress(input: RefundUpdate, actor: string) {
     const order = await catalogueSyncDependencies.orders().one(values.orderId);
     await client.query("BEGIN");
     try {
-      await observeOrder(client, storeId, order);
+      const environment = await observeOrder(client, storeId, order);
+      if (environment !== appEnvironment()) throw new AdminError("Mixed or cross-environment refunds are held for review.");
       const current = (
         await client.query(
           "SELECT * FROM order_refund_cases WHERE store_id=$1 AND order_id=$2 FOR UPDATE",

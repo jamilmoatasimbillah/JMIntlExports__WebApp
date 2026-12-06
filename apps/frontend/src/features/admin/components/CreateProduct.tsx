@@ -1,5 +1,7 @@
 "use client";
 
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import Link from "next/link";
 
 import { Button } from "@/shared/ui/atoms/Button";
@@ -48,7 +50,7 @@ export function CreateProduct({
                   >
                     Product name
                   </label>
-                  <Input
+                  <EnvironmentInput
                     id="new-product-name"
                     placeholder="e.g. Premium seedless raisins, 200g"
                     aria-invalid={!!errors.name}

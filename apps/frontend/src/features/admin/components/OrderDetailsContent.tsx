@@ -44,6 +44,12 @@ export function OrderDetailsContent({
 
   return (
     <>
+      {details.environment !== "production" && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          {details.environment === "test" ? "[TEST] Order from test products. Payment status is reported separately by Hostinger." : "[MIXED] Test and production items or unknown items require review. Stock decisions and refund edits are blocked."}
+        </p>
+      )}
+
       <header className="border-b border-stone-200 pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">

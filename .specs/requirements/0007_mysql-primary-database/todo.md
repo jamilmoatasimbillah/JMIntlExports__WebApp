@@ -19,3 +19,11 @@ Production deployment and remote cutover remain separate release work.
 - [x] Correct and verify cloud-connected container promise/session lifecycle warnings.
 
 - [x] Perform explicitly authorized Kismis 100g recovery and complete [TEST] product creation; verify provider and browser readback. Inactive Kismis 200g was not retried.
+
+## APP_ENV development
+
+- [x] Implement runtime mode, durable classification and automatic protected prefixes.
+- [x] Enforce catalogue/provider/draft/checkout/image/order boundaries and receipt scope.
+- [x] Add test banner, immutable prefix controls and order classification labels.
+- [x] Verify MySQL/MariaDB migrations, isolation/tampering/mixed orders and baseline behavior.
+- [x] Complete lint/types/build/whitespace, documentation and source package.

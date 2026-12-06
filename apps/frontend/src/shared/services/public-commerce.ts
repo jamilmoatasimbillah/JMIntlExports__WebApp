@@ -1,5 +1,7 @@
 import "server-only";
 
+import { appEnvironment, isTestApp } from "@/shared/config/app-environment";
+
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -107,7 +109,7 @@ export async function checkoutResponse(request: Request) {
     return reply({ error: "Choose a valid option and whole quantity." }, 400);
   }
 
-  const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+  const hash = createHash("sha256").update(JSON.stringify({ environment: appEnvironment(), input })).digest("hex");
   let claimed = false;
   let creating = false;
   try {
@@ -115,8 +117,8 @@ export async function checkoutResponse(request: Request) {
       return reply({ error: "Please wait a minute before trying again." }, 429);
     const pool = commerceDependencies.pool();
     const claim = await pool.query(
-      "INSERT INTO checkout_requests(request_id,input_hash,state) VALUES($1,$2,'pending') ON DUPLICATE KEY UPDATE request_id=request_id",
-      [requestId, hash],
+      "INSERT INTO checkout_requests(request_id,input_hash,state,is_test) VALUES($1,$2,'pending',$3) ON DUPLICATE KEY UPDATE request_id=request_id",
+      [requestId, hash, isTestApp()],
     );
     claimed = !!claim.rowCount;
     if (!claimed) {

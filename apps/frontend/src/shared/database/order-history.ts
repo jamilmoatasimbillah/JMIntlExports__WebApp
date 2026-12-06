@@ -1,5 +1,7 @@
 import "server-only";
 
+import { classifyOrder, type OrderEnvironment } from "@/shared/utils/app-environment";
+
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "@/shared/database/mysql";
 import type { ProviderOrder } from "@/shared/api/commerce-orders.api";
@@ -49,10 +51,11 @@ export async function ensureRefundFollowup(
 ) {
   const snapshot = (
     await db.query<{
+      app_environment: string;
       paid_total: string | null;
       refunded_total: string | null;
     }>(
-      "SELECT paid_total,refunded_total FROM order_snapshots WHERE store_id=$1 AND order_id=$2",
+      "SELECT app_environment,paid_total,refunded_total FROM order_snapshots WHERE store_id=$1 AND order_id=$2",
       [storeId, orderId],
     )
   ).rows[0];
@@ -61,6 +64,7 @@ export async function ensureRefundFollowup(
     "INSERT INTO order_refund_cases(store_id,order_id,revision) VALUES($1,$2,$3) ON DUPLICATE KEY UPDATE revision=revision",
     [storeId, orderId, randomUUID()],
   );
+  if (snapshot.app_environment === "mixed") return;
   if (snapshot.paid_total === null || snapshot.refunded_total === null) return;
   const remaining =
     Number(snapshot.paid_total) - Number(snapshot.refunded_total);
@@ -104,7 +108,13 @@ export async function observeOrder(
   db: Db,
   storeId: string,
   order: ProviderOrder,
+  classified?: OrderEnvironment,
 ) {
+  if (!classified) {
+    const mappings = (await db.query<{checkout_reference_id: string; is_test: boolean}>("SELECT checkout_reference_id,is_test FROM catalogue_variants WHERE store_id=$1 AND checkout_reference_id IS NOT NULL", [storeId])).rows;
+    classified = classifyOrder(order.items, new Map(mappings.map((row) => [row.checkout_reference_id, row.is_test])));
+  }
+  if (/test/i.test(order.payment_status) && classified === "production") classified = "mixed";
   const items = order.items
     .map((item) => ({
       id: item.id,
@@ -134,13 +144,14 @@ export async function observeOrder(
       [storeId, order.id],
     )
   ).rows[0];
+  const environment = old && old.app_environment !== classified ? "mixed" : classified;
   const revision = randomUUID();
   await db.query(
-    `INSERT INTO order_snapshots(store_id,order_id,revision,fingerprint,display_id,provider_status,payment_status,fulfillment_status,currency,order_total,paid_total,refunded_total,provider_created_at,observed_at,items)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),$14)
+    `INSERT INTO order_snapshots(store_id,order_id,revision,fingerprint,display_id,provider_status,payment_status,fulfillment_status,currency,order_total,paid_total,refunded_total,provider_created_at,observed_at,items,app_environment)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),$14,$15)
     ON DUPLICATE KEY UPDATE revision=CASE WHEN NOT (order_snapshots.fingerprint <=> $4) THEN $3 ELSE order_snapshots.revision END,
     fingerprint=$4,display_id=COALESCE($5,order_snapshots.display_id),provider_status=$6,payment_status=$7,fulfillment_status=$8,
-    currency=$9,order_total=$10,paid_total=$11,refunded_total=$12,provider_created_at=COALESCE($13,order_snapshots.provider_created_at),observed_at=now(),items=$14`,
+    currency=$9,order_total=$10,paid_total=$11,refunded_total=$12,provider_created_at=COALESCE($13,order_snapshots.provider_created_at),observed_at=now(),items=$14,app_environment=$15`,
     [
       storeId,
       order.id,
@@ -156,6 +167,7 @@ export async function observeOrder(
       values.refunded,
       order.created_at ? new Date(order.created_at) : null,
       JSON.stringify(items),
+      environment,
     ],
   );
   if (!old)
@@ -279,4 +291,5 @@ export async function observeOrder(
         });
   }
   await ensureRefundFollowup(db, storeId, order.id);
+  return environment;
 }

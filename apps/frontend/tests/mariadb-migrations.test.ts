@@ -48,7 +48,7 @@ test("isolated MariaDB initial recovery verifies schema/data before completing a
     await pool.query("ALTER TABLE admin_accounts DROP COLUMN unexpected");
     await recoverInitialMigration(pool, directory);
     assert.equal((await pool.query("SELECT state FROM app_migrations")).rows[0].state, "applied");
-    assert.equal((await runMigrations(pool, directory)).length, 11);
+    assert.equal((await runMigrations(pool, directory)).length, (await readMigrations(directory)).length - 1);
     assert.deepEqual(await runMigrations(pool, directory), []);
     await assert.rejects(recoverInitialMigration(pool, directory), /recovery refused/);
   } finally { await closeMysqlPool(); }

@@ -18,3 +18,11 @@
 
 - R12: Investigate cloud-connected container logs, correct MySQL promise/session lifecycle errors, preserve cleanup of connection-scoped locks, and emit only safe connection-error identifiers. Verify live read-only requests and regression tests without database/provider writes.
 - R13: For user-authorized product diagnostics, preserve uncertain receipts and surface only allowlisted provider network codes/HTTP status; verify an explicitly labeled draft test product through variants, image, category, inventory and synchronization without payments/orders.
+
+## Shared-store application environment
+
+- R14: Parse APP_ENV server-side at runtime. Only the exact string production selects production; missing, empty, typo/case variants and other values select test. Keep NODE_ENV independent. Display a test banner and non-editable markers in forms.
+- R15: Persist immutable product/variant/draft test classification. Automatically and idempotently enforce [TEST] name / TEST- SKU prefixes at server write and provider boundaries; changing app mode or removing a marker in a forged request cannot promote a record. Preserve unmarked legacy records as production; backfill recognized existing test markers.
+- R16: Scope catalogue, legacy drafts, availability/checkout, images, synchronization and admin writes to the selected environment. Verify linked/adopted external products belong to the same scope; never retag an unrelated production item from test mode.
+- R17: Classify imported mapped orders as test/production/mixed using durable product associations and provider evidence. Label test orders in the app, exclude cross-environment allocations/decisions/refund edits and hold mixed orders for review. Scope checkout and creation receipt replay. Do not claim app tagging changes Hostinger native payment state or disables charges.
+- R18: Add forward-only MySQL/MariaDB migration and enforce classification/prefix invariants. Validate missing/default/explicit production, tag tampering, environment switches, isolation, mixed orders and existing production behavior with isolated data and mocked provider writes. No automatic cloud migration or live-store mutation is needed for implementation testing.

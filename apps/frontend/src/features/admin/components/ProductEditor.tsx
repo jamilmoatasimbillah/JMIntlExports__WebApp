@@ -1,5 +1,7 @@
 "use client";
 
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import { useState } from "react";
 
 import Link from "next/link";
@@ -17,7 +19,7 @@ import { SavedImageGallery } from "@/features/admin/components/SavedImageGallery
 import type { AdminProduct, Category } from "@/shared/types/admin";
 import { safeImageUrl } from "@/shared/utils/storefront";
 import { ProductPictureForm } from "@/features/admin/components/ProductPictureForm";
-import { Input, inputClass } from "@/shared/ui/atoms/Input";
+import { inputClass } from "@/shared/ui/atoms/Input";
 import { Button } from "@/shared/ui/atoms/Button";
 import { useEditorLogic } from "@/features/admin/useLogic";
 
@@ -235,7 +237,7 @@ export function ProductEditor({
                       >
                         Product name
                       </label>
-                      <Input
+                      <EnvironmentInput
                         id="product-name"
                         aria-invalid={!!logic.form.formState.errors.name}
                         aria-describedby={

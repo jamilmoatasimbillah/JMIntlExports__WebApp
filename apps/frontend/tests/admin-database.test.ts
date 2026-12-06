@@ -138,7 +138,7 @@ test(
       assert.deepEqual((await listCategories())[0].product_ids, ["prod_test"]);
       await assert.rejects(
         assignCategories("prod_test", [randomUUID()]),
-        /could not be saved/,
+        /Category not found/,
       );
       assert.deepEqual(
         (await listCategories())[0].product_ids,

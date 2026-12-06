@@ -52,6 +52,14 @@ export async function transferPostgres(source, target, expectedDatabase) {
   if (!lock.locked) throw new Error('Database migration is busy.');
   try {
     await source.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    // Preserve legacy source bytes. Noncanonical test markers require an
+    // explicit mapping review instead of silently importing them as production.
+    for (const table of ['catalogue_products', 'product_drafts', 'product_categories']) {
+      const marked = await source.query(`SELECT 1 FROM "${table}" WHERE lower(left(trim(name),6))='[test]' AND name NOT LIKE '[TEST] %' LIMIT 1`);
+      if (marked.rowCount) throw new Error('Review noncanonical legacy test markers before transfer.');
+    }
+    const mismatched = await source.query(`SELECT 1 FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE (upper(left(v.sku,5))='TEST-') <> (p.name LIKE '[TEST] %') LIMIT 1`);
+    if (mismatched.rowCount) throw new Error('Review legacy test product/SKU ownership before transfer.');
     await target.beginTransaction();
     for (const table of transferTables) {
       const [[count]] = await target.query(`SELECT count(*) AS count FROM ${quote(table)}`);
@@ -61,8 +69,15 @@ export async function transferPostgres(source, target, expectedDatabase) {
     for (const table of transferTables) {
       // AUTO_INCREMENT columns are included to preserve immutable posting/event sequence.
       const [allColumns] = await target.query("SELECT column_name AS name,data_type AS type FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND extra NOT LIKE '%VIRTUAL GENERATED%' AND extra NOT LIKE '%STORED GENERATED%' ORDER BY ordinal_position", [table]);
-      const pgColumns = allColumns.map((column) => column.type === 'datetime' ? `to_char("${column.name}" AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US') AS "${column.name}"` : `"${column.name}"`).join(',');
-      const rows = (await source.query(`SELECT ${pgColumns} FROM "${table}"`)).rows;
+      const testOwner = table === 'catalogue_variants'
+        ? `(SELECT p.name LIKE '[TEST] %' FROM catalogue_products p WHERE p.id=source_row.product_id)`
+        : ['catalogue_products', 'product_drafts', 'product_categories'].includes(table) ? `source_row.name LIKE '[TEST] %'` : 'false';
+      const pgColumns = allColumns.map((column) => {
+        if (column.name === 'is_test') return `${testOwner} AS is_test`;
+        if (column.name === 'app_environment') return `CASE WHEN EXISTS(SELECT 1 FROM catalogue_order_lines l JOIN catalogue_variants v ON v.id=l.variant_id JOIN catalogue_products p ON p.id=v.product_id WHERE l.store_id=source_row.store_id AND l.order_id=source_row.order_id AND p.name LIKE '[TEST] %') THEN 'mixed' ELSE 'production' END AS app_environment`;
+        return column.type === 'datetime' ? `to_char("${column.name}" AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US') AS "${column.name}"` : `"${column.name}"`;
+      }).join(',');
+      const rows = (await source.query(`SELECT ${pgColumns} FROM "${table}" AS source_row`)).rows;
       const names = allColumns.map((column) => quote(column.name)).join(',');
       for (const row of rows) {
         const values = allColumns.map((column) => column.type === 'json' && row[column.name] !== null ? JSON.stringify(row[column.name]) : row[column.name]);

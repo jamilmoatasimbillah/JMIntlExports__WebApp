@@ -1,6 +1,10 @@
 import type { ReviewOrder } from "@/shared/types/order-confirmation";
 
 export function orderDecisionReasons(order: ReviewOrder) {
+  if (order.environment === "mixed") {
+    const reason = "Mixed test and production items are held for review.";
+    return { confirm: reason, reject: reason };
+  }
   if (order.decision !== "pending")
     return {
       confirm: "A decision is already recorded.",

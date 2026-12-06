@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 
+import { AppEnvironmentProvider } from "@/shared/context/AppEnvironmentContext";
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
 import { OrderTimeline } from "@/features/admin/components/OrderTimeline";
 import { OrderDetailsContent } from "@/features/admin/components/OrderDetailsContent";
 import { orderDetailsFixture } from "./fixtures/order-details";
@@ -170,6 +172,7 @@ test("confirmed physical creation is shown separately from unfinished stock setu
 
 test("order decision controls enable settled orders and explain unpaid or combined-stock holds", () => {
   const order: ReviewOrder = {
+    environment: "production",
     id: "order_example",
     revision: "a".repeat(64),
     importedAt: "2026-11-29T12:00:00.000Z",
@@ -370,4 +373,29 @@ test("order layout hides idle refunds and prioritizes active work without an inl
   assert.match(cached, /Cached details/);
   assert.match(cached, /Provider offline/);
   assert.doesNotMatch(cached, /Update refund progress|fixture@example.test/);
+});
+
+
+test("runtime test banner and fixed prefixes are visible only in test mode", () => {
+  const testing = render(
+    <AppEnvironmentProvider environment="test">
+      <label>Product name<EnvironmentInput defaultValue="Nuts" /></label>
+      <label>SKU<EnvironmentInput kind="sku" defaultValue="NUTS" /></label>
+    </AppEnvironmentProvider>,
+  );
+  assert.match(testing, /TEST APP/);
+  assert.match(testing, /Checkout can still charge real money/);
+  assert.match(testing, /Permanent test prefix/);
+  assert.match(testing, /\[TEST\]/);
+  assert.match(testing, /TEST-/);
+  assert.match(testing, /value="Nuts"/);
+  const production = render(<AppEnvironmentProvider environment="production"><EnvironmentInput defaultValue="Nuts" /></AppEnvironmentProvider>);
+  assert.doesNotMatch(production, /TEST APP|Permanent test prefix/);
+});
+
+test("mixed order details show a review hold and cannot offer refund edits", () => {
+  const markup = render(<OrderDetailsContent details={{ ...orderDetailsFixture, environment: "mixed" }} busy={false} refresh={() => {}} openRefund={() => {}} page={() => {}} />);
+  assert.match(markup, /\[MIXED\]/);
+  assert.match(markup, /refund edits are blocked/);
+  assert.doesNotMatch(markup, /Start refund follow-up/);
 });

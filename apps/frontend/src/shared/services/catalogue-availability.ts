@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isTestApp } from "@/shared/config/app-environment";
+
 import { z } from "zod";
 import { StorefrontApi } from "@/shared/api/storefront.api";
 import { getMysqlPool } from "@/shared/database/mysql";
@@ -25,7 +27,7 @@ export async function catalogueAvailability(
       await client.query<
         CatalogueVariant & { status: string; currency: string }
       >(
-        "SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1",
+        `SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
         [input.variantId],
       )
     ).rows[0];
@@ -113,7 +115,7 @@ export async function catalogueAvailability(
       await client.query<
         CatalogueVariant & { status: string; currency: string }
       >(
-        "SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1",
+        `SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
         [input.variantId],
       )
     ).rows[0];
@@ -203,7 +205,7 @@ export async function checkoutLocalVariant(input: {
   const storeId = configuredStore();
   const row = (
     await getMysqlPool().query<CatalogueVariant & { status: string }>(
-      "SELECT v.*,p.status FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1",
+      `SELECT v.*,p.status FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
       [z.uuid().parse(input.variantId)],
     )
   ).rows[0];

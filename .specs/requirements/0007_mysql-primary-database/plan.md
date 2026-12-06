@@ -25,3 +25,11 @@ Read bounded logs, distinguish successful startup from later promise/idle errors
 ## Product creation correction and live verification
 
 User-authorized controlled writes confirmed provider HTTP 400 for explicit empty descriptions and success when omitted. Normalize blank optional descriptions out of create/update payloads, preserve nonempty replacement and remote text on empty updates, expose only safe network/HTTP diagnostics, and retain creation receipts throughout recovery. Recover only Kismis100g under the explicit approval; create and verify a labeled draft test fixture through all supported product flows. Retain inactive Kismis200 and remote category automation as deferred.
+
+## Environment implementation
+
+1. Add pure naming/scope/order-classification utilities and one server-only runtime resolver. Add persistent is_test on products/variants/drafts/categories/checkout receipts and app_environment on snapshots. Creation/image receipt scope inherits immutable product or draft ownership. Backfill only recognized [TEST] products; preserve other legacy rows as production. Use immutable classification triggers, protected prefixes and matching parent/variant FK.
+2. Enforce environment at database entry points, synchronization/mapping and provider mutation boundaries. Scope list/detail/image/checkout/legacy paths; reject forged cross-environment IDs and replay.
+3. Classify provider orders from full mapped line identities, retain test/mixed labels, and block mixed/cross-scope inventory and decisions. Keep provider payment semantics unchanged.
+4. Add runtime context/banner and fixed prefix controls; keep business names editable and mark test order rows. Read installed Next.js runtime guides before root-layout changes.
+5. Add MySQL/MariaDB isolated tests, environment contract tests, UI checks and baseline regressions. Existing regression fixtures explicitly select production; new tests cover the safe default. Update configuration and runbook, run lint/types/build/whitespace, package source. Obtain explicit approval before any cloud schema application if necessary; initial verification is isolated.

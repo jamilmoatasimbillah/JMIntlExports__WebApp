@@ -1,5 +1,7 @@
 "use client";
 
+import { baseTestName } from "@/shared/utils/app-environment";
+
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -28,7 +30,7 @@ export function useDraftLogic(initial: ProductDraft) {
   const form = useForm({
     resolver: zodResolver(createProductSchema),
     defaultValues: {
-      name: initial.name,
+      name: initial.is_test ? baseTestName(initial.name) : initial.name,
       description: initial.description,
       price: initial.price,
       requestId: initial.id,

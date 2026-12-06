@@ -1,5 +1,8 @@
 import "server-only";
 
+import { environmentSku } from "@/shared/utils/app-environment";
+import { assertEnvironment } from "@/shared/config/app-environment";
+
 import type { Pool } from "@/shared/database/mysql";
 import { z } from "zod";
 
@@ -13,7 +16,7 @@ import {
 
 export async function publishDraft(
   pool: Pool,
-  api: Pick<AdminCatalogueApi, "create" | "uploadImage">,
+  api: Pick<AdminCatalogueApi, "create" | "uploadImage"> & Partial<Pick<AdminCatalogueApi, "product" | "updateVariant">>,
   id: string,
   expected: string,
   accountId: string,
@@ -33,6 +36,7 @@ export async function publishDraft(
         "This draft is being saved or published. Wait and reload before trying again.",
       );
     const found = await client.query<{
+      is_test: boolean;
       name: string;
       description: string;
       price: string;
@@ -42,6 +46,7 @@ export async function publishDraft(
     }>("SELECT * FROM product_drafts WHERE id=$1", [id]);
     const draft = found.rows[0];
     if (!draft) throw new AdminError("Draft not found.");
+    assertEnvironment(draft.is_test);
     let productId = draft.product_id;
 
     if (!productId) {
@@ -103,6 +108,15 @@ export async function publishDraft(
             "Publication could not be confirmed. Check Hostinger and the product list before publishing another copy.",
           );
         }
+      }
+    }
+
+    if (draft.is_test) {
+      if (!api.product || !api.updateVariant) throw new AdminError("The test product is created, but its SKU setup needs review.");
+      const remote = await api.product(productId);
+      for (const variant of remote.variants) {
+        const sku = environmentSku(variant.sku || variant.id, true);
+        if (variant.sku !== sku) await api.updateVariant(productId, { variant_id: variant.id, sku });
       }
     }
 

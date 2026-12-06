@@ -1,5 +1,7 @@
 "use client";
 
+import { EnvironmentInput } from "@/features/admin/components/EnvironmentInput";
+
 import { useState } from "react";
 
 import type {
@@ -110,7 +112,7 @@ export function LocalCatalogueEditor({
               <fieldset disabled={logic.pending} className="space-y-5">
                 <label className="block text-xs font-medium text-stone-600">
                   Product name
-                  <Input
+                  <EnvironmentInput
                     {...logic.form.register("name")}
                     aria-invalid={!!numericError.name}
                   />

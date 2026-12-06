@@ -78,6 +78,12 @@ test("checkout rejects stock/origin tampering, deduplicates and never retries un
   assert.equal((await checkoutResponse(request(id))).status, 200);
   assert.equal((await checkoutResponse(request(id))).status, 200);
   assert.equal(creations, 1);
+  const previousEnvironment = process.env.APP_ENV;
+  t.after(() => { if (previousEnvironment === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = previousEnvironment; });
+  process.env.APP_ENV = previousEnvironment === "production" ? "test" : "production";
+  assert.equal((await checkoutResponse(request(id))).status, 422, "a receipt cannot be replayed in the other environment");
+  assert.equal(creations, 1);
+  if (previousEnvironment === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = previousEnvironment;
   fail = true;
   const uncertain = randomUUID();
   assert.equal((await checkoutResponse(request(uncertain))).status, 503);

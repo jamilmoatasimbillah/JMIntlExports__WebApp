@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
+import { environmentName, environmentSku } from "@/shared/utils/app-environment";
+
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "@/shared/database/mysql";
 
@@ -48,11 +51,12 @@ export async function catalogueProduct(
   db: Db = getMysqlPool(),
 ): Promise<CatalogueProduct> {
   const found = await db.query<CatalogueProduct>(
-    `SELECT id,name,description,currency,status,revision,CAST(updated_at AS CHAR) AS automation_version,hostinger_store_id,automation_state,automation_error,category_sync_state,
+    `SELECT id,is_test,name,description,currency,status,revision,CAST(updated_at AS CHAR) AS automation_version,hostinger_store_id,automation_state,automation_error,category_sync_state,
      COALESCE(hostinger_catalog_id,'') AS "hostingerCatalogId" FROM catalogue_products WHERE id=$1`,
     [id],
   );
   if (!found.rows[0]) throw new AdminError("Catalogue product not found.");
+  assertEnvironment(found.rows[0].is_test);
   const variants = await db.query<CatalogueVariant>(
     `SELECT v.*,r.remote_product_id AS created_product_id,r.state AS creation_state,r.store_id AS creation_store_id
      FROM catalogue_variants v LEFT JOIN catalogue_provisioning r ON r.variant_id=v.id
@@ -84,6 +88,7 @@ export async function saveCatalogueProduct(
   input: unknown,
 ) {
   const values = catalogueInputSchema.parse(input);
+  values.name = environmentName(values.name, isTestApp());
   // Reject unknown currencies before storing prices or creating any provider SKU.
   toMinorUnits("1", values.currency);
   await catalogueTransaction(async (client) => {
@@ -91,8 +96,8 @@ export async function saveCatalogueProduct(
       if (values.status !== "draft")
         throw new AdminError("Create a private catalogue draft first.");
       await client.query(
-        "INSERT INTO catalogue_products(id,name,description,currency,status,revision) VALUES($1,$2,$3,$4,'draft',$5) ON DUPLICATE KEY UPDATE id=id",
-        [id, values.name, values.description, values.currency, randomUUID()],
+        "INSERT INTO catalogue_products(id,name,description,currency,status,revision,is_test) VALUES($1,$2,$3,$4,'draft',$5,$6) ON DUPLICATE KEY UPDATE id=id",
+        [id, values.name, values.description, values.currency, randomUUID(), isTestApp()],
       );
       return;
     }
@@ -102,6 +107,7 @@ export async function saveCatalogueProduct(
         [id],
       )
     ).rows[0];
+    if (current) assertEnvironment(current.is_test);
     if (!current || current.revision !== expected)
       throw new AdminError("Product changed. Reload before saving.");
     if (
@@ -152,14 +158,16 @@ export async function saveCatalogueSku(
   input: unknown,
 ) {
   const values = skuInputSchema.parse(input);
+  values.sku = environmentSku(values.sku, isTestApp());
   await catalogueTransaction(async (client) => {
     const product = (
       await client.query(
-        "SELECT currency FROM catalogue_products WHERE id=$1 FOR UPDATE",
+        "SELECT currency,is_test FROM catalogue_products WHERE id=$1 FOR UPDATE",
         [productId],
       )
     ).rows[0];
     if (!product) throw new AdminError("Product not found.");
+    assertEnvironment(product.is_test);
     const price = toMinorUnits(values.price, product.currency);
     if (price <= 0) throw new AdminError("SKU price must be positive.");
     if (!expected) {
@@ -173,7 +181,7 @@ export async function saveCatalogueSku(
         throw new AdminError("Variant belongs to another product.");
       if (existing) return;
       await client.query(
-        "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision,is_test) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           id,
           productId,
@@ -182,6 +190,7 @@ export async function saveCatalogueSku(
           price,
           values.active,
           randomUUID(),
+          isTestApp(),
         ],
       );
     } else {
@@ -217,6 +226,7 @@ export async function postInventoryMovement(
   reference: string,
   actor: string | null,
 ) {
+  assertEnvironment(variant.is_test);
   const previous = (
     await client.query(
       "SELECT variant_id,delta,reason,actor_id FROM inventory_movements WHERE reference=$1",
@@ -266,6 +276,7 @@ export async function adjustCatalogueStock(
       )
     ).rows[0];
     if (!owner) throw new AdminError("SKU not found.");
+    await catalogueProduct(owner.product_id, client);
     await client.query(
       "SELECT 1 FROM catalogue_products WHERE id=$1 FOR UPDATE",
       [owner.product_id],
@@ -310,6 +321,9 @@ export async function adjustCatalogueStock(
 export async function catalogueMovements(
   id: string,
 ): Promise<InventoryMovement[]> {
+  const owner = (await getMysqlPool().query<{ product_id: string }>("SELECT product_id FROM catalogue_variants WHERE id=$1", [id])).rows[0];
+  if (!owner) throw new AdminError("SKU not found.");
+  await catalogueProduct(owner.product_id);
   return (
     await getMysqlPool().query<InventoryMovement>(
       "SELECT id,delta,balance_after,reason,reference,created_at FROM inventory_movements WHERE variant_id=$1 ORDER BY posting_sequence DESC LIMIT 50",
@@ -326,6 +340,7 @@ export async function assignCatalogueCategories(
   categoryIds: string[],
 ) {
   await catalogueTransaction(async (client) => {
+    await catalogueProduct(id, client);
     if (
       !(
         await client.query(
@@ -339,11 +354,15 @@ export async function assignCatalogueCategories(
       "DELETE FROM catalogue_product_categories WHERE product_id=$1",
       [id],
     );
-    for (const category of new Set(categoryIds))
+    for (const category of new Set(categoryIds)) {
+      const row = (await client.query<{is_test: boolean}>("SELECT is_test FROM product_categories WHERE id=$1", [category])).rows[0];
+      if (!row) throw new AdminError("Category not found.");
+      assertEnvironment(row.is_test);
       await client.query(
         "INSERT INTO catalogue_product_categories(product_id,category_id) VALUES($1,$2)",
         [id, category],
       );
+    }
   });
   return catalogueProduct(id);
 }
@@ -354,6 +373,7 @@ export async function saveCatalogueImage(
   type: string,
 ) {
   await catalogueTransaction(async (client) => {
+    await catalogueProduct(id, client);
     if (
       !(
         await client.query(
@@ -389,6 +409,7 @@ export async function manageCatalogueImage(
   operation: "main" | "remove",
 ) {
   await catalogueTransaction(async (client) => {
+    await catalogueProduct(id, client);
     await client.query(
       "SELECT 1 FROM catalogue_products WHERE id=$1 FOR UPDATE",
       [id],
@@ -431,7 +452,7 @@ export async function listCatalogueProducts(
   status: string,
 ) {
   const pool = getMysqlPool();
-  const where = `($1='' OR position(lower($1) in lower(p.name))>0 OR EXISTS(SELECT 1 FROM catalogue_variants v WHERE v.product_id=p.id AND position(lower($1) in lower(v.sku))>0)) AND ($2='' OR p.status=$2)`;
+  const where = `p.is_test=${isTestApp() ? 1 : 0} AND ($1='' OR position(lower($1) in lower(p.name))>0 OR EXISTS(SELECT 1 FROM catalogue_variants v WHERE v.product_id=p.id AND position(lower($1) in lower(v.sku))>0)) AND ($2='' OR p.status=$2)`;
   const total = (
     await pool.query<{ count: number }>(
       `SELECT count(*) AS count FROM catalogue_products p WHERE ${where}`,
@@ -473,22 +494,25 @@ export async function createCatalogueWithSku(
 ) {
   const product = catalogueInputSchema.parse(productInput);
   const variant = skuInputSchema.parse(variantInput);
+  product.name = environmentName(product.name, isTestApp());
+  variant.sku = environmentSku(variant.sku, isTestApp());
   const productId = randomUUID();
   const price = toMinorUnits(variant.price, product.currency);
   if (price <= 0) throw new AdminError("SKU price must be positive.");
   await catalogueTransaction(async (client) => {
     await client.query(
-      "INSERT INTO catalogue_products(id,name,description,currency,status,revision) VALUES($1,$2,$3,$4,'draft',$5)",
+      "INSERT INTO catalogue_products(id,name,description,currency,status,revision,is_test) VALUES($1,$2,$3,$4,'draft',$5,$6)",
       [
         productId,
         product.name,
         product.description,
         product.currency,
         randomUUID(),
+        isTestApp(),
       ],
     );
     await client.query(
-      "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      "INSERT INTO catalogue_variants(id,product_id,sku,label,price_minor,active,revision,is_test) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
       [
         randomUUID(),
         productId,
@@ -497,6 +521,7 @@ export async function createCatalogueWithSku(
         price,
         variant.active,
         randomUUID(),
+        isTestApp(),
       ],
     );
   });

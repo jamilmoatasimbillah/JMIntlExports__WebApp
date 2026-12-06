@@ -48,6 +48,7 @@ export type OrderEvent = {
   details: Record<string, unknown>;
 };
 export type OrderDetails = {
+  environment: "test" | "production" | "mixed";
   id: string;
   displayId: number | null;
   status: string;

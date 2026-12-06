@@ -61,3 +61,22 @@ Production deployment and remote database cutover are outside scope.
 
 - Final provider readback confirms three draft physical products: test 100g/200g with stocks 5/3 and Kismis100g with stock zero, each with one image and correct INR prices. Browser confirms Kismis100g Synced and complete [TEST] product with two synced variants, category and image. Container logs remain free of earlier promise/idle errors.
 - Final lint/typecheck, 40 default tests (eight optional DB tests skipped), production build, source packaging and git diff --check passed. Source package v0.0.5 regenerated; hosted application code was not redeployed. User-owned package version edit remains uncommitted. No customer order/payment was placed. Inactive Kismis200 and automatic shared-store APP_ENV=test behavior remain separate work; the created fixture is explicitly labeled manually.
+
+## APP_ENV implementation started
+
+- User explicitly requests safe test default and APP_ENV=production opt-in, automatic prefixes and non-removable markers in the shared store.
+- Read root/frontend guides and current catalogue/draft/order/provider boundaries. Persistent classification is required: deriving markers solely from current deployment mode would allow accidental promotion and cross-store writes.
+- Implementation/testing will preserve cloud schema and live records until a separately authorized release step. Existing unmarked records retain production classification; canonical test markers are recognized by the migration.
+
+APP_ENV implementation: added runtime safe-default parser, durable schema ownership and prefix constraints, guarded local/provider/draft writes, scoped catalogue/checkout/images, permanent order classification and mixed-order holds. Root runtime provider/banner and non-editable name/SKU markers are implemented. Fresh isolated MariaDB migration plus existing catalogue/order workflow passes; cloud schema and shared store remain unchanged. Continuing with explicit test-mode/tampering and MySQL upgrade coverage.
+
+
+## APP_ENV implementation verified
+
+- Only exact APP_ENV=production selects production. Root layout reads it per request via Next connection(), independently of NODE_ENV, and passes only the mode to the banner/form context.
+- Migration 0013 classifies existing recognized test names/SKUs, retains production legacy data and freezes ownership with SQL-mode-independent triggers. Composite parent/variant FK and test prefix checks protect stored identity. Unmarked SKUs beneath marked legacy test products gain a unique bounded TEST- identifier and require sync review. Creation/image receipts inherit durable ownership; checkout receipts include the environment in their input hash and store is_test.
+- Server/provider boundaries enforce canonical [TEST] names and TEST- SKUs. Test-draft publication completes its remote SKU markers after retaining the known creation ID and replays without creating again. Local catalogue/draft/category/image/checkout paths and legacy remote writes reject other-environment ownership.
+- Orders use complete durable mappings, label test orders and retain mixed/unknown-item holds; they cannot clear review, allocate inventory, confirm/reject or edit refunds across scope. Provider-native test payments are not enabled or invented. Shared-store line items carry marked product names/SKUs; real payment methods can still charge.
+- Validation passed: 43 default tests (10 explicitly optional DB checks skipped), 14 UI render tests, five environment/upgrade tests each on disposable MySQL 8.4 and MariaDB 11.8, existing full catalogue workflow on both engines, and existing admin authentication/draft/publication/category/remote-write regression on MariaDB. Lint, types, production build and git diff --check pass. Built-app HTTP checks verify the test banner appears in runtime test mode and disappears with APP_ENV=production using the same build.
+- Legacy transfer supports the new target columns without querying absent PostgreSQL fields; canonical source test ownership is derived, and mismatched markers stop import for review. Script syntax checked; this follow-up did not run a new PostgreSQL transfer.
+- Refreshed v0.0.5 source package and confirmed it includes 0013/runtime/UI files. Temporary test servers and disposable databases removed. No cloud migrations, live product/order writes, payment setting changes or deployment performed. Apply reviewed migration 0013 and restart/redeploy together before activating this release; cloud remains unchanged.
