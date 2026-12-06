@@ -38,3 +38,7 @@ User-authorized controlled writes confirmed provider HTTP 400 for explicit empty
 ## Closure
 
 Completed at user request on 2026-12-06. Final issue, specification and requirement coverage are recorded in issue.md, spec.md and requirements.md. Production migration/deployment and the explicit deferrals remain separate; closure performs no database or provider action.
+
+## Pull request handoff
+
+Generate pull-request.md from the completed issue/specification and recorded validation. Include the final MySQL/MariaDB and APP_ENV scope, data-preservation behavior, rollout requirements and deferred work. Validate local links and whitespace; no application changes or remote PR publication are part of this documentation request.

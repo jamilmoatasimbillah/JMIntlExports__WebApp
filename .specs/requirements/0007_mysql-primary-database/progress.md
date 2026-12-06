@@ -88,3 +88,9 @@ APP_ENV implementation: added runtime safe-default parser, durable schema owners
 - Generated issue.md and finalized spec.md and requirements.md around the delivered MySQL/MariaDB and APP_ENV scope. Preserved the existing implementation and validation history.
 - Kept production migration 0013/deployment, earlier deferred production recovery, inactive Kismis 200g and provider category/payment limitations explicit. No database, product, order or hosting changes were made during closure.
 - Documentation-only validation: document links and git diff --check; application tests/build were not rerun because no application code changed.
+
+## Pull request description generated — 2026-12-06
+
+- Added pull-request.md with the final PR title, problem/result, delivered changes, recorded verification, rollout requirements and explicit deferred work.
+- Linked the issue/specification/requirements and distinguished prior authorized live product checks from isolated APP_ENV tests.
+- Checked local document links and whitespace. Application tests/build were not rerun for this documentation-only change. No remote PR, deployment or database action was performed.
