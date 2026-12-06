@@ -286,6 +286,11 @@ export async function linkCatalogueVariant(
   actor: string,
 ) {
   return withCatalogueStoreLock(async (client, storeId) => {
+    if ((await client.query(
+      "SELECT 1 FROM catalogue_anchors WHERE store_id=$1 AND hostinger_product_id=$2",
+      [storeId, remoteProductId],
+    )).rowCount)
+      throw new AdminError("A product anchor cannot be linked as a checkout SKU.");
     const api = catalogueSyncDependencies.catalogue();
     const remote = await api.product(remoteProductId);
     const item = remote.variants.length === 1 ? remote.variants[0] : undefined;

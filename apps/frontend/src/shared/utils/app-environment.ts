@@ -2,6 +2,7 @@ import { AdminError } from "@/shared/utils/admin-error";
 
 export type AppEnvironment = "test" | "production";
 export type OrderEnvironment = AppEnvironment | "mixed";
+export const maxSkuLength = 30;
 
 export function parseAppEnvironment(value: string | undefined): AppEnvironment {
   return value === "production" ? "production" : "test";
@@ -28,8 +29,8 @@ export function environmentName(value: string, test: boolean, limit = 200) {
 }
 export function environmentSku(value: string, test: boolean) {
   const sku = test ? `TEST-${baseTestSku(value)}` : value.trim();
-  if ((!test && hasTestSku(sku)) || !baseTestSku(sku) || [...sku].length > 100)
-    throw new AdminError("Enter an SKU within 100 characters including its test marker. TEST- is reserved for test records.");
+  if ((!test && hasTestSku(sku)) || !baseTestSku(sku) || [...sku].length > maxSkuLength)
+    throw new AdminError("Enter an SKU within 30 characters including its test marker. TEST- is reserved for test records.");
   return sku;
 }
 

@@ -389,8 +389,11 @@ test("runtime test banner and fixed prefixes are visible only in test mode", () 
   assert.match(testing, /\[TEST\]/);
   assert.match(testing, /TEST-/);
   assert.match(testing, /value="Nuts"/);
+  assert.match(testing, /maxLength="25"|maxlength="25"/);
   const production = render(<AppEnvironmentProvider environment="production"><EnvironmentInput defaultValue="Nuts" /></AppEnvironmentProvider>);
   assert.doesNotMatch(production, /TEST APP|Permanent test prefix/);
+  const productionSku = render(<AppEnvironmentProvider environment="production"><EnvironmentInput kind="sku" /></AppEnvironmentProvider>);
+  assert.match(productionSku, /maxLength="30"|maxlength="30"/);
 });
 
 test("mixed order details show a review hold and cannot offer refund edits", () => {

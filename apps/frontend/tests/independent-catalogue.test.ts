@@ -172,6 +172,12 @@ test(
       } else if (path.endsWith("/images")) {
         attachments++;
         attachmentPrimaries.push(body.is_thumbnail);
+        const product = [...remotes.values()].find((item) => path.includes(`/products/${item.id}/`))!;
+        product.media ??= [];
+        if (body.is_thumbnail) product.media.forEach((image) => { image.is_thumbnail = false; });
+        const url = `https://images.example.test/fixture_${attachments}.png`;
+        product.media.push({ url, type: "image", is_thumbnail: body.is_thumbnail });
+        if (body.is_thumbnail) product.thumbnail = url;
         if (loseAttachment) throw new Error("attachment response lost");
         data = {};
       } else if (path.endsWith("/orders"))
@@ -776,7 +782,7 @@ test(
       assert.equal(autoRemote.title, "Roasted Almonds - Family pack");
       assert.equal(autoRemote.variants[0].prices[0].amount, 34900);
       const imageBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-      // Queue four images locally; one bounded pass copies only three.
+      // Queue four images locally; the anchor copies three and the variant receives only the main image.
       for (let n = 0; n < 4; n++)
         automatic = await saveCatalogueImage(
           automatic.id,
@@ -785,11 +791,11 @@ test(
         );
       const beforeImages = attachments;
       automatic = await synchronizeCatalogueProduct(automatic.id);
-      assert.equal(attachments, beforeImages + 3);
-      assert.equal(automatic.automation_state, "pending");
-      assert.deepEqual(attachmentPrimaries.slice(-3), [true, false, false]);
-      automatic = await synchronizeCatalogueProduct(automatic.id);
       assert.equal(attachments, beforeImages + 4);
+      assert.equal(automatic.automation_state, "pending");
+      assert.equal(attachmentPrimaries.slice(-4).filter(Boolean).length, 2);
+      automatic = await synchronizeCatalogueProduct(automatic.id);
+      assert.equal(attachments, beforeImages + 5);
       assert.equal(
         automatic.automation_state,
         "partial",
@@ -798,7 +804,7 @@ test(
       automatic = await synchronizeCatalogueProduct(automatic.id);
       assert.equal(
         attachments,
-        beforeImages + 4,
+        beforeImages + 5,
         "confirmed images never upload twice",
       );
       automatic = await saveCatalogueImage(
@@ -814,12 +820,12 @@ test(
         "attachment uncertainty preserves local gallery",
       );
       assert.equal(automatic.automation_state, "review");
-      assert.equal(attachments, beforeImages + 5);
+      assert.equal(attachments, beforeImages + 6);
       loseAttachment = false;
       automatic = await synchronizeCatalogueProduct(automatic.id);
       assert.equal(
         attachments,
-        beforeImages + 5,
+        beforeImages + 6,
         "uncertain attachments do not retry blindly",
       );
       const removed = automatic.images[0].id;
@@ -831,11 +837,11 @@ test(
       assert.equal(
         (
           await pool.query(
-            "SELECT 1 FROM catalogue_image_copies WHERE image_id=$1",
+            "SELECT 1 FROM catalogue_remote_images WHERE image_id=$1",
             [removed],
           )
         ).rowCount,
-        1,
+        2,
       );
       assert.match(automatic.automation_error!, /review/);
       outage = true;
@@ -894,12 +900,12 @@ test(
         });
       const beforeBatch = creates;
       batch = await synchronizeCatalogueProduct(batch.id);
-      assert.equal(creates, beforeBatch + 3);
+      assert.equal(creates, beforeBatch + 4);
       assert.equal(batch.automation_state, "pending");
       batch = await synchronizeCatalogueProduct(batch.id);
       assert.equal(
         creates,
-        beforeBatch + 5,
+        beforeBatch + 6,
         "continuation reaches later variants instead of repeating the first batch",
       );
       assert.ok(batch.variants.every((v) => v.sync_state === "synced"));
@@ -917,10 +923,10 @@ test(
       };
       batch = await synchronizeCatalogueProduct(batch.id);
       assert.equal(batch.name, "Cashews newest");
-      assert.notEqual(
-        batch.variants[0].sync_state,
-        "synced",
-        "an older network response cannot certify a newer edit",
+      assert.equal(
+        batch.anchor_state,
+        "pending",
+        "an older anchor response cannot certify a newer edit",
       );
       assert.notEqual(batch.automation_state, "partial");
       delete process.env.HOSTINGER_API_TOKEN;

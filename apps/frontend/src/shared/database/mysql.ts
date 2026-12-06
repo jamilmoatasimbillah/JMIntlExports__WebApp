@@ -13,6 +13,17 @@ const configSchema = z.object({
 
 export type QueryResult<T> = { rows: T[]; rowCount: number };
 
+function connectionError(error: Error) {
+  if (!(error instanceof AggregateError)) return error;
+  // React's development serializer cannot reconstruct Node's AggregateError.
+  // Do not pass nested socket errors or connection details across that boundary.
+  const safe = new Error("The database connection is temporarily unavailable. Please try again.");
+  const code = (error as Error & { code?: unknown }).code;
+  if (typeof code === "string" && ["ETIMEDOUT", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN"].includes(code))
+    Object.assign(safe, { code });
+  return safe;
+}
+
 // Preserve reusable numbered bindings, including repeated/out-of-order parameters.
 // SQL is application-owned; values are always sent separately to the driver.
 export function bindParameters(sql: string, values: readonly unknown[]) {
@@ -100,7 +111,7 @@ export class Pool {
     // enumerable native connection/Query objects to React's dev debug serializer.
     return new Promise((resolve, reject) => {
       this.#pool.getConnection((error, connection) => {
-        if (error) { reject(error); return; }
+        if (error) { reject(connectionError(error)); return; }
         if (this.#initialized.has(connection)) {
           resolve(new PoolClient(connection));
           return;
@@ -108,7 +119,7 @@ export class Pool {
         connection.query({ sql: "SET time_zone = '+00:00'", timeout: 5_000 }, (setupError) => {
           if (setupError) {
             connection.destroy();
-            reject(setupError);
+            reject(connectionError(setupError));
             return;
           }
           this.#initialized.add(connection);

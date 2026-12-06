@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maxSkuLength } from "@/shared/utils/app-environment";
 
 export const catalogueInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -7,7 +8,7 @@ export const catalogueInputSchema = z.object({
   status: z.enum(["draft", "published", "archived"]),
 });
 export const skuInputSchema = z.object({
-  sku: z.string().trim().min(1).max(100),
+  sku: z.string().trim().min(1).max(maxSkuLength),
   label: z.string().trim().min(1).max(150),
   price: z.string().min(1),
   active: z.boolean(),
@@ -55,6 +56,9 @@ export type CatalogueProduct = CatalogueInput & {
   revision: string;
   hostinger_store_id: string | null;
   hostingerCatalogId: string;
+  anchor_product_id?: string | null;
+  anchor_store_id?: string | null;
+  anchor_state?: "pending" | "complete" | "uncertain" | null;
   automation_version: string;
   automation_state: "pending" | "partial" | "review";
   automation_error: string | null;

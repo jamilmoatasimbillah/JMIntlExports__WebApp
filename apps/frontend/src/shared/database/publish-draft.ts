@@ -1,6 +1,8 @@
 import "server-only";
 
-import { environmentSku } from "@/shared/utils/app-environment";
+import { createHash } from "node:crypto";
+
+import { environmentSku, maxSkuLength } from "@/shared/utils/app-environment";
 import { assertEnvironment } from "@/shared/config/app-environment";
 
 import type { Pool } from "@/shared/database/mysql";
@@ -115,7 +117,10 @@ export async function publishDraft(
       if (!api.product || !api.updateVariant) throw new AdminError("The test product is created, but its SKU setup needs review.");
       const remote = await api.product(productId);
       for (const variant of remote.variants) {
-        const sku = environmentSku(variant.sku || variant.id, true);
+        const fallback = variant.id.length <= maxSkuLength - 5
+          ? variant.id
+          : `DF-${createHash("sha256").update(variant.id).digest("base64url").slice(0, 22)}`;
+        const sku = environmentSku(variant.sku || fallback, true);
         if (variant.sku !== sku) await api.updateVariant(productId, { variant_id: variant.id, sku });
       }
     }

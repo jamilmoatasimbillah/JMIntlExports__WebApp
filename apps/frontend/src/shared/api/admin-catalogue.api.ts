@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isTestApp, assertEnvironment } from "@/shared/config/app-environment";
-import { environmentName, environmentSku, hasTestName, hasTestSku } from "@/shared/utils/app-environment";
+import { environmentName, environmentSku, hasTestName, hasTestSku, maxSkuLength } from "@/shared/utils/app-environment";
 
 import {
   AdminError,
@@ -41,7 +41,7 @@ const variantListSchema = z.object({
 const variantUpdateSchema = z.object({
   variant_id: identifierSchema,
   title: z.string().max(200).optional(),
-  sku: z.string().max(100).optional(),
+  sku: z.string().max(maxSkuLength).optional(),
   inventory_quantity: z.number().int().min(0).max(2147483647).optional(),
   manage_inventory: z.boolean().optional(),
   prices: z
