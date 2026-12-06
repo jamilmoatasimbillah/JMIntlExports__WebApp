@@ -1,9 +1,33 @@
-# ISSU-7: MySQL primary database
+# ISSU-7: MySQL primary database and protected application test mode
 
-Replace PostgreSQL with MySQL 8.4 for the existing application and Compose stack. Preserve admin identity, drafts, catalogue, stock ledger, automation receipts, orders and refund history. Keep commerce/provider behavior and unrelated services unchanged.
+Status: Completed at user request on 2026-12-06. Production release work remains separate.
 
-Use a new MySQL migration lineage; retain historical PostgreSQL SQL unchanged for legacy transfer and audit. Provide a guarded, explicit one-time data transfer into an empty MySQL application schema; never delete the source database. Validate with disposable databases before switching the local application. Production deployment and remote database changes are outside this implementation.
+## Outcome
 
-## Environment-based shared-store test data
+Use MySQL as the application's primary database while preserving admin identity, drafts, catalogue, stock ledger, automation receipts, orders and refund history. Support both local MySQL 8.4 and hosted MariaDB 11.8. Keep existing commerce workflows and unrelated infrastructure services intact.
 
-User requests APP_ENV (correcting APP_END): only APP_ENV=production means production; unset and all other values mean test. Automatically prefix test products and SKUs, prevent removal, permanently classify records and their orders, and prevent shared-store test/production cross-writes. Hostinger native test-payment status remains provider-controlled. Do not silently promote existing test records by switching environment.
+## Database scope
+
+Provide server-only pooled access, parameterized SQL, exact bigint handling, UTC timestamps and compatible JSON/binary/boolean values. Preserve transaction behavior, idempotency, connection-scoped lock cleanup and immutable audit records.
+
+Maintain a new checksum-verified MySQL migration lineage and retain historical PostgreSQL migrations unchanged. Diagnose interrupted MySQL/MariaDB DDL without blind retries. Provide strictly guarded recovery for the observed empty initial-migration failure and an explicit, source-preserving transfer into an empty MySQL target. Neither recovery nor production cutover runs automatically.
+
+## Shared-store test mode
+
+Only exact `APP_ENV=production` selects production. Unset, empty and all other values select test mode, independently of `NODE_ENV`. Resolve the mode on the server at runtime and show a test banner with fixed form prefixes.
+
+Persist immutable test ownership on catalogue products, variants, drafts and categories. Enforce canonical `[TEST] ` product names and `TEST-` SKUs on saves and provider writes, including crafted requests that omit markers. Creation and image receipts inherit their owner's scope; checkout receipts are environment-specific. Switching the deployment mode cannot promote a stored test product.
+
+Migration 0013 recognizes existing test markers and preserves unmarked legacy records as production. Existing unmarked SKUs beneath marked test products receive unique bounded test identifiers and require synchronization review. Environment filtering preserves records while limiting listings, edits, images, checkout and stock activity to the selected scope.
+
+Classify mapped orders from durable SKU ownership and available provider evidence. Label test orders and hold mixed or unknown-item orders for review. Prevent cross-environment inventory allocation, order decisions, refund edits and receipt replay. Marked product names/SKUs appear in shared-store order line items.
+
+## Provider corrections
+
+Omit blank optional descriptions from Hostinger product creation/update requests, preserve existing remote text when a blank update cannot clear it, and retain allowlisted failure identifiers without exposing credentials. Preserve uncertain creation receipts and known provider IDs throughout recovery.
+
+## Verification and release boundaries
+
+Verify fresh and upgraded MySQL/MariaDB schemas, default and explicit production modes, marker tampering, environment switches, mixed orders and existing commerce workflows using disposable databases and mocked provider mutations. Run lint, types, UI checks, production build and whitespace checks. Record actual results in [progress.md](progress.md).
+
+Cloud migration 0013, app deployment and previously deferred production recovery require separate release authorization. Do not delete existing products or import local test data into production. Native Hostinger payment configuration remains provider-controlled: app test labels do not disable real charges. Remote category automation and inactive Kismis 200g recovery remain deferred.

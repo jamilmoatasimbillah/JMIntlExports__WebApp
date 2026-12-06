@@ -33,3 +33,8 @@ User-authorized controlled writes confirmed provider HTTP 400 for explicit empty
 3. Classify provider orders from full mapped line identities, retain test/mixed labels, and block mixed/cross-scope inventory and decisions. Keep provider payment semantics unchanged.
 4. Add runtime context/banner and fixed prefix controls; keep business names editable and mark test order rows. Read installed Next.js runtime guides before root-layout changes.
 5. Add MySQL/MariaDB isolated tests, environment contract tests, UI checks and baseline regressions. Existing regression fixtures explicitly select production; new tests cover the safe default. Update configuration and runbook, run lint/types/build/whitespace, package source. Obtain explicit approval before any cloud schema application if necessary; initial verification is isolated.
+
+
+## Closure
+
+Completed at user request on 2026-12-06. Final issue, specification and requirement coverage are recorded in issue.md, spec.md and requirements.md. Production migration/deployment and the explicit deferrals remain separate; closure performs no database or provider action.

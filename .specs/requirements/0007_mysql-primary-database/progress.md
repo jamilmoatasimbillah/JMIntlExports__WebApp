@@ -80,3 +80,11 @@ APP_ENV implementation: added runtime safe-default parser, durable schema owners
 - Validation passed: 43 default tests (10 explicitly optional DB checks skipped), 14 UI render tests, five environment/upgrade tests each on disposable MySQL 8.4 and MariaDB 11.8, existing full catalogue workflow on both engines, and existing admin authentication/draft/publication/category/remote-write regression on MariaDB. Lint, types, production build and git diff --check pass. Built-app HTTP checks verify the test banner appears in runtime test mode and disappears with APP_ENV=production using the same build.
 - Legacy transfer supports the new target columns without querying absent PostgreSQL fields; canonical source test ownership is derived, and mismatched markers stop import for review. Script syntax checked; this follow-up did not run a new PostgreSQL transfer.
 - Refreshed v0.0.5 source package and confirmed it includes 0013/runtime/UI files. Temporary test servers and disposable databases removed. No cloud migrations, live product/order writes, payment setting changes or deployment performed. Apply reviewed migration 0013 and restart/redeploy together before activating this release; cloud remains unchanged.
+
+
+## User-requested closure — 2026-12-06
+
+- Marked ISSU-7 Completed in the infrastructure tracker at the user's request.
+- Generated issue.md and finalized spec.md and requirements.md around the delivered MySQL/MariaDB and APP_ENV scope. Preserved the existing implementation and validation history.
+- Kept production migration 0013/deployment, earlier deferred production recovery, inactive Kismis 200g and provider category/payment limitations explicit. No database, product, order or hosting changes were made during closure.
+- Documentation-only validation: document links and git diff --check; application tests/build were not rerun because no application code changed.

@@ -1,4 +1,6 @@
-# Requirements
+# ISSU-7 requirements
+
+Status: Completed at user request on 2026-12-06. Requirements below describe the delivered implementation; production execution remains separate.
 
 - R1: Compose uses persistent MySQL 8.4, a healthcheck and the application database/user. Replace PostgreSQL bootstrap/configuration and obsolete primary-database tooling; preserve RabbitMQ, proxy and inactive services.
 - R2: Server-only pooled MySQL access uses MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD. Preserve parameter binding, exact bigint handling, UTC timestamps, JSON/binary values and boolean contracts. Never log credentials.
@@ -26,3 +28,22 @@
 - R16: Scope catalogue, legacy drafts, availability/checkout, images, synchronization and admin writes to the selected environment. Verify linked/adopted external products belong to the same scope; never retag an unrelated production item from test mode.
 - R17: Classify imported mapped orders as test/production/mixed using durable product associations and provider evidence. Label test orders in the app, exclude cross-environment allocations/decisions/refund edits and hold mixed orders for review. Scope checkout and creation receipt replay. Do not claim app tagging changes Hostinger native payment state or disables charges.
 - R18: Add forward-only MySQL/MariaDB migration and enforce classification/prefix invariants. Validate missing/default/explicit production, tag tampering, environment switches, isolation, mixed orders and existing production behavior with isolated data and mocked provider writes. No automatic cloud migration or live-store mutation is needed for implementation testing.
+
+
+## Acceptance coverage at closure
+
+| Requirements | Delivered evidence |
+| --- | --- |
+| R1–R8 | MySQL infrastructure, schema/query port, migration checks and explicit transfer tooling delivered; earlier local cutover verified 57 rows across 24 tables. Original PostgreSQL history/source retained. |
+| R9–R11 | MariaDB dialect adaptation, read-only diagnosis and strict recovery tooling verified on isolated fixtures. Production recovery execution remained deferred at user request. |
+| R12–R13 | Connection lifecycle correction and safe provider diagnostics verified. Explicitly authorized Kismis 100g recovery and complete labeled draft product creation were completed without customer orders/payments. |
+| R14–R18 | Runtime APP_ENV contract, protected durable ownership, scoped writes and mixed-order holds implemented; five environment/upgrade tests passed on each database engine, 14 UI tests passed, and runtime banner behavior was checked using the same build. |
+
+Final default tests: 43 passed, 10 optional database checks skipped. Dedicated database suites were run separately as recorded in progress.md. Lint, types, production build and git diff --check passed. Legacy transfer changes for the new ownership columns received a syntax check; no new PostgreSQL transfer was run during the environment follow-up.
+
+## Deferred execution and provider limits
+
+- Cloud migration 0013 and deployment are release work outside this completed implementation; no automatic application was authorized or performed.
+- The earlier production initial-schema recovery was deferred by the user. Its current server state was not rechecked for closure.
+- Inactive Kismis 200g remains outside the approved retry scope.
+- Remote category creation/renaming and native test-payment settings are not supplied by the application's test labels. Real charges remain possible with real payment methods.
