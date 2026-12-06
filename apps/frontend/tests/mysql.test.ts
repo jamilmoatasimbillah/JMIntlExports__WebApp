@@ -41,3 +41,73 @@ test("isolated MySQL preserves Unicode limits, exact bigints, UTC/JSON/binary va
     assert.equal((await pool.query(sql, [request])).rowCount, 0);
   } finally { await closeMysqlPool(); }
 });
+
+test("database clients hide driver state from development serialization and clean locks before release", async () => {
+  const { PoolClient } = await import("@/shared/database/mysql");
+  let released = false;
+  let destroyed = false;
+  let failCleanup = false;
+  const statements: string[] = [];
+  const driver = {
+    config: { password: "must-not-be-serialized" },
+    query: (sql: string | { sql: string }, parameters: unknown, callback?: (error: Error | null, rows?: unknown, fields?: unknown[]) => void) => {
+      const statement = typeof sql === "string" ? sql : sql.sql;
+      statements.push(statement);
+      const done = typeof parameters === "function" ? parameters : callback!;
+      setImmediate(() => {
+        if (failCleanup && statement.includes("RELEASE_ALL_LOCKS")) done(new Error("cleanup failure"));
+        else done(null, [{ connected: 1 }], []);
+      });
+    },
+    release: () => { released = true; },
+    destroy: () => { destroyed = true; },
+  };
+  const client = new PoolClient(driver as unknown as import("mysql2").PoolConnection);
+  assert.deepEqual(Reflect.ownKeys(client), []);
+  assert.equal(JSON.stringify(client), "{}");
+  assert.equal((await client.query("SELECT 1 AS connected")).rows[0].connected, 1);
+  client.release();
+  assert.equal(released, false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(statements.at(-1), "SELECT RELEASE_ALL_LOCKS()");
+  assert.equal(released, true);
+  released = false;
+  failCleanup = true;
+  client.release();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(destroyed, true);
+  assert.equal(released, false);
+});
+
+test("pool awaits UTC initialization once per native connection and destroys a failed initialization", async (t) => {
+  const mysql = (await import("mysql2")).default;
+  const { Pool } = await import("@/shared/database/mysql");
+  const core = {};
+  let setupCalls = 0;
+  let destroyed = false;
+  let failSetup = false;
+  const driver = {
+    core,
+    query: (_sql: unknown, callback: (error: Error | null) => void) => {
+      setupCalls++;
+      setImmediate(() => callback(failSetup ? new Error("setup failed") : null));
+    },
+    release: () => undefined,
+    destroy: () => { destroyed = true; },
+  };
+  t.mock.method(mysql, "createPool", () => ({
+    on: () => undefined,
+    getConnection: (callback: (error: null, connection: unknown) => void) => callback(null, driver),
+    end: (callback: (error: null) => void) => callback(null),
+  }) as unknown as ReturnType<typeof mysql.createPool>);
+  const config = { MYSQL_HOST: "fixture", MYSQL_PORT: 3306, MYSQL_DATABASE: "fixture", MYSQL_USER: "fixture", MYSQL_PASSWORD: "fixture" };
+  const pool = new Pool(config);
+  assert.deepEqual(Reflect.ownKeys(pool), []);
+  await pool.connect();
+  await pool.connect();
+  assert.equal(setupCalls, 1);
+  const failing = new Pool(config);
+  failSetup = true;
+  await assert.rejects(failing.connect(), /setup failed/);
+  assert.equal(destroyed, true);
+});

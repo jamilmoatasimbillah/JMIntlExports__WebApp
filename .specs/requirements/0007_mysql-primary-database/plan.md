@@ -17,3 +17,7 @@ Preserved PostgreSQL server/data, a custom-format dump and prior private fronten
 ## MariaDB production correction
 
 Production reports MariaDB 11.8.9. Read-only probes confirm REGEXP_LIKE is absent, the selected collation exists, and 0001 created only three empty tables before failure. Add engine detection and narrowly scoped migration SQL adaptation, read-only diagnose CLI, sanitized failure details and an explicitly invoked strict initial-migration recovery. Reproduce the exact failure on disposable MariaDB, validate complete migrations and application regression suites, then recover the verified production schema without dropping tables or importing local data. Preserve the user's package version edit.
+
+## Container connection lifecycle correction
+
+Read bounded logs, distinguish successful startup from later promise/idle errors, and reproduce on read-only requests. Keep UTC session initialization on a confirmed promise connection and prevent use before initialization succeeds; destroy failed sessions. Preserve named-lock cleanup and report safe error codes. Validate targeted lifecycle tests, lint/types/build and container read-only requests; do not change cloud records or provider configuration.

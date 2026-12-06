@@ -90,3 +90,9 @@ Official references: [Hostinger API authentication](https://docs.hostinger.com/a
 See [MySQL transition](../migrations/mysql-transition.md) for source-preserving data transfer. The `pg` dependency is used only by that offline command, never by the application.
 
 MariaDB 11.8 is also supported through the MySQL-compatible connection. The migration runner detects the server engine; use `migration:diagnose` to distinguish connectivity from a failed schema migration. See [MariaDB recovery](../migrations/README.md#mariadb-and-initial-failure-recovery).
+
+## Short cloud idle connections in local development
+
+The application pool retires idle sessions after 10 seconds with maxIdle below the connection limit. This accommodates the observed Hostinger 20-second idle timeout. Connection failures log a safe error code without credentials. UTC initialization completes before the application receives a client; failure destroys that session.
+
+React development debugging must never traverse mysql2 native driver objects. The adapter uses callback-native driver operations wrapped in application promises and native private fields; only opaque clients and query rows are resolved. Retain this boundary when changing the pool. Read-only storefront/admin requests should not emit the driver's non-promise Query.then warning.

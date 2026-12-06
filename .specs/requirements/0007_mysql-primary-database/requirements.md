@@ -15,3 +15,5 @@
 - R9: Support the configured MariaDB 11.8 production server while retaining MySQL 8.4 behavior and original migration checksums. Adapt only known DDL syntax differences, normalize JSON read values, and verify both engines against isolated fixtures.
 - R10: Diagnose server version and migration state read-only. Failed-history guidance must distinguish interrupted DDL from checksum/legacy problems and expose only a sanitized error code and statement number for new failures.
 - R11: Recover only the observed empty MariaDB initial-migration failure after strict schema-prefix validation; preserve existing tables and records, reject any unexpected schema/data/history and never bypass failed-state checks generally.
+
+- R12: Investigate cloud-connected container logs, correct MySQL promise/session lifecycle errors, preserve cleanup of connection-scoped locks, and emit only safe connection-error identifiers. Verify live read-only requests and regression tests without database/provider writes.

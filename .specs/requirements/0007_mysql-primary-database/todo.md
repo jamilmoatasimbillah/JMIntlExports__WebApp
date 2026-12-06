@@ -15,3 +15,7 @@ Production deployment and remote cutover remain separate release work.
 - [x] Reproduce/validate MariaDB recovery and application behavior; retain MySQL coverage.
 - [ ] Deferred at user request: production initial-schema recovery and readiness verification. Production must remain unchanged until newly authorized.
 - [x] Run lint/types/tests/build/whitespace and refresh the source package.
+
+- [x] Correct and verify cloud-connected container promise/session lifecycle warnings.
+
+- [ ] Await user decision on controlled Kismis creation recovery; current uncertain receipts and Hostinger data remain unchanged.
