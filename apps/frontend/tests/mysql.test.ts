@@ -111,3 +111,28 @@ test("pool awaits UTC initialization once per native connection and destroys a f
   await assert.rejects(failing.connect(), /setup failed/);
   assert.equal(destroyed, true);
 });
+
+test("aggregate connection failures become plain errors without nested socket or credential details", async (t) => {
+  const mysql = (await import("mysql2")).default;
+  const { Pool } = await import("@/shared/database/mysql");
+  const aggregate = Object.assign(new AggregateError([new Error("private socket address")], "private connection settings"), {
+    code: "ETIMEDOUT",
+    connectionConfig: { password: "fixture-secret" },
+  });
+  t.mock.method(mysql, "createPool", () => ({
+    on: () => undefined,
+    getConnection: (callback: (error: Error) => void) => callback(aggregate),
+  }) as unknown as ReturnType<typeof mysql.createPool>);
+  const pool = new Pool({ MYSQL_HOST: "fixture", MYSQL_PORT: 3306, MYSQL_DATABASE: "fixture", MYSQL_USER: "fixture", MYSQL_PASSWORD: "fixture" });
+  await assert.rejects(pool.connect(), (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error instanceof AggregateError, false);
+    assert.match(error.message, /temporarily unavailable/);
+    assert.deepEqual(Object.keys(error), ["code"]);
+    assert.equal((error as Error & { code: string }).code, "ETIMEDOUT");
+    assert.doesNotMatch(JSON.stringify(error), /private|fixture-secret/);
+    assert.equal("cause" in error, false);
+    assert.equal("errors" in error, false);
+    return true;
+  });
+});
