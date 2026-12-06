@@ -7,7 +7,7 @@ export function CatalogueSyncStatus({
   continueSync,
   variantCount = 1,
 }: {
-  product: Pick<CatalogueProduct, "automation_state" | "automation_error">;
+  product: Pick<CatalogueProduct, "automation_state" | "automation_error" | "anchor_product_id" | "anchor_state">;
   pending: boolean;
   continueSync: () => void;
   variantCount?: number;
@@ -29,8 +29,13 @@ export function CatalogueSyncStatus({
           (product.automation_state === "partial"
             ? variantCount
               ? "Changes are saved in MySQL and mirrored to the Hostinger physical products."
-              : "Add a variant to create its Hostinger physical product automatically."
+              : "The product anchor is synchronized. Add variants to create purchasable Hostinger SKUs."
             : "Saved locally. Synchronization has not finished.")}
+      </p>
+
+      <p className="break-all text-stone-500">
+        Product anchor: {product.anchor_product_id || "Awaiting creation"}
+        {product.anchor_product_id && ` · ${product.anchor_state === "complete" ? "Draft · zero stock" : "Setup needs attention"}`}
       </p>
 
       <p className="text-amber-900">

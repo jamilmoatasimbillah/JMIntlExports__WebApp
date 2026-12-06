@@ -19,7 +19,7 @@ export function HostingerItems() {
   const form = useForm({ defaultValues: { q: "", currency: "INR" } });
   const [query, setQuery] = useState({ q: "", page: 1 });
   const [data, setData] = useState<{
-    data: AdminProduct[];
+    data: (AdminProduct & { anchorProductId?: string })[];
     meta: { total: number; per_page: number };
   }>();
   const [error, setError] = useState("");
@@ -111,6 +111,9 @@ export function HostingerItems() {
             render: (row) => (
               <div className="min-w-44">
                 <p className="font-medium">{row.title}</p>
+                {row.anchorProductId && (
+                  <p className="text-xs text-stone-500">Product anchor</p>
+                )}
                 <p className="mt-1 break-all text-xs text-stone-400">
                   {row.id}
                 </p>
@@ -135,7 +138,14 @@ export function HostingerItems() {
           {
             id: "action",
             label: "Actions",
-            render: (row) => (
+            render: (row) => row.anchorProductId ? (
+              <Link
+                href={`/admin/products/${row.anchorProductId}`}
+                className="min-h-7 content-center text-xs text-[#244b3f] underline"
+              >
+                Manage catalogue product
+              </Link>
+            ) : (
               <div className="flex flex-wrap gap-3 text-xs">
                 <button
                   type="button"

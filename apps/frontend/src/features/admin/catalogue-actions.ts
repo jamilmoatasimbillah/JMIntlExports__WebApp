@@ -25,6 +25,7 @@ import {
   reviewCatalogueVariant,
 } from "@/shared/services/catalogue-sync";
 import { automateSavedCatalogue } from "@/shared/services/catalogue-automation";
+import { synchronizeCatalogueAnchor } from "@/shared/services/catalogue-anchor";
 import { displayUnits } from "@/shared/utils/admin-catalogue";
 import { validateImage } from "@/shared/utils/product-image";
 import { AdminError } from "@/shared/utils/admin-error";
@@ -223,6 +224,11 @@ export async function adoptHostingerProductAction(
     const remote = await getAdminCatalogueApi().product(
       identifierSchema.parse(id),
     );
+    if ((await getMysqlPool().query(
+      "SELECT 1 FROM catalogue_anchors WHERE store_id=$1 AND hostinger_product_id=$2",
+      [process.env.HOSTINGER_STORE_ID, remote.id],
+    )).rowCount)
+      throw new AdminError("This is a product anchor. Manage it through its local catalogue product.");
     if (remote.type !== "physical" || remote.variants.length !== 1)
       throw new AdminError(
         "Adopt a physical product with one tracked SKU. Multiple provider variants require an explicit migration plan.",
@@ -261,12 +267,22 @@ export async function adoptHostingerProductAction(
       },
     );
     try {
-      return await linkCatalogueVariant(
+      const linked = await linkCatalogueVariant(
         local.variants[0].id,
         local.variants[0].revision,
         remote.id,
         admin.id,
       );
+      try {
+        // Adoption preserves the remote SKU baseline; only provision its new anchor.
+        await synchronizeCatalogueAnchor(linked.id);
+      } catch (error) {
+        await getMysqlPool().query(
+          "UPDATE catalogue_products SET automation_state='review',automation_error=$2 WHERE id=$1",
+          [linked.id, error instanceof AdminError ? error.message : "The catalogue was adopted, but its product anchor needs synchronization. Local changes are saved."],
+        );
+      }
+      return catalogueProduct(linked.id);
     } catch (error) {
       throw new AdminError(
         `Local catalogue draft ${local.id} was saved, but linking needs review. Open it before retrying adoption. ${error instanceof AdminError ? error.message : "Hostinger could not confirm the link."}`,
@@ -284,6 +300,20 @@ export async function hostingerItemsAction(input: unknown) {
         q: z.string().max(200),
       })
       .parse(input);
-    return getAdminCatalogueApi().list(values.page, values.q);
+    const response = await getAdminCatalogueApi().list(values.page, values.q);
+    const anchors = (await getMysqlPool().query<{
+      product_id: string;
+      hostinger_product_id: string;
+    }>(
+      "SELECT product_id,hostinger_product_id FROM catalogue_anchors WHERE store_id=$1 AND hostinger_product_id IS NOT NULL",
+      [process.env.HOSTINGER_STORE_ID],
+    )).rows;
+    return {
+      ...response,
+      data: response.data.map((product) => ({
+        ...product,
+        anchorProductId: anchors.find((anchor) => anchor.hostinger_product_id === product.id)?.product_id,
+      })),
+    };
   });
 }

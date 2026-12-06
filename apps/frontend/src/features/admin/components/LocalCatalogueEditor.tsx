@@ -60,7 +60,7 @@ export function LocalCatalogueEditor({
             ? `${product.status} · local catalogue`
             : "Private local draft"
         }
-        subtitle="Manage your product details, images and packaged variants here. Hostinger physical products are created automatically for your variants."
+        subtitle="Manage shared details and images through your Hostinger product anchor, with separate physical products for packaged variants."
         actions={
           product && (
             <Button
@@ -275,7 +275,7 @@ export function LocalCatalogueEditor({
               </section>
               <EditorSection
                 title="Catalogue images"
-                description="Images are stored in MySQL and copied to Hostinger physical products. Local removals and main-image changes may need remote review."
+                description="Images are stored in MySQL and copied to the anchor and variants. Primary-picture changes update all linked products in parallel. Removed remote copies may need review."
               >
                 <SavedImageGallery
                   images={images}
