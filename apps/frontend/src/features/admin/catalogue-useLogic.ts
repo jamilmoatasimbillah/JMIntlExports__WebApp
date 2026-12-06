@@ -153,7 +153,7 @@ export function useLocalCatalogue(
       !product ||
       (operation === "remove" &&
         !window.confirm(
-          "Remove this catalogue image? The storefront changes immediately. Removed Hostinger image copies require separate review. Any replacement primary picture updates all linked products.",
+          "Remove this catalogue image? The storefront changes immediately. Removed Hostinger image copies require separate review. Variant main-image replacement requires cleanup in Hostinger Store Manager before synchronization.",
         ))
     )
       return;

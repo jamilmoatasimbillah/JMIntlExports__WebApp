@@ -275,7 +275,7 @@ export function LocalCatalogueEditor({
               </section>
               <EditorSection
                 title="Catalogue images"
-                description="Images are stored in MySQL and copied to the anchor and variants. Primary-picture changes update all linked products in parallel. Removed remote copies may need review."
+                description="The default anchor receives all images. Each variant receives only the main image. Replacing existing variant images requires cleanup in Hostinger Store Manager before synchronization."
               >
                 <SavedImageGallery
                   images={images}
