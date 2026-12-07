@@ -7,7 +7,7 @@
 - R3: Cards navigate to product details. Variant quantities and cart additions occur on details rather than in listing cards.
 - R4: Customers can choose independent whole-number quantities for multiple variants and add them as separate cart lines.
 
-## Proposed acceptance criteria
+## Acceptance criteria
 
 - P1: Use `/products/[productId]` and `/cart` for details and full cart routes. Details expose only published products in the active application environment; invalid/unpublished products return not found.
 - P2: Preserve primary-image/anchor behavior and reuse the gallery. Details show description, variant labels, unit prices, availability, quantities, and addition feedback. Preserve category/page context on return to browsing.
@@ -31,4 +31,4 @@
 - Review the proposed multi-row selector, cart preview, guest persistence, and route shape.
 - Verify provider multi-item limits, failure behavior, and safe cart-clearing policy.
 
-These criteria are proposals; application implementation has not started.
+Implementation authorized on 2026-12-07. Include generated illustrative hero imagery for the India-based dry fruit, potato, and onion business; retain real catalogue imagery for product cards/details. Commit each important checkpoint.

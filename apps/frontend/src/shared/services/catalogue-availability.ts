@@ -198,14 +198,14 @@ export async function catalogueAvailability(
   });
 }
 
-export async function checkoutLocalVariant(input: {
+async function localCheckoutItem(input: {
   variantId: string;
   quantity: number;
 }) {
   const storeId = configuredStore();
   const row = (
-    await getMysqlPool().query<CatalogueVariant & { status: string }>(
-      `SELECT v.*,p.status FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
+    await getMysqlPool().query<CatalogueVariant & { status: string; currency: string }>(
+      `SELECT v.*,p.status,p.currency FROM catalogue_variants v JOIN catalogue_products p ON p.id=v.product_id WHERE v.id=$1 AND p.is_test=${isTestApp() ? 1 : 0}`,
       [z.uuid().parse(input.variantId)],
     )
   ).rows[0];
@@ -226,10 +226,21 @@ export async function checkoutLocalVariant(input: {
     Date.now() - new Date(row.checked_at).getTime() > 30_000
   )
     throw new Error("SKU availability changed before checkout.");
-  return new StorefrontApi(
-    process.env.HOSTINGER_SALES_CHANNEL_ID ?? "",
-  ).quickCheckout(
-    { variantId: row.checkout_reference_id, quantity: input.quantity },
-    process.env.HOSTINGER_STORE_URL ?? "",
-  );
+  return { variantId: row.checkout_reference_id, quantity: input.quantity, amount: Number(row.price_minor), currency: row.currency.toUpperCase() };
+}
+
+export async function checkoutLocalVariant(input: { variantId: string; quantity: number }) {
+  const item = await localCheckoutItem(input);
+  return new StorefrontApi(process.env.HOSTINGER_SALES_CHANNEL_ID ?? "").quickCheckout(item, process.env.HOSTINGER_STORE_URL ?? "");
+}
+
+export async function checkoutLocalCart(input: import("@/shared/types/cart").CartCheckout) {
+  const items = [];
+  for (const line of input.items) {
+    const item = await localCheckoutItem(line);
+    if (item.amount !== line.amount || item.currency !== line.currency) throw new Error("Cart prices changed before checkout.");
+    items.push(item);
+  }
+  if (new Set(items.map((item) => item.variantId)).size !== items.length || new Set(items.map((item) => item.currency)).size !== 1) throw new Error("Invalid cart mappings or currencies.");
+  return new StorefrontApi(process.env.HOSTINGER_SALES_CHANNEL_ID ?? "").cartCheckout(items, process.env.HOSTINGER_STORE_URL ?? "");
 }

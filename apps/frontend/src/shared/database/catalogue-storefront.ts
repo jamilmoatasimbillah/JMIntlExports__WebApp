@@ -5,6 +5,8 @@ import { isTestApp } from "@/shared/config/app-environment";
 import { getMysqlPool } from "@/shared/database/mysql";
 import { catalogueProduct } from "@/shared/database/catalogue";
 import { currencyDigits } from "@/shared/utils/admin-catalogue";
+import { z } from "zod";
+import type { CatalogueProduct } from "@/shared/types/catalogue";
 import type { Catalog, StorefrontProduct } from "@/shared/types/storefront";
 
 export async function localStorefrontCatalog(
@@ -29,7 +31,30 @@ export async function localStorefrontCatalog(
   const products: StorefrontProduct[] = await Promise.all(
     ids.map(async ({ id }) => {
       const local = await catalogueProduct(id);
-      return {
+      return storefrontProduct(local);
+    }),
+  );
+  const categories = (
+    await pool.query<{ name: string; slug: string }>(
+      `SELECT c.name,c.slug FROM product_categories c WHERE EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN catalogue_products p ON p.id=pc.product_id WHERE pc.category_id=c.id AND p.status='published' AND p.is_test=${isTestApp() ? 1 : 0}) ORDER BY c.name,c.id`,
+    )
+  ).rows;
+  return {
+    catalog: {
+      products,
+      count,
+      page: currentPage,
+      pageSize: 12,
+      currencyCode: "",
+      testMode: false,
+      paymentsAvailable: true,
+    } satisfies Catalog,
+    categories,
+  };
+}
+
+function storefrontProduct(local: CatalogueProduct): StorefrontProduct {
+  return {
         id: local.id,
         title: local.name,
         subtitle: local.description || null,
@@ -71,23 +96,16 @@ export async function localStorefrontCatalog(
             ],
           })),
       };
-    }),
+}
+
+export async function localStorefrontProduct(id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const found = await getMysqlPool().query<{ id: string }>(
+    `SELECT id FROM catalogue_products WHERE id=$1 AND status='published' AND is_test=$2`,
+    [id, isTestApp()],
   );
-  const categories = (
-    await pool.query<{ name: string; slug: string }>(
-      `SELECT c.name,c.slug FROM product_categories c WHERE EXISTS(SELECT 1 FROM catalogue_product_categories pc JOIN catalogue_products p ON p.id=pc.product_id WHERE pc.category_id=c.id AND p.status='published' AND p.is_test=${isTestApp() ? 1 : 0}) ORDER BY c.name,c.id`,
-    )
-  ).rows;
-  return {
-    catalog: {
-      products,
-      count,
-      page: currentPage,
-      pageSize: 12,
-      currencyCode: "",
-      testMode: false,
-      paymentsAvailable: true,
-    } satisfies Catalog,
-    categories,
-  };
+  if (!found.rows.length) return null;
+  const local = await catalogueProduct(id);
+  if (local.status !== "published") return null;
+  return storefrontProduct(local);
 }

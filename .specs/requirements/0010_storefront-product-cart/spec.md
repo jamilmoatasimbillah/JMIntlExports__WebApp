@@ -4,7 +4,7 @@
 
 Give JM International Exports a professional storefront and a clear shopping journey: browse products and price ranges, open product details, choose quantities for individual variants, review a cart, and proceed to one hosted checkout.
 
-The user requested planning and an opinion. This is an initial proposal; application implementation has not been requested in this planning turn.
+The user approved implementation on 2026-12-07 and requested a plan commit, generated homepage hero imagery, and commits at important checkpoints. JM International Exports operates mainly from India and deals in dry fruits, potatoes, onions, and related produce.
 
 ## Requested scope
 

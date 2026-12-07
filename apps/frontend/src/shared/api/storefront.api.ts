@@ -161,6 +161,11 @@ export class StorefrontApi extends BaseApi {
     returnOrigin: string,
   ): Promise<string> {
     const input = quickCheckoutSchema.parse(values);
+    return this.cartCheckout([input], returnOrigin);
+  }
+
+  async cartCheckout(values: QuickCheckoutValues[], returnOrigin: string): Promise<string> {
+    const items = z.array(quickCheckoutSchema).min(1).max(20).parse(values);
     const origin = new URL(returnOrigin);
 
     if (origin.protocol !== "https:" || origin.username || origin.password) {
@@ -169,7 +174,7 @@ export class StorefrontApi extends BaseApi {
 
     const response = checkoutResponseSchema.parse(
       await this.post(`${this.channelPath}/checkout`, {
-        items: [{ variant_id: input.variantId, quantity: input.quantity }],
+        items: items.map((item) => ({ variant_id: item.variantId, quantity: item.quantity })),
         success_url: `${origin.origin}/checkout/success`,
         cancel_url: `${origin.origin}/checkout/cancel`,
         locale: "en",
