@@ -8,12 +8,23 @@ export const cartItemSchema = z.object({
   quantity: z.number().int().min(1).max(10000),
 });
 export const cartItemsSchema = z.array(cartItemSchema).max(maxCartLines);
-export const cartReviewInputSchema = z.object({ items: cartItemsSchema, checkAvailability: z.boolean().default(false) });
+export const cartReviewInputSchema = z.object({
+  items: cartItemsSchema,
+  checkAvailability: z.boolean().default(false),
+});
 export const cartCheckoutSchema = z.object({
-  items: z.array(cartItemSchema.extend({
-    amount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    currency: z.string().regex(/^[A-Za-z]{3}$/).transform((value) => value.toUpperCase()),
-  })).min(1).max(maxCartLines),
+  items: z
+    .array(
+      cartItemSchema.extend({
+        amount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+        currency: z
+          .string()
+          .regex(/^[A-Za-z]{3}$/)
+          .transform((value) => value.toUpperCase()),
+      }),
+    )
+    .min(1)
+    .max(maxCartLines),
 });
 export const cartLineSchema = cartItemSchema.extend({
   productId: z.string().nullable(),

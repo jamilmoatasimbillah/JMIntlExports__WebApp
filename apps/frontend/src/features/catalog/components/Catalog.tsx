@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeHero } from "@/features/catalog/components/HomeHero";
 
 import type { Catalog as CatalogData } from "@/shared/types/storefront";
 import { RetryCatalog } from "@/features/catalog/components/RetryCatalog";
@@ -17,8 +18,6 @@ interface CatalogProps {
 
 export function Catalog({
   catalog,
-  channelId,
-  returnOrigin,
   error,
   categories = [],
   categoryError = false,
@@ -26,26 +25,7 @@ export function Catalog({
 }: CatalogProps) {
   return (
     <StoreLayout>
-      <section className="mx-auto max-w-6xl px-6 pt-16 pb-14 sm:px-12 sm:pt-24">
-        <p className="text-xs font-semibold tracking-[0.2em] text-[#687b58] uppercase">
-          The JM collection
-        </p>
-        <h1 className="mt-5 max-w-3xl font-serif text-5xl leading-[1.08] tracking-tight sm:text-7xl">
-          Simple pleasures.
-          <br />
-          <span className="text-[#6c7952]">Thoughtfully selected.</span>
-        </h1>
-        <p className="mt-6 max-w-lg text-base leading-8 text-stone-600">
-          Explore our collection, find your everyday favourites, and order in a
-          few simple steps.
-        </p>
-        <a
-          href="#products"
-          className="mt-8 inline-flex items-center gap-4 border-b border-[#244b3f] pb-2 text-sm font-semibold"
-        >
-          Discover our products <span aria-hidden="true">↓</span>
-        </a>
-      </section>
+      <HomeHero />
 
       <section
         id="products"
@@ -155,19 +135,16 @@ export function Catalog({
           </div>
         )}
 
-        <div className="space-y-8">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {catalog?.products.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
-              channelId={channelId}
-              returnOrigin={returnOrigin}
               currencyCode={
                 product.variants[0]?.prices[0]?.currency_code ??
                 catalog.currencyCode
               }
-              checkoutEnabled={catalog.paymentsAvailable || catalog.testMode}
-              testMode={catalog.testMode}
+              browseQuery={`?${new URLSearchParams({ page: String(catalog.page), ...(activeCategory ? { category: activeCategory } : {}) })}`}
             />
           ))}
         </div>

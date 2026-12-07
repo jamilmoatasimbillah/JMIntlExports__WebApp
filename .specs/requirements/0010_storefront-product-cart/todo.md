@@ -9,12 +9,18 @@
 
 ## Remaining
 
-- [ ] Discuss the proposal and settle visual/interaction direction.
-- [ ] Inspect rendered storefront and prepare responsive design.
-- [ ] Verify multi-item provider contract, cart limits, compatibility, and cart clearing.
-- [ ] Implement homepage and browsing cards.
-- [ ] Implement details with independent variant quantities.
-- [ ] Implement persistent cart, restoration, editing, and recovery.
-- [ ] Implement whole-cart validation and hosted checkout.
-- [ ] Validate focused tests, browser/accessibility flows, lint, types, build, and diff checks.
-- [ ] Update storefront wiki and lifecycle records with implementation results.
+- [x] Discuss the proposal and settle visual/interaction direction.
+- [x] Inspect rendered storefront and prepare responsive design.
+- [x] Verify multi-item provider contract, cart limits, compatibility, and cart clearing.
+- [x] Implement homepage and browsing cards.
+- [x] Implement details with independent variant quantities.
+- [x] Implement persistent cart, restoration, editing, and recovery.
+- [x] Implement whole-cart validation and hosted checkout.
+- [x] Validate focused tests, available browser/accessibility flows, lint, types, build, and diff checks; record live acceptance limits.
+- [x] Update storefront wiki and lifecycle records with implementation results.
+
+## Release checks
+
+- [ ] Verify populated product/cart browser flow against published test products.
+- [ ] Verify a live multi-line hosted checkout in the intended payment test mode, plus merchant shipping and order confirmation.
+- [ ] Deploy and complete user acceptance separately.

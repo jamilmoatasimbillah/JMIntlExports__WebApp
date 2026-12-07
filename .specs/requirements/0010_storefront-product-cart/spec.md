@@ -28,7 +28,7 @@ The user approved implementation on 2026-12-07 and requested a plan commit, gene
 - Preserve stock-required and admin-confirmation policies. Adding to a cart does not reserve stock or confirm an order.
 - Keep price and availability authoritative on the server, validating every line before checkout.
 - Preserve receipt/idempotency protections and payment/order-confirmation semantics.
-- Visual direction and interaction details remain recommendations for discussion. No browser visual inspection or live checkout verification was performed during planning.
+- Implementation uses the approved planning direction, with India-based dry fruit and produce copy and two generated illustrative hero images. Responsive homepage/empty-cart browser checks and fixture-based details/cart tests are complete; live multi-item checkout remains a release acceptance check.
 
 ## Deferred
 

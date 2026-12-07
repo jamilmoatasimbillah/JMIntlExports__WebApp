@@ -121,21 +121,29 @@ export class StorefrontApi extends BaseApi {
 
     // Use the existing documented list contract, not an assumed variant-ID filter.
     for (let offset = 0; offset < 10000; offset += 100) {
-      const response = variantsSchema.parse(await this.get(`${this.channelPath}/variants`, { offset, limit: 100 }));
+      const response = variantsSchema.parse(
+        await this.get(`${this.channelPath}/variants`, { offset, limit: 100 }),
+      );
       variant = response.data.find((item) => item.id === variantId);
       complete = offset + response.data.length >= response.count;
       if (variant || complete) break;
-      if (!response.data.length) throw new Error("Incomplete public variant list.");
+      if (!response.data.length)
+        throw new Error("Incomplete public variant list.");
     }
     if (!variant) {
-      if (!complete) throw new Error("Public variant lookup exceeded its safe limit.");
+      if (!complete)
+        throw new Error("Public variant lookup exceeded its safe limit.");
       return null;
     }
 
-    const product = (await this.getPublicProducts()).find((item) => item.id === variant.product_id);
+    const product = (await this.getPublicProducts()).find(
+      (item) => item.id === variant.product_id,
+    );
     if (!product) return null;
 
-    const metadata = metadataSchema.parse(await this.get(`/store/${this.channelId}/metadata`));
+    const metadata = metadataSchema.parse(
+      await this.get(`/store/${this.channelId}/metadata`),
+    );
 
     return { product, variant, metadata: metadata.store };
   }
@@ -164,7 +172,10 @@ export class StorefrontApi extends BaseApi {
     return this.cartCheckout([input], returnOrigin);
   }
 
-  async cartCheckout(values: QuickCheckoutValues[], returnOrigin: string): Promise<string> {
+  async cartCheckout(
+    values: QuickCheckoutValues[],
+    returnOrigin: string,
+  ): Promise<string> {
     const items = z.array(quickCheckoutSchema).min(1).max(20).parse(values);
     const origin = new URL(returnOrigin);
 
@@ -174,7 +185,10 @@ export class StorefrontApi extends BaseApi {
 
     const response = checkoutResponseSchema.parse(
       await this.post(`${this.channelPath}/checkout`, {
-        items: items.map((item) => ({ variant_id: item.variantId, quantity: item.quantity })),
+        items: items.map((item) => ({
+          variant_id: item.variantId,
+          quantity: item.quantity,
+        })),
         success_url: `${origin.origin}/checkout/success`,
         cancel_url: `${origin.origin}/checkout/cancel`,
         locale: "en",

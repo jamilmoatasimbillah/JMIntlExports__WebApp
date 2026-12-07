@@ -41,4 +41,4 @@ Discuss homepage → details → variant quantities → cart → hosted checkout
 
 ## Current delivery
 
-Planning documents only. No application code, database, provider settings, or infrastructure changes.
+Implementation includes homepage/hero assets, details, shared persistent guest cart, public review and multi-line checkout, and focused regression tests. No schema migration, provider settings, infrastructure changes, or deployment. See progress.md for checks and release limits.

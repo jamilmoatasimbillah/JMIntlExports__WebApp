@@ -14,7 +14,7 @@ export function CheckoutReturn({ cancelled }: CheckoutReturnProps) {
         </h1>
         <p className="mt-5 leading-7 text-stone-600">
           {cancelled
-            ? "You’ve returned from checkout. You can browse the collection and start a new checkout whenever you’re ready."
+            ? "You’ve returned from checkout. Your cart has been kept. Review your items before trying checkout again."
             : "You’ve returned from Hostinger checkout. Please check Hostinger and your email for payment status. Paid orders still require admin confirmation of stock and delivery."}
         </p>
 
@@ -25,10 +25,10 @@ export function CheckoutReturn({ cancelled }: CheckoutReturnProps) {
           </p>
         )}
         <Link
-          href="/"
+          href="/cart"
           className="mt-8 inline-block rounded-full bg-[#244b3f] px-6 py-3 text-sm font-semibold text-white"
         >
-          Back to products
+          Review your cart
         </Link>
       </div>
     </main>

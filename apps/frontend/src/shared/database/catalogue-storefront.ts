@@ -55,47 +55,47 @@ export async function localStorefrontCatalog(
 
 function storefrontProduct(local: CatalogueProduct): StorefrontProduct {
   return {
-        id: local.id,
-        title: local.name,
-        subtitle: local.description || null,
-        thumbnail: local.images[0]?.url ?? null,
-        images: local.images.map((image, index) => ({
-          url: image.url,
-          order: index,
-          type: "image",
-        })),
-        type: { value: "physical" },
-        is_available: true,
-        purchasable: true,
-        custom_fields: [],
-        variants: local.variants
-          .filter((variant) => variant.active)
-          .map((variant) => ({
-            id: variant.id,
-            product_id: local.id,
-            title: variant.label,
-            is_available:
-              !!variant.checkout_reference_id &&
-              (variant.checkout_policy === "admin_confirmation" ||
-                (variant.sync_state === "synced" &&
-                  !variant.order_review &&
-                  variant.on_hand > 0)),
-            manage_inventory: true,
-            inventory_quantity: null,
-            max_order_quantity: 10000,
-            prices: [
-              {
-                amount: variant.price_minor,
-                sale_amount: null,
-                currency_code: local.currency.toLowerCase(),
-                currency: {
-                  code: local.currency,
-                  decimal_digits: currencyDigits(local.currency),
-                },
-              },
-            ],
-          })),
-      };
+    id: local.id,
+    title: local.name,
+    subtitle: local.description || null,
+    thumbnail: local.images[0]?.url ?? null,
+    images: local.images.map((image, index) => ({
+      url: image.url,
+      order: index,
+      type: "image",
+    })),
+    type: { value: "physical" },
+    is_available: true,
+    purchasable: true,
+    custom_fields: [],
+    variants: local.variants
+      .filter((variant) => variant.active)
+      .map((variant) => ({
+        id: variant.id,
+        product_id: local.id,
+        title: variant.label,
+        is_available:
+          !!variant.checkout_reference_id &&
+          (variant.checkout_policy === "admin_confirmation" ||
+            (variant.sync_state === "synced" &&
+              !variant.order_review &&
+              variant.on_hand > 0)),
+        manage_inventory: true,
+        inventory_quantity: null,
+        max_order_quantity: 10000,
+        prices: [
+          {
+            amount: variant.price_minor,
+            sale_amount: null,
+            currency_code: local.currency.toLowerCase(),
+            currency: {
+              code: local.currency,
+              decimal_digits: currencyDigits(local.currency),
+            },
+          },
+        ],
+      })),
+  };
 }
 
 export async function localStorefrontProduct(id: string) {

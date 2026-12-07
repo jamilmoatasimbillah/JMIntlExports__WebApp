@@ -38,5 +38,23 @@
 
 - Added bounded canonical cart contracts, public review endpoint, published/environment-constrained product lookup, duplicate quantity merging, currency checks, and current-price comparison.
 - Extended existing checkout and provider adapter to submit multiple mapped variants once; retained legacy single-item compatibility, durable receipts, and uncertain-response protection. No migration required.
-- New cart tests: 5 passed. Existing stock/storefront tests: 9 passed. UI regression checks: 14 passed. Typecheck passed.
+- New cart tests: 5 passed. Existing stock/storefront tests: 9 passed. UI regression checks: 14 passed. Initial typecheck passed before the new tests; strict typing found four missing mock parameter annotations in the new tests, corrected for the next checkpoint.
 - Generated imagery committed as `5cf88f9`.
+
+### Storefront checkpoint
+
+- Implemented product grid, generated-image hero, product details, shared gallery/image fallback, multi-variant selection, guest cart, independent line edits/removal, and hosted-checkout navigation.
+- Added public route-group cart state with environment-specific 30-day browser persistence and explicit restoring/loading/empty/failure feedback. Cart remains on checkout return; return pages link back to it.
+- Added fixture-rendered details/restoration/hero checks: all 17 UI tests passed. Full test suite: 52 passed, 11 disposable-database suites skipped.
+- Local browser: inspected homepage and empty cart at 1440px and 390px; document width matched viewport at both sizes. Test catalogue has no published products; populated details/cart and live multi-item checkout remain release checks.
+- Strict mock typing corrected. Lint passed without warnings after moving submit execution into its event handler. Production build passed. Final validation follows documentation/formatting cleanup.
+
+### Final local verification
+
+- `npm run lint`: passed, no warnings.
+- `npm run typecheck`: passed.
+- `npm run test:ui`: 17 passed.
+- `npm test`: 52 passed, 11 isolated-database suites skipped because no disposable database was configured.
+- `npm run build`: passed, including standalone packaging and new detail/cart/review routes.
+- `git diff --check`: passed.
+- Browser acceptance remains limited to the available empty test catalogue; populated-cart/live provider payment checks are recorded as release work. No deployment or provider settings changed.

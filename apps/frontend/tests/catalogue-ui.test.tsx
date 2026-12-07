@@ -47,36 +47,16 @@ const product: StorefrontProduct = {
     ],
   })),
 };
-test("local catalogue card shows a price range and requires explicit variant choice", () => {
-  const markup = render(
-    <ProductCard
-      product={product}
-      channelId=""
-      returnOrigin=""
-      currencyCode="inr"
-      checkoutEnabled
-      testMode={false}
-    />,
-  );
+test("catalogue cards display a range and available variants with details-only ordering", () => {
+  const markup = render(<ProductCard product={product} currencyCode="inr" />);
   assert.match(markup, /₹100–₹250/);
-  assert.match(markup, /Choose a variant/);
-  assert.match(
+  assert.match(markup, /200g/);
+  assert.match(markup, /View details/);
+  assert.match(markup, /href="\/products\/local"/);
+  assert.doesNotMatch(
     markup,
-    /<select[^>]*><option value="">Choose a variant<\/option>/,
+    /<form|<select|type="number"|Buy now|variant_remote|prod_remote/,
   );
-  assert.match(markup, /value="local-1" disabled=""/);
-  assert.match(markup, /Select a variant to check availability/);
-  assert.match(markup, /disabled=""[^>]*>Choose a variant/);
-  assert.doesNotMatch(markup, />Unavailable</);
-  assert.match(
-    markup,
-    /Payment does not guarantee stock or order confirmation/,
-  );
-  assert.match(
-    markup,
-    /subject to admin confirmation of stock and delivery after payment/,
-  );
-  assert.doesNotMatch(markup, /variant_remote|prod_remote/);
 });
 test("price range never combines different currencies and handles one/absent price", () => {
   assert.equal(variantPriceRange(product.variants, "usd"), null);
@@ -375,12 +355,17 @@ test("order layout hides idle refunds and prioritizes active work without an inl
   assert.doesNotMatch(cached, /Update refund progress|fixture@example.test/);
 });
 
-
 test("runtime test banner and fixed prefixes are visible only in test mode", () => {
   const testing = render(
     <AppEnvironmentProvider environment="test">
-      <label>Product name<EnvironmentInput defaultValue="Nuts" /></label>
-      <label>SKU<EnvironmentInput kind="sku" defaultValue="NUTS" /></label>
+      <label>
+        Product name
+        <EnvironmentInput defaultValue="Nuts" />
+      </label>
+      <label>
+        SKU
+        <EnvironmentInput kind="sku" defaultValue="NUTS" />
+      </label>
     </AppEnvironmentProvider>,
   );
   assert.match(testing, /TEST APP/);
@@ -390,14 +375,30 @@ test("runtime test banner and fixed prefixes are visible only in test mode", () 
   assert.match(testing, /TEST-/);
   assert.match(testing, /value="Nuts"/);
   assert.match(testing, /maxLength="25"|maxlength="25"/);
-  const production = render(<AppEnvironmentProvider environment="production"><EnvironmentInput defaultValue="Nuts" /></AppEnvironmentProvider>);
+  const production = render(
+    <AppEnvironmentProvider environment="production">
+      <EnvironmentInput defaultValue="Nuts" />
+    </AppEnvironmentProvider>,
+  );
   assert.doesNotMatch(production, /TEST APP|Permanent test prefix/);
-  const productionSku = render(<AppEnvironmentProvider environment="production"><EnvironmentInput kind="sku" /></AppEnvironmentProvider>);
+  const productionSku = render(
+    <AppEnvironmentProvider environment="production">
+      <EnvironmentInput kind="sku" />
+    </AppEnvironmentProvider>,
+  );
   assert.match(productionSku, /maxLength="30"|maxlength="30"/);
 });
 
 test("mixed order details show a review hold and cannot offer refund edits", () => {
-  const markup = render(<OrderDetailsContent details={{ ...orderDetailsFixture, environment: "mixed" }} busy={false} refresh={() => {}} openRefund={() => {}} page={() => {}} />);
+  const markup = render(
+    <OrderDetailsContent
+      details={{ ...orderDetailsFixture, environment: "mixed" }}
+      busy={false}
+      refresh={() => {}}
+      openRefund={() => {}}
+      page={() => {}}
+    />,
+  );
   assert.match(markup, /\[MIXED\]/);
   assert.match(markup, /refund edits are blocked/);
   assert.doesNotMatch(markup, /Start refund follow-up/);
