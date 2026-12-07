@@ -108,3 +108,7 @@
 - Browser confirmed See all products replaces the preview count and points to `/products`; both full-catalogue links are present, and the top strip/footer omit the requested location phrases.
 - Final lint/typecheck/production build passed; 18 UI tests passed. Full automated suite after database repair: 53 passed, 11 isolated-database suites skipped. Diff whitespace checks passed.
 - Content checkpoint: `bf2b724`; database repair checkpoint: `0ef910f`. All four fixture products remain published; checkout-provider review holds are explicitly deferred, without replaying uncertain creations.
+
+### Products navigation label
+
+- Renamed the existing header link to Products as requested; its destination remains `/products`. Lint, typecheck, production build, and `git diff --check` passed.

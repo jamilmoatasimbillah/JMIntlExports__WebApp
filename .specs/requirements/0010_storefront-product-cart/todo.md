@@ -36,3 +36,5 @@
 - [x] Limit the homepage to four cards and link Explore all products to `/products`.
 - [x] Remove the requested top-strip/footer location text.
 - [ ] Review held provider creation receipts for the unavailable test variants before testing those variants at checkout.
+
+- [x] Rename the header catalogue navigation link to Products.

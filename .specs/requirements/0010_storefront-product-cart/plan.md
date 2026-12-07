@@ -56,3 +56,7 @@ The shared database’s eight existing guards retain a removed remote-login host
 ### Homepage preview and full-list routing
 
 Add `/products` page/view shells using existing loadCatalog. Use Catalog in preview mode for the homepage (first four products, no filters/pagination, full-list CTA) and list mode for `/products` (no homepage hero/product-family content, full filters/pagination). Update category, header, detail-return, cart shopping, and empty-state links to the complete list.
+
+### Navigation label refinement
+
+Rename the existing header catalogue link from Our collection to Products, retaining `/products`. Run required repository checks and commit the checkpoint.

@@ -34,7 +34,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
               href="/products"
               className="hidden text-sm font-medium hover:underline sm:block"
             >
-              Our collection
+              Products
             </Link>
             <CartLink />
           </nav>

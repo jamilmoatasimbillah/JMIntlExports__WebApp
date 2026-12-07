@@ -47,3 +47,5 @@ Implementation authorized on 2026-12-07. Include generated illustrative hero ima
 - F7: Top strip says Dry fruits & fresh produce without India-based; footer product text omits Based in India.
 
 - F8: Replace the homepage featured-product count with a See all products anchor to `/products`; retain the Explore all products CTA below the preview.
+
+- F9: Label the header navigation link to `/products` as Products.
