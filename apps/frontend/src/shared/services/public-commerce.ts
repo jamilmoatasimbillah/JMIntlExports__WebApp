@@ -6,12 +6,19 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { getMysqlPool } from "@/shared/database/mysql";
-import { checkoutLocalVariant } from "@/shared/services/catalogue-availability";
+import {
+  checkoutLocalVariant,
+  checkoutLocalCart,
+} from "@/shared/services/catalogue-availability";
 import {
   checkAvailability,
   StockNotFound,
 } from "@/shared/services/stock-availability";
 import { stockInputSchema, type Availability } from "@/shared/types/stock";
+
+import { cartCheckoutSchema, type CartCheckout } from "@/shared/types/cart";
+import { normalizeCheckout } from "@/shared/utils/cart";
+import { reviewCart } from "@/shared/services/cart";
 
 const headers = {
   "Cache-Control": "no-store",
@@ -24,14 +31,24 @@ export async function commerceRateLimit(scope: "availability" | "checkout") {
   const client = await getMysqlPool().connect();
   try {
     await client.query("BEGIN");
-    await client.query(`INSERT INTO public_request_limits(scope) VALUES($1) ON DUPLICATE KEY UPDATE
+    await client.query(
+      `INSERT INTO public_request_limits(scope) VALUES($1) ON DUPLICATE KEY UPDATE
       attempts=CASE WHEN window_start < now()-INTERVAL 1 MINUTE THEN 1 ELSE attempts+1 END,
-      window_start=CASE WHEN window_start < now()-INTERVAL 1 MINUTE THEN now() ELSE window_start END`, [scope]);
-    const result = await client.query<{ attempts: number }>("SELECT attempts FROM public_request_limits WHERE scope=$1", [scope]);
+      window_start=CASE WHEN window_start < now()-INTERVAL 1 MINUTE THEN now() ELSE window_start END`,
+      [scope],
+    );
+    const result = await client.query<{ attempts: number }>(
+      "SELECT attempts FROM public_request_limits WHERE scope=$1",
+      [scope],
+    );
     await client.query("COMMIT");
     return result.rows[0].attempts <= (scope === "checkout" ? 20 : 120);
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export function validCheckoutOrigin(request: Request) {
@@ -51,6 +68,8 @@ export const commerceDependencies = {
   rateLimit: commerceRateLimit,
   pool: getMysqlPool,
   checkout: checkoutLocalVariant,
+  cartReview: reviewCart,
+  cartCheckout: checkoutLocalCart,
 };
 
 export async function availabilityResponse(request: Request) {
@@ -97,19 +116,27 @@ export async function checkoutResponse(request: Request) {
   }
 
   let input;
+  let cart: CartCheckout | null = null;
   let requestId: string;
   try {
-    if (Number(request.headers.get("content-length") ?? 0) > 2048)
+    if (Number(request.headers.get("content-length") ?? 0) > 16384)
       return reply({ error: "Request too large." }, 413);
     const body = await request.text();
-    if (body.length > 2048) return reply({ error: "Request too large." }, 413);
-    input = stockInputSchema.parse(JSON.parse(body));
+    if (body.length > 16384) return reply({ error: "Request too large." }, 413);
+    const values = JSON.parse(body);
+    cart =
+      values && "items" in values
+        ? normalizeCheckout(cartCheckoutSchema.parse(values))
+        : null;
+    input = cart ?? stockInputSchema.parse(values);
     requestId = z.uuid().parse(request.headers.get("idempotency-key"));
   } catch {
     return reply({ error: "Choose a valid option and whole quantity." }, 400);
   }
 
-  const hash = createHash("sha256").update(JSON.stringify({ environment: appEnvironment(), input })).digest("hex");
+  const hash = createHash("sha256")
+    .update(JSON.stringify({ environment: appEnvironment(), input }))
+    .digest("hex");
   let claimed = false;
   let creating = false;
   try {
@@ -155,19 +182,53 @@ export async function checkoutResponse(request: Request) {
         503,
       );
     }
-    const availability = await commerceDependencies.availability(input);
-    if (!availability.canOrder) {
-      await pool.query(
-        "UPDATE checkout_requests SET state='rejected' WHERE request_id=$1",
-        [requestId],
+    if (cart) {
+      const review = await commerceDependencies.cartReview(cart.items, true);
+      const changed = review.lines.some((line) => {
+        const expected = cart!.items.find(
+          (item) => item.variantId === line.variantId,
+        );
+        return (
+          !expected ||
+          !line.price ||
+          expected.amount !== (line.price.sale_amount ?? line.price.amount) ||
+          expected.currency !== line.price.currency_code.toUpperCase()
+        );
+      });
+      if (!review.canCheckout || changed) {
+        await pool.query(
+          "UPDATE checkout_requests SET state='rejected' WHERE request_id=$1",
+          [requestId],
+        );
+        return reply(
+          {
+            error: changed
+              ? "Prices changed. Review your cart before trying again."
+              : "Review the unavailable cart items.",
+            review,
+          },
+          409,
+        );
+      }
+    } else {
+      const availability = await commerceDependencies.availability(
+        stockInputSchema.parse(input),
       );
-      return reply(
-        { error: "This quantity is currently unavailable.", availability },
-        409,
-      );
+      if (!availability.canOrder) {
+        await pool.query(
+          "UPDATE checkout_requests SET state='rejected' WHERE request_id=$1",
+          [requestId],
+        );
+        return reply(
+          { error: "This quantity is currently unavailable.", availability },
+          409,
+        );
+      }
     }
     creating = true;
-    const url = await commerceDependencies.checkout(input);
+    const url = cart
+      ? await commerceDependencies.cartCheckout(cart)
+      : await commerceDependencies.checkout(stockInputSchema.parse(input));
     await pool.query(
       "UPDATE checkout_requests SET state='complete',checkout_url=$2 WHERE request_id=$1",
       [requestId, url],

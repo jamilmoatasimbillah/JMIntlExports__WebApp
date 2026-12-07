@@ -2,7 +2,7 @@
 
 import type { StorefrontProduct } from "@/shared/types/storefront";
 import { productGalleryImages } from "@/shared/utils/product-gallery";
-import { useGalleryLogic } from "@/features/catalog/gallery-useLogic";
+import { useGalleryLogic } from "@/shared/hooks/product-gallery-useLogic";
 
 export function ProductGallery({
   product,

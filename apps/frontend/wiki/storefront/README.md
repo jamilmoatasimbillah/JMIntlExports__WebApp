@@ -1,66 +1,40 @@
-# Current catalogue source
+# Storefront and cart
 
-The storefront now lists published MySQL catalogue products and their active variants. Each card begins with a same-currency price range and requires a variant selection; exact price follows selection. Images use the application catalogue image endpoint. Public browsing does not depend on Hostinger. Stock/order confirmation still uses the mapped Hostinger SKU through server-only checks. See [catalogue and inventory operations](../admin/catalogue-inventory.md) for adoption, synchronization and reconciliation limits. Earlier provider-catalogue notes below describe the previous implementation.
+The public storefront reads published MySQL catalogue products and active variants within the current `APP_ENV`. Browsing does not require Hostinger. Product-specific images use the existing public catalogue image endpoint and retain primary-image/anchor ordering. Original illustrative homepage imagery is documented in [hero images](hero-images.md).
 
-# Product catalog and quick checkout
+## Shopping journey
 
-The home page (`/`) renders the live Hostinger public catalog for the configured custom sales channel on every request. Product pages are paginated in groups of 12. Prices use the store's default currency and each price's decimal precision. Product cards show the effective sale price, original price, variant selector when needed, and quantity. Catalog HTML descriptions are not injected into the page.
+- `/`: a dry fruit/produce homepage with retail/B2C and business/B2B information, a preview of up to four published products, and an Explore all products link.
+- `/products`: the complete published catalogue with category filtering and pagination. Cards show price ranges and available variants and link to details. No ordering controls or live stock calls are mounted per card.
+- `/products/[productId]`: gallery, description, exact variant prices, independent quantity fields, and Add selected variants to cart. Zero means unselected. Whole quantities are limited to 10000 per variant. Invalid/unpublished/wrong-environment products are not public.
+- `/cart`: editable variant lines, removal, unit/line prices, subtotal, refresh/retry, and one hosted checkout. Different variants remain separate; repeat additions merge quantity for the same local variant ID. Maximum 20 distinct variants per cart.
 
-## Configuration
+Categories and pagination remain in browsing URLs. Details links carry this context so Back to collection restores it. Unsupported or unknown availability blocks ordering while browsing remains available.
 
-Add `HOSTINGER_SALES_CHANNEL_ID` to the existing ignored `env_files/.env.frontend` (Compose), or `.env.local` for direct Next.js execution. It is a public channel identifier, not a secret. Continue using `HOSTINGER_STORE_URL=https://jm-store.codeken.app` as the HTTPS checkout return origin. Private `HOSTINGER_API_TOKEN` remains exclusive to the server-only management provider; storefront shopping uses the public API without it.
+## Cart state and loading
 
-ISSU-3 created custom channel `scha_01M8CC1PGJ7MRRKEME6J5J2BXP` on the existing store, named “JM International Exports storefront”, with URL `https://jm-store.codeken.app`. Existing Horizons and Checkout Links channels were retained. The channel ID has been added to the ignored Compose environment; recreate the frontend after rebuilding to load the code and configuration. For a direct local run, copy the channel ID into `.env.local` as well.
+React Context in the public route-group layout retains cart state across public navigation. Browser storage keeps a versioned, environment-specific guest cart for up to 30 days from its last edit, containing only IDs, quantities, and a saved timestamp. It contains no authoritative prices or customer/payment data. Storage failures permit in-memory use and display a warning.
 
-## Categories and admin access
+The initial render announces restoration rather than displaying an empty cart. After restoration, `POST /api/cart/review` refreshes public names, images, prices, and local eligibility. Removed/inactive products remain visible as unavailable lines for removal. Async responses are ignored after newer edits/navigation. A failed refresh preserves shopping intent and provides Retry.
 
-ISSU-5 adds local MySQL-backed category assignments and storefront category filters. Filtering is applied across all matching products from the public sales channel, then paginated; unpublished management data is not exposed. Empty categories are hidden, and stale product IDs are ignored. If category storage or indexing fails, the unfiltered catalogue remains available with a retry notice.
+Adding selected variants validates the merged cart with live availability checks. If any line fails, no selected items are added and input values are retained. Cart additions are not reservations.
 
-Manage categories and products at `/admin/login` on the deployed domain after configuring MySQL, running migrations, and provisioning an account. Hostinger owns product prices and stock; categories are application-owned and do not synchronize with Hostinger collections. See [admin operations](../admin/README.md) and [connection setup](../integrations/README.md).
+## Checkout
 
-## Product picture gallery
+`POST /api/checkout` accepts either the existing single-variant input or a cart containing variant IDs, quantities, and reviewed unit amounts/currencies. Client amounts are comparison values only. The server resolves current public products/prices, validates every line and existing stock/admin-confirmation policies, and blocks unavailable lines, changed prices, mixed currencies, invalid mappings, unsafe totals, and stale stock observations.
 
-Product cards show the main thumbnail first, followed by additional public-channel `images` in their provider order. Customers can choose thumbnails, use Previous/Next picture buttons, or press Left/Right while focused within the gallery. The selected thumbnail and picture count announce changes; the gallery fits mobile layouts.
+The existing server-only mapping converts local variants to Hostinger variants. A single `/v2/channels/{sales_channel_id}/checkout` call sends all line items and the existing configured HTTPS success/cancel return origin. The official [public API schema](https://api-ecommerce.hostinger.com/v2/docs.json) supports up to 100 provider items with quantities 1–10000; this application deliberately limits carts to 20.
 
-Only public sales-channel images feed this gallery. Admin credentials, local drafts, and private picture-preview URLs are not queried for it. Unsafe/non-HTTPS URLs, duplicate URLs, and nonimage media are filtered. Broken displayed pictures fall back to the remaining pictures; products without usable pictures show a placeholder. Checkout and category filtering remain available independently of the gallery.
+Same-origin checks use `ADMIN_ORIGIN`; configure it to the actual storefront origin for public shopping endpoints as well as admin. Configure `HOSTINGER_SALES_CHANNEL_ID` and `HOSTINGER_STORE_URL` for the existing checkout mapping and allowed return domain. No private credentials are sent to the browser. Review/checkout responses are no-store; errors are sanitized.
 
-## Purchase flow
+Canonical cart contents, reviewed prices, and application environment bind the durable idempotency receipt. Browser session storage retains a receipt across refresh/return for the unchanged cart. Replays return the existing URL when complete; pending/uncertain receipts never trigger a second provider creation. Changed contents use a new attempt. If browser session storage is unavailable, this protection persists in memory for the current page and on the server for known request IDs.
 
-1. The server loads `/v2/channels/{id}/products` and paginates channel variants filtered to the visible product IDs. It also reads `/v2/store/{id}/metadata` for currency and payment readiness.
-2. Customers select a variant and quantity. Quantities must be whole numbers from 1 to 10000, limited to available stock when inventory is managed. Only available physical/digital products without required custom fields support quick checkout in this version.
-3. The browser uses the BaseApi-based `StorefrontApi` to POST one item to `/v2/channels/{id}/checkout`. It sends the variant ID and quantity, never a client-calculated price. Hostinger validates current availability and pricing.
-4. The browser redirects to the returned HTTPS `checkout.hostinger.com` URL. Hostinger collects contact, delivery, shipping selection, and payment details. In-flight controls are disabled; a synchronous submission guard prevents duplicate sessions from rapid clicks. Failures keep the form available for retry.
-5. Hostinger returns to `/checkout/success` or `/checkout/cancel`. Return pages are navigation destinations only; they neither verify payment nor update local stock or orders.
+Checkout cancellation and success return pages link back to the retained cart. A success URL does not verify payment, confirm an order, decrement stock, or clear the cart. Paid orders retain existing admin confirmation of stock/delivery. Customer checkout/payment totals and actual delivery/tax amounts remain hosted-provider responsibilities.
 
-Hostinger permits callbacks only to active store-channel domains. Local preview uses the configured public return origin, so checkout returns to that public domain. To return to newly added pages, deploy this frontend at the configured address. Changing the address also requires updating the custom channel domain in Hostinger. No deployment was performed in ISSU-3.
+## Verification and release limits
 
-## Last verified payment readiness
+Run `npm run lint`, `npm run typecheck`, `npm run test:ui`, `npm test`, `npm run build`, and `git diff --check`. Database suites require an explicitly disposable configured database and are skipped otherwise.
 
-During ISSU-3 verification, the store reported `is_test_payment_enabled=true` and `has_payment_methods=false`. The catalog displays a test-mode notice and permits test checkout sessions. Verify current payment readiness in Hostinger before release. Live payments require the merchant to configure an appropriate payment method and disable test mode in Hostinger. When neither test mode nor live payment methods are available, Buy now is disabled. No payment or shipping settings were changed, and no order was placed during verification.
+ISSU-10 verified local contracts with mocked provider/database dependencies, static UI fixtures, and responsive homepage/cart browser checks. Four sample products are published in the test application: Almonds, Cashews, Potatoes, and Red Onions, each with two pack sizes and illustrative prices. The prior Akhrot draft was preserved. Browser checks verified discovery, details, two independent almond variant lines, a ₹980 subtotal, refresh persistence, and homepage-to-full-catalogue navigation. Some test variants have uncertain/unlinked provider creation receipts and remain unavailable pending review; do not repeat those creations blindly.
 
-## Validation
-
-Run from `apps/frontend`:
-
-```sh
-npm run lint
-npm run typecheck
-node --conditions=react-server --import tsx --test tests/*.test.ts
-npm run build
-```
-
-In restricted environments where Turbopack cannot bind a local process port, the equivalent production check is `npx next build --webpack && node scripts/prepare-standalone.mjs`.
-
-Focused tests cover currency conversion, sale prices, quantity boundaries, unsupported product configurations, variant pagination, public requests without management credentials, checkout payloads, trusted redirect destinations, and sanitized HTTP failures. Live verification created an unsubmitted checkout session; browser verification confirmed two units at ₹240 and the hosted delivery/payment page. Payment completion and shipping quotes for actual delivery addresses remain merchant acceptance checks.
-
-Official API contracts: [Hostinger public storefront guides](https://api-ecommerce.hostinger.com/v2/llms.txt), [OpenAPI schema](https://api-ecommerce.hostinger.com/v2/docs.json), and [custom sales channels](https://docs.hostinger.com/api-reference/endpoints/ecommerce/sales-channels/create-a-sales-channel).
-
-## Stock-aware checkout (ISSU-6)
-
-The storefront now uses `GET /api/stock/availability?variantId=...&quantity=...` for public availability and `POST /api/checkout` for checkout initiation. Both are no-store responses. The application server validates current public channel membership, published status, supported product configuration, currency/payment eligibility, and current variant stock, then stores the confirmed observation in MySQL. Private credentials and exact warehouse quantities are not returned by the public availability endpoint.
-
-The checkout request requires a same-origin browser request, a valid `Idempotency-Key` UUID, and `{ variantId, quantity }`. Durable receipts prevent repeating a provider checkout creation after an uncertain response. The browser keeps its selection and reuses the same receipt when retrying an unconfirmed attempt. The application never decrements stock on link creation or success/cancel return.
-
-Zero, insufficient, unknown, or untracked physical stock blocks the application's Buy now flow. API/database/provider failures fail closed, while browsing remains available. Apply migration 0004 before using the new endpoints. The availability service uses bounded public-list pagination rather than undocumented ID filters; very large catalogues can exceed its safe bound and report unavailable rather than invent availability.
-
-A preflight check is not a reservation. Final simultaneous last-unit enforcement by hosted checkout remains unverified. The public provider channel remains separately reachable; this gate protects application-initiated checkout and does not secure that separate endpoint. Independent reservations/order synchronization would require additional lifecycle design. No live order/payment tests or stock mutations were used to verify this change.
+Migration 0015 repaired stale trigger definers that blocked catalogue updates; see the [migration guide](../migrations/README.md). Live multi-line checkout, concurrent last-unit behavior, shipping quotes, and payment completion remain release checks. No live checkout session or paid order was created, and no deployment was performed.

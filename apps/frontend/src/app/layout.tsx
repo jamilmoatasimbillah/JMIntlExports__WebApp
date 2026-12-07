@@ -9,10 +9,15 @@ import "@/app/globals.css";
 
 export const metadata: Metadata = {
   title: "JM International Exports",
-  description: "Explore the JM International Exports collection and order with quick, secure checkout.",
+  description:
+    "Explore dry fruits, potatoes, onions and more from India-based JM International Exports. Choose your variants, build a cart and review your order before checkout.",
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   await connection();
 
   return (
