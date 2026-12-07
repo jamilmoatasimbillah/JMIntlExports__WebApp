@@ -1,0 +1,35 @@
+# ISSU-10: Storefront discovery, product details and cart
+
+## Outcome
+
+Give JM International Exports a professional storefront and a clear shopping journey: browse products and price ranges, open product details, choose quantities for individual variants, review a cart, and proceed to one hosted checkout.
+
+The user requested planning and an opinion. This is an initial proposal; application implementation has not been requested in this planning turn.
+
+## Requested scope
+
+- Improve homepage presentation.
+- Show product price ranges and available variants while browsing.
+- Require the product details page for adding products to the cart.
+- Represent each chosen variant as its own cart line item.
+- Improve the cart loading process and feedback/recovery states.
+
+## Proposed direction
+
+- Compact branded navigation, a concise product-led hero, category entry points, a responsive product grid, and verified contact/policy information in the footer.
+- Browsing cards show the primary image, name, same-currency price range, variant summary, and View details action.
+- Details show the full gallery, description, variant rows with prices and independent quantities, and Add selected variants to cart.
+- A persistent guest cart supports several products/variants, addition feedback, and a full cart page for review and checkout.
+
+## Constraints and compatibility
+
+- Keep the existing Next.js app, MySQL catalogue, React state/Context, BaseApi providers, product anchors/images, category filters, and test/production isolation.
+- Extend the existing Hostinger checkout integration only as necessary for the cart. No separate backend or replacement payment integration.
+- Preserve stock-required and admin-confirmation policies. Adding to a cart does not reserve stock or confirm an order.
+- Keep price and availability authoritative on the server, validating every line before checkout.
+- Preserve receipt/idempotency protections and payment/order-confirmation semantics.
+- Visual direction and interaction details remain recommendations for discussion. No browser visual inspection or live checkout verification was performed during planning.
+
+## Deferred
+
+Customer accounts, cross-device carts, wishlists, coupons, new shipping/tax policies, stock reservations, payment-provider changes, and deployment.
