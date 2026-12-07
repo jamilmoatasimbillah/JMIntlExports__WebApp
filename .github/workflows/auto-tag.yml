@@ -35,7 +35,7 @@ jobs:
 
           QUARTER=$(get_current_quarter)
 
-          VERSION_BASE="0.0.7" # Replace with your desired version base
+          VERSION_BASE="0.0.8" # Replace with your desired version base
 
           DATE_PREFIX="${YEAR}${QUARTER}M${MONTH}"
           TAG_PREFIX="${DATE_PREFIX}_${VERSION_BASE}"
