@@ -29,7 +29,12 @@ test("isolated MySQL preserves Unicode limits, exact bigints, UTC/JSON/binary va
     await resetTestDatabase(pool);
     const id = randomUUID();
     await pool.query("INSERT INTO catalogue_products(id,name,currency,revision) VALUES($1,$2,'INR',$3)", [id, "क".repeat(200), randomUUID()]);
-    await assert.rejects(pool.query("UPDATE catalogue_products SET name=$2 WHERE id=$1", [id, "क".repeat(201)]), (error: unknown) => (error as { code?: string }).code === "ER_CHECK_CONSTRAINT_VIOLATED");
+    await assert.rejects(pool.query("UPDATE catalogue_products SET name=$2 WHERE id=$1", [id, "क".repeat(201)]), (error: unknown) => {
+      const failure = error as { code?: string; errno?: number; sqlState?: string; message?: string };
+      // mysql2's symbolic codes use MySQL's table; MariaDB's 4025 has a different meaning.
+      return failure.code === "ER_CHECK_CONSTRAINT_VIOLATED"
+        || (failure.errno === 4025 && failure.sqlState === "23000" && failure.message?.includes("catalogue_product_name_length") === true);
+    });
     const row = (await pool.query("SELECT CAST('9007199254740993' AS SIGNED) AS exact_amount, CAST('2026-11-29 12:34:56.123456' AS DATETIME(6)) AS observed, JSON_OBJECT('active',true,'items',JSON_ARRAY(1,2)) AS items, UNHEX('00ff89') AS bytes")).rows[0];
     assert.equal(row.exact_amount, "9007199254740993");
     assert.equal(row.observed.toISOString(), "2026-11-29T12:34:56.123Z");
@@ -135,4 +140,23 @@ test("aggregate connection failures become plain errors without nested socket or
     assert.equal("errors" in error, false);
     return true;
   });
+});
+
+test("database authentication pins only the configured server key and never enables untrusted retrieval", async (t) => {
+  const mysql = (await import("mysql2")).default;
+  const { Pool } = await import("@/shared/database/mysql");
+  const options: import("mysql2").PoolOptions[] = [];
+
+  t.mock.method(mysql, "createPool", (config: import("mysql2").PoolOptions) => {
+    options.push(config);
+    return { on: () => undefined } as unknown as ReturnType<typeof mysql.createPool>;
+  });
+
+  const config = { MYSQL_HOST: "fixture", MYSQL_PORT: 3306, MYSQL_DATABASE: "fixture", MYSQL_USER: "fixture", MYSQL_PASSWORD: "fixture" };
+  new Pool(config);
+  new Pool({ ...config, MYSQL_SERVER_PUBLIC_KEY: "  PUBLIC\\nKEY  " });
+  new Pool({ ...config, MYSQL_SERVER_PUBLIC_KEY: "  " });
+
+  assert.deepEqual(options.map((option) => option.serverPublicKey), [undefined, "PUBLIC\nKEY", undefined]);
+  assert.ok(options.every((option) => option.allowPublicKeyRetrieval !== true));
 });

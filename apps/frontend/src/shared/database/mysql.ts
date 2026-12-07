@@ -9,6 +9,7 @@ const configSchema = z.object({
   MYSQL_DATABASE: z.string().min(1),
   MYSQL_USER: z.string().min(1),
   MYSQL_PASSWORD: z.string().min(1),
+  MYSQL_SERVER_PUBLIC_KEY: z.string().optional(),
 });
 
 export type QueryResult<T> = { rows: T[]; rowCount: number };
@@ -81,6 +82,8 @@ export class Pool {
     this.#pool = mysql.createPool({
       host: config.MYSQL_HOST, port: config.MYSQL_PORT, database: config.MYSQL_DATABASE,
       user: config.MYSQL_USER, password: config.MYSQL_PASSWORD,
+      // Pin a key obtained through a trusted operator channel; never fetch it unauthenticated.
+      serverPublicKey: config.MYSQL_SERVER_PUBLIC_KEY?.trim().replace(/\\n/g, "\n") || undefined,
       connectionLimit: 5, maxIdle: 2, connectTimeout: 5_000, idleTimeout: 10_000,
       timezone: "Z", charset: "utf8mb4_bin", supportBigNumbers: true, bigNumberStrings: true,
       multipleStatements: false, flags: ["-FOUND_ROWS"],
