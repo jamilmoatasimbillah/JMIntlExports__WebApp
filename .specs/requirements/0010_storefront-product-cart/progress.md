@@ -58,3 +58,9 @@
 - `npm run build`: passed, including standalone packaging and new detail/cart/review routes.
 - `git diff --check`: passed.
 - Browser acceptance remains limited to the available empty test catalogue; populated-cart/live provider payment checks are recorded as release work. No deployment or provider settings changed.
+
+### Final image sizing checkpoint
+
+- Preserved the generated produce inset’s 3:2 aspect ratio using 96×64 intrinsic dimensions and automatic CSS width, addressing the Next.js preview warning.
+- Revalidated lint, typecheck, all 17 UI tests, production build/standalone packaging, and diff whitespace checks after the adjustment; all passed.
+- Storefront checkpoint committed as `3a06968`; commerce checkpoint as `6c64f91`.

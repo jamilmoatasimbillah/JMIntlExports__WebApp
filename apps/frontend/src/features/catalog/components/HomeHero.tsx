@@ -51,9 +51,9 @@ export function HomeHero() {
             <Image
               src="/images/storefront/india-produce.webp"
               alt="Illustrative harvest baskets of potatoes and red onions"
-              width={100}
-              height={80}
-              className="h-20 w-24 rounded-xl object-cover"
+              width={96}
+              height={64}
+              className="h-16 w-auto rounded-xl object-cover"
             />
             <div className="pr-2">
               <p className="text-[10px] tracking-[0.12em] text-stone-500 uppercase">
