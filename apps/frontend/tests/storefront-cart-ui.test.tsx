@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { CartProvider } from "@/shared/controllers/cart.controller";
 import { ProductDetails } from "@/features/product-details/ProductDetails";
 import { Cart } from "@/features/cart/Cart";
+import { Catalog } from "@/features/catalog/components/Catalog";
 import { HomeHero } from "@/features/catalog/components/HomeHero";
 import type { StorefrontProduct } from "@/shared/types/storefront";
 
@@ -70,4 +71,55 @@ test("homepage uses both generated illustrative assets and India produce copy", 
   assert.match(markup, /india-produce/);
   assert.match(markup, /Rooted in India/);
   assert.match(markup, /Dry fruits, potatoes, onions/);
+});
+
+test("homepage caps cards at four and sends discovery to a complete filtered catalogue", () => {
+  const catalog = {
+    products: Array.from({ length: 12 }, (_, index) => ({
+      ...product,
+      id: `product-${index}`,
+      title: `Product ${index}`,
+    })),
+    count: 24,
+    page: 1,
+    pageSize: 12,
+    currencyCode: "inr",
+    testMode: false,
+    paymentsAvailable: true,
+  };
+  const props = {
+    catalog,
+    channelId: "",
+    returnOrigin: "",
+    error: false,
+    categories: [{ name: "Dry fruits", slug: "dry-fruits" }],
+  };
+  const preview = render(
+    <CartProvider>
+      <Catalog {...props} preview />
+    </CartProvider>,
+  );
+  assert.equal((preview.match(/<article/g) ?? []).length, 4);
+  assert.match(preview, /Explore all products/);
+  assert.match(preview, /See all products/);
+  assert.doesNotMatch(preview, /featured products/);
+  assert.match(preview, /href="\/products"/);
+  assert.match(preview, /For your business · B2B/);
+  assert.doesNotMatch(
+    preview,
+    /Product pages|Product categories|01 \/ EXPLORE|Build your order, your|India-based/,
+  );
+  const full = render(
+    <CartProvider>
+      <Catalog {...props} />
+    </CartProvider>,
+  );
+  assert.equal((full.match(/<article/g) ?? []).length, 12);
+  assert.match(full, /Product categories/);
+  assert.match(full, /href="\/products\?category=dry-fruits#products"/);
+  assert.match(full, /href="\/products\?page=2#products"/);
+  assert.doesNotMatch(
+    full,
+    /Goodness from|Explore all products|Based in India/,
+  );
 });

@@ -4,7 +4,8 @@ The public storefront reads published MySQL catalogue products and active varian
 
 ## Shopping journey
 
-- `/`: an India-based dry fruit/produce homepage, category filtering, pagination, and product grid. Cards show price ranges and available variants and link to details. No ordering controls or live stock calls are mounted per card.
+- `/`: a dry fruit/produce homepage with retail/B2C and business/B2B information, a preview of up to four published products, and an Explore all products link.
+- `/products`: the complete published catalogue with category filtering and pagination. Cards show price ranges and available variants and link to details. No ordering controls or live stock calls are mounted per card.
 - `/products/[productId]`: gallery, description, exact variant prices, independent quantity fields, and Add selected variants to cart. Zero means unselected. Whole quantities are limited to 10000 per variant. Invalid/unpublished/wrong-environment products are not public.
 - `/cart`: editable variant lines, removal, unit/line prices, subtotal, refresh/retry, and one hosted checkout. Different variants remain separate; repeat additions merge quantity for the same local variant ID. Maximum 20 distinct variants per cart.
 
@@ -34,4 +35,6 @@ Checkout cancellation and success return pages link back to the retained cart. A
 
 Run `npm run lint`, `npm run typecheck`, `npm run test:ui`, `npm test`, `npm run build`, and `git diff --check`. Database suites require an explicitly disposable configured database and are skipped otherwise.
 
-ISSU-10 verified local contracts with mocked provider/database dependencies, static UI fixtures, and desktop/mobile homepage and empty-cart browser checks. The configured test catalogue contained no published products. Live multi-line checkout, concurrent last-unit behavior, shipping quotes, payment completion, and populated-cart browser acceptance remain release checks. No live checkout session or paid order was created, and no deployment was performed.
+ISSU-10 verified local contracts with mocked provider/database dependencies, static UI fixtures, and responsive homepage/cart browser checks. Four sample products are published in the test application: Almonds, Cashews, Potatoes, and Red Onions, each with two pack sizes and illustrative prices. The prior Akhrot draft was preserved. Browser checks verified discovery, details, two independent almond variant lines, a ₹980 subtotal, refresh persistence, and homepage-to-full-catalogue navigation. Some test variants have uncertain/unlinked provider creation receipts and remain unavailable pending review; do not repeat those creations blindly.
+
+Migration 0015 repaired stale trigger definers that blocked catalogue updates; see the [migration guide](../migrations/README.md). Live multi-line checkout, concurrent last-unit behavior, shipping quotes, and payment completion remain release checks. No live checkout session or paid order was created, and no deployment was performed.

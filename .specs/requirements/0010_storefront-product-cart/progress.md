@@ -92,3 +92,19 @@
 
 - Verified all eight trigger definers match the supported current account after repair. Rollback-only probes confirmed environment ownership remains immutable and inventory ledger updates/deletions are still rejected.
 - Post-repair validation: lint/types/build passed; full tests 53 passed and 11 isolated-database suites skipped.
+
+### Homepage preview checkpoint
+
+- Homepage now displays up to four cards in a four-column desktop/two-column tablet grid, with Explore all products linking to the complete `/products` route. Filters, pagination, and return context target that route.
+- Removed India-based from the top strip and Based in India from the footer as requested. Kept the unrelated hero location copy.
+- Browser verified the four sample cards, the Explore all products navigation, complete-list content, and updated strip/footer.
+- Fixture tests verify the four-card cap against a 12-product input and preserve full-list filtering/pagination links. All 18 UI tests passed; types and production build passed. Final checks repeated after heading/formatting cleanup.
+- Provider review holds remain on some test variants; no unconfirmed creation was replayed and no payment was made. Intermittent remote connection timeouts were observed separately from the repaired definer error.
+
+- Replaced the preview’s featured-product count with the requested See all products link, while retaining the bottom Explore all products CTA.
+
+### Final follow-up verification
+
+- Browser confirmed See all products replaces the preview count and points to `/products`; both full-catalogue links are present, and the top strip/footer omit the requested location phrases.
+- Final lint/typecheck/production build passed; 18 UI tests passed. Full automated suite after database repair: 53 passed, 11 isolated-database suites skipped. Diff whitespace checks passed.
+- Content checkpoint: `bf2b724`; database repair checkpoint: `0ef910f`. All four fixture products remain published; checkout-provider review holds are explicitly deferred, without replaying uncertain creations.

@@ -156,7 +156,7 @@ export function Cart() {
       aria-labelledby="cart-title"
     >
       <Link
-        href="/#products"
+        href="/products"
         className="text-sm text-stone-600 underline underline-offset-4"
       >
         ← Continue shopping
@@ -191,7 +191,7 @@ export function Cart() {
             Explore a product and choose the variants you would like to add.
           </p>
           <Link
-            href="/#products"
+            href="/products"
             className="mt-6 inline-block rounded-full bg-[#244b3f] px-6 py-3 text-sm text-white"
           >
             Browse the collection

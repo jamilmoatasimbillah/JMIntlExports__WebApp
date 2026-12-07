@@ -21,14 +21,18 @@
 
 ## Release checks
 
-- [ ] Verify populated product/cart browser flow against published test products.
+- [x] Verify populated product/cart browser flow against published test products.
 - [ ] Verify a live multi-line hosted checkout in the intended payment test mode, plus merchant shipping and order confirmation.
 - [ ] Deploy and complete user acceptance separately.
 
 ## Content and catalogue follow-up
 
 - [x] Replace numbered sections with B2B/B2C and product information.
-- [ ] Resolve local admin runtime error if required for test setup.
-- [ ] Add and publish four test products.
-- [ ] Verify populated listing/details/cart and record results.
-- [ ] Run required checks and commit checkpoints.
+- [x] Repair the stale-definer catalogue-write error required for test setup.
+- [x] Add and publish four test products.
+- [x] Verify populated listing/details/cart and record results.
+- [x] Run required checks and commit checkpoints.
+
+- [x] Limit the homepage to four cards and link Explore all products to `/products`.
+- [x] Remove the requested top-strip/footer location text.
+- [ ] Review held provider creation receipts for the unavailable test variants before testing those variants at checkout.

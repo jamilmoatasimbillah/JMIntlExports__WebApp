@@ -14,6 +14,7 @@ interface CatalogProps {
   categories?: { name: string; slug: string }[];
   categoryError?: boolean;
   activeCategory?: string;
+  preview?: boolean;
 }
 
 export function Catalog({
@@ -22,34 +23,46 @@ export function Catalog({
   categories = [],
   categoryError = false,
   activeCategory = "",
+  preview = false,
 }: CatalogProps) {
+  const ProductsHeading = preview ? "h2" : "h1";
+
   return (
     <StoreLayout>
-      <HomeHero />
+      {preview && <HomeHero />}
 
       <section
         id="products"
         aria-labelledby="products-title"
-        className="mx-auto max-w-6xl scroll-mt-6 px-6 sm:px-12"
+        className={`mx-auto max-w-6xl scroll-mt-6 px-6 sm:px-12 ${preview ? "" : "pt-10"}`}
       >
         <div className="mb-7 flex items-baseline justify-between gap-4 border-t border-[#deded2] pt-8">
-          <h2 id="products-title" className="font-serif text-3xl">
+          <ProductsHeading id="products-title" className="font-serif text-3xl">
             Our products
-          </h2>
-          {catalog && (
-            <span className="text-xs text-stone-500">
-              {catalog.count} {catalog.count === 1 ? "product" : "products"}
-            </span>
+          </ProductsHeading>
+          {preview ? (
+            <Link
+              href="/products"
+              className="shrink-0 text-sm font-medium underline underline-offset-4 hover:text-[#687b58]"
+            >
+              See all products <span aria-hidden="true">→</span>
+            </Link>
+          ) : (
+            catalog && (
+              <span className="text-xs text-stone-500">
+                {catalog.count} {catalog.count === 1 ? "product" : "products"}
+              </span>
+            )
           )}
         </div>
 
-        {categories.length > 0 && (
+        {!preview && categories.length > 0 && (
           <nav
             aria-label="Product categories"
             className="mb-6 flex flex-wrap gap-3 text-sm"
           >
             <Link
-              href="/#products"
+              href="/products#products"
               aria-current={!activeCategory ? "page" : undefined}
               className="rounded-full border border-stone-300 px-4 py-2 aria-[current=page]:bg-[#244b3f] aria-[current=page]:text-white"
             >
@@ -58,7 +71,7 @@ export function Catalog({
             {categories.map((category) => (
               <Link
                 key={category.slug}
-                href={`/?category=${encodeURIComponent(category.slug)}#products`}
+                href={`/products?category=${encodeURIComponent(category.slug)}#products`}
                 aria-current={
                   activeCategory === category.slug ? "page" : undefined
                 }
@@ -69,15 +82,15 @@ export function Catalog({
             ))}
           </nav>
         )}
-        {categoryError && (
+        {!preview && categoryError && (
           <p role="status" className="mb-5 text-sm text-stone-600">
             Category filters are temporarily unavailable. You can still browse
             all products. <RetryCatalog />
           </p>
         )}
-        {activeCategory && (
+        {!preview && activeCategory && (
           <Link
-            href="/#products"
+            href="/products#products"
             className="mb-5 inline-block text-sm underline"
           >
             Clear category filter
@@ -128,35 +141,51 @@ export function Catalog({
                 : "Our collection will be available here soon. Please check back."}
             </p>
             {catalog.count > 0 && (
-              <Link href="/" className="mt-4 inline-block underline">
+              <Link href="/products" className="mt-4 inline-block underline">
                 Back to products
               </Link>
             )}
           </div>
         )}
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {catalog?.products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              currencyCode={
-                product.variants[0]?.prices[0]?.currency_code ??
-                catalog.currencyCode
-              }
-              browseQuery={`?${new URLSearchParams({ page: String(catalog.page), ...(activeCategory ? { category: activeCategory } : {}) })}`}
-            />
-          ))}
+        <div
+          className={`grid gap-6 sm:grid-cols-2 ${preview ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+        >
+          {catalog &&
+            (preview ? catalog.products.slice(0, 4) : catalog.products).map(
+              (product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  currencyCode={
+                    product.variants[0]?.prices[0]?.currency_code ??
+                    catalog.currencyCode
+                  }
+                  browseQuery={`?${new URLSearchParams({ page: String(catalog.page), ...(activeCategory ? { category: activeCategory } : {}) })}`}
+                />
+              ),
+            )}
         </div>
 
-        {catalog && catalog.count > catalog.pageSize && (
+        {preview && (
+          <div className="mt-8 text-center">
+            <Link
+              href="/products"
+              className="inline-flex min-h-12 items-center gap-6 rounded-full border border-[#244b3f] px-7 py-3 text-sm font-semibold hover:bg-[#244b3f] hover:text-white"
+            >
+              Explore all products <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        )}
+
+        {!preview && catalog && catalog.count > catalog.pageSize && (
           <nav
             aria-label="Product pages"
             className="mt-8 flex items-center justify-between text-sm"
           >
             {catalog.page > 1 ? (
               <Link
-                href={`/?page=${catalog.page - 1}${activeCategory ? `&category=${encodeURIComponent(activeCategory)}` : ""}#products`}
+                href={`/products?page=${catalog.page - 1}${activeCategory ? `&category=${encodeURIComponent(activeCategory)}` : ""}#products`}
                 className="underline underline-offset-4"
               >
                 Previous
@@ -170,7 +199,7 @@ export function Catalog({
             </span>
             {catalog.page * catalog.pageSize < catalog.count ? (
               <Link
-                href={`/?page=${catalog.page + 1}${activeCategory ? `&category=${encodeURIComponent(activeCategory)}` : ""}#products`}
+                href={`/products?page=${catalog.page + 1}${activeCategory ? `&category=${encodeURIComponent(activeCategory)}` : ""}#products`}
                 className="underline underline-offset-4"
               >
                 Next
@@ -181,48 +210,53 @@ export function Catalog({
           </nav>
         )}
 
-        <section
-          aria-labelledby="product-range-title"
-          className="mt-14 border-t border-[#deded2] pt-10"
-        >
-          <p className="text-xs font-semibold tracking-[0.15em] text-[#687b58] uppercase">
-            What we deal in
-          </p>
-          <h2 id="product-range-title" className="mt-3 font-serif text-3xl">
-            From dry fruits to fresh produce.
-          </h2>
-          <div className="mt-7 grid gap-6 sm:grid-cols-3">
-            {[
-              {
-                title: "Dry fruits",
-                description:
-                  "Almonds, cashews, raisins, and more for snacking, cooking, and business supply.",
-              },
-              {
-                title: "Potatoes",
-                description:
-                  "A versatile kitchen staple for everyday meals, food preparation, and trade.",
-              },
-              {
-                title: "Onions",
-                description:
-                  "An essential ingredient for home kitchens and food businesses alike.",
-              },
-            ].map((family) => (
-              <div key={family.title} className="rounded-2xl bg-[#eeeee5] p-6">
-                <h3 className="font-serif text-2xl">{family.title}</h3>
-                <p className="mt-3 text-sm leading-7 text-stone-600">
-                  {family.description}
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-6 text-xs leading-6 text-stone-500">
-            Browse the published products above for current variants, pack
-            sizes, and prices. Availability is checked when you add items and
-            before checkout.
-          </p>
-        </section>
+        {preview && (
+          <section
+            aria-labelledby="product-range-title"
+            className="mt-14 border-t border-[#deded2] pt-10"
+          >
+            <p className="text-xs font-semibold tracking-[0.15em] text-[#687b58] uppercase">
+              What we deal in
+            </p>
+            <h2 id="product-range-title" className="mt-3 font-serif text-3xl">
+              From dry fruits to fresh produce.
+            </h2>
+            <div className="mt-7 grid gap-6 sm:grid-cols-3">
+              {[
+                {
+                  title: "Dry fruits",
+                  description:
+                    "Almonds, cashews, raisins, and more for snacking, cooking, and business supply.",
+                },
+                {
+                  title: "Potatoes",
+                  description:
+                    "A versatile kitchen staple for everyday meals, food preparation, and trade.",
+                },
+                {
+                  title: "Onions",
+                  description:
+                    "An essential ingredient for home kitchens and food businesses alike.",
+                },
+              ].map((family) => (
+                <div
+                  key={family.title}
+                  className="rounded-2xl bg-[#eeeee5] p-6"
+                >
+                  <h3 className="font-serif text-2xl">{family.title}</h3>
+                  <p className="mt-3 text-sm leading-7 text-stone-600">
+                    {family.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-6 text-xs leading-6 text-stone-500">
+              Browse the published products above for current variants, pack
+              sizes, and prices. Availability is checked when you add items and
+              before checkout.
+            </p>
+          </section>
+        )}
       </section>
     </StoreLayout>
   );

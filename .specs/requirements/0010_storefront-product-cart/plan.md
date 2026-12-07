@@ -41,7 +41,7 @@ Discuss homepage → details → variant quantities → cart → hosted checkout
 
 ## Current delivery
 
-Implementation includes homepage/hero assets, details, shared persistent guest cart, public review and multi-line checkout, and focused regression tests. No schema migration, provider settings, infrastructure changes, or deployment. See progress.md for checks and release limits.
+Implementation includes homepage/hero assets, details, shared persistent guest cart, public review and multi-line checkout, and focused regression tests. The follow-up required migration 0015 to restore existing integrity-trigger definers. No provider settings, infrastructure service changes, or deployment. See progress.md for checks and release limits.
 
 ## Content and published-test-product checkpoint
 

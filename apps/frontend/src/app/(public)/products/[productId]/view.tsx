@@ -26,7 +26,7 @@ export async function ProductDetailsView({
     <StoreLayout>
       <div className="mx-auto max-w-6xl px-6 py-10 sm:px-12">
         <Link
-          href={`/?${query}#products`}
+          href={`/products?${query}#products`}
           className="text-sm text-stone-600 underline underline-offset-4"
         >
           ← Back to collection

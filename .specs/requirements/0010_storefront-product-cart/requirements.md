@@ -45,3 +45,5 @@ Implementation authorized on 2026-12-07. Include generated illustrative hero ima
 - F6: Homepage shows at most four published product cards and an Explore all products link to `/products`. `/products` lists the complete published catalogue with category filtering and pagination. Keep product details at `/products/[productId]` and preserve full-list context on return.
 
 - F7: Top strip says Dry fruits & fresh produce without India-based; footer product text omits Based in India.
+
+- F8: Replace the homepage featured-product count with a See all products anchor to `/products`; retain the Explore all products CTA below the preview.
