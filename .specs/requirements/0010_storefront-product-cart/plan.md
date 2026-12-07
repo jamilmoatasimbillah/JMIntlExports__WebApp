@@ -48,3 +48,11 @@ Implementation includes homepage/hero assets, details, shared persistent guest c
 1. Replace HomeHero’s step strip with concise retail/wholesale content; replace Catalog’s bottom steps with product-family information.
 2. Use the supplied local admin to add/publish four test products. Diagnose the observed post-login admin error as needed, without changing authentication policy.
 3. Validate the populated storefront/details/cart, run lint/types/build/diff checks, update tracking, and commit checkpoints.
+
+### Required database prerequisite
+
+The shared database’s eight existing guards retain a removed remote-login host in their DEFINER. Add migration 0015 to recreate the same guards under CURRENT_USER, preserving their original bodies. Check existing migration history and trigger definitions before application, use the existing migration runner, then verify all definitions and test isolation/immutable-history behavior in rollback-only probes. This repairs the observed ER_MALFORMED_DEFINER without creating accounts or granting privileges. Remote access-account lifecycle changes can require repeating a reviewed definer repair in future.
+
+### Homepage preview and full-list routing
+
+Add `/products` page/view shells using existing loadCatalog. Use Catalog in preview mode for the homepage (first four products, no filters/pagination, full-list CTA) and list mode for `/products` (no homepage hero/product-family content, full filters/pagination). Update category, header, detail-return, cart shopping, and empty-state links to the complete list.

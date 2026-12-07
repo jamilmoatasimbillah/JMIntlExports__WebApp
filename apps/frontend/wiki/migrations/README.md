@@ -49,3 +49,9 @@ New failure messages identify the statement number and safe database error code/
 Migration 0013 adds permanent application test ownership. Run it as a reviewed release step before the app with APP_ENV support; do not assume a production Node build selects production records. See the deployment guide for classification/backfill and interrupted-DDL guidance. No cloud migration is performed by development tests.
 
 Legacy PostgreSQL transfer into a schema with 0013 derives ownership for canonical `[TEST] ` records and their variants while retaining source bytes. Test-related historical orders enter a conservative mixed/review hold that needs explicit ownership review; the import does not infer native test payments or automatically release that hold. Noncanonical or mismatched legacy test name/SKU markers stop transfer for an explicit mapping review. Unmarked legacy records retain production ownership.
+
+## Trigger definers after a remote-access account change
+
+MySQL/MariaDB triggers execute as their DEFINER. Removing/replacing a Hostinger remote-access account can leave guards referencing a nonexistent user/host, producing `ER_MALFORMED_DEFINER` on otherwise valid catalogue writes. Migration 0015 recreates the eight existing environment-ownership and immutable-history guards under `CURRENT_USER`, with identical names, tables, events, timing, and bodies. It changes no accounts, grants, or stored application records.
+
+Apply through the migration manager with the supported database owner after reviewing existing trigger definitions/history. DDL commits implicitly. If a later remote-account/allowed-IP change removes that definer again, review and repair trigger ownership as a forward migration; do not bypass the guards or create an unrestricted account as a workaround.

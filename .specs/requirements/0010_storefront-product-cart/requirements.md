@@ -39,3 +39,9 @@ Implementation authorized on 2026-12-07. Include generated illustrative hero ima
 - F2: Present meaningful dry fruit, potato, and onion information and label the actual catalogue Our products.
 - F3: Create and publish four test products in the local test application, with illustrative descriptions/prices and useful variants. Preserve test isolation and existing catalogue records.
 - F4: Check published cards, variant detail selection, cart additions and persistence with the populated catalogue. No payment or final order placement.
+
+- F5: Repair the stale database trigger definers blocking test catalogue writes through a forward migration. Preserve all eight environment/immutable-history trigger names, tables, timings, events, and bodies; change no accounts, privileges, or stored product/order data.
+
+- F6: Homepage shows at most four published product cards and an Explore all products link to `/products`. `/products` lists the complete published catalogue with category filtering and pagination. Keep product details at `/products/[productId]` and preserve full-list context on return.
+
+- F7: Top strip says Dry fruits & fresh produce without India-based; footer product text omits Based in India.

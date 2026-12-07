@@ -76,3 +76,19 @@
 - Lint, types, production build, and diff checks passed.
 - Local admin recovered on reload but intermittent remote MySQL connection failures interrupted saves. Read-only probes subsequently connected successfully five times.
 - Using the existing catalogue model and resumable synchronization services in an APP_ENV-test-only seed operation to finish the four requested sample products; fixed IDs and confirmed existing fixture ownership prevent duplicate writes. No connection/authentication policy changed.
+
+### Database prerequisite repair
+
+- Confirmed all eight guards referenced a removed remote-access host account; the current account uses a different allowed host. This caused ER_MALFORMED_DEFINER on product/variant updates.
+- Added and applied migration 0015 through the existing manager after verifying 0001–0014 were applied and unchanged. Migration check passes for all 15 files. No accounts, privileges, or stored records were changed by the repair.
+- A regression test verifies both MySQL/MariaDB migration output preserves all original trigger bodies. It passed; existing focused migration/database unit tests also passed (9 passed, 3 isolated suites skipped).
+
+### Published fixtures and browser acceptance
+
+- Created/published [TEST] Almonds, [TEST] Cashews, [TEST] Potatoes, and [TEST] Red Onions with two illustrative pack sizes/prices each. Preserved the pre-existing [TEST] Akhrot draft.
+- Almond variants and the 5kg onion variant are mapped/synchronized. Other variants have held/unfinished provider creation receipts; no uncertain provider creation was repeated.
+- Browser verified all four published cards, almond details, adding 2×250g and 1×500g as separate lines, ₹980 subtotal, and persistence after reload. No checkout session or payment was initiated.
+- User requested a four-card homepage preview with Explore all products linking to a full listing; implementing that within ISSU-10.
+
+- Verified all eight trigger definers match the supported current account after repair. Rollback-only probes confirmed environment ownership remains immutable and inventory ledger updates/deletions are still rejected.
+- Post-repair validation: lint/types/build passed; full tests 53 passed and 11 isolated-database suites skipped.
