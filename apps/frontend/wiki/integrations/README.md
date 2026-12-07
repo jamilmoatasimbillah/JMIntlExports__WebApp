@@ -17,6 +17,7 @@ For Compose, put credentials in the ignored infrastructure file `env_files/.env.
 | `MYSQL_PORT` | Local published MySQL port, `3306` |
 | `MYSQL_DATABASE` | `jmintl_backend_db`, created on first MySQL initialization |
 | `MYSQL_USER`, `MYSQL_PASSWORD` | Credentials matching the local MySQL service |
+| `MYSQL_SERVER_PUBLIC_KEY` | Optional trusted RSA public key PEM for non-TLS `caching_sha2_password` authentication; accepts actual line breaks or literal `\n` |
 
 The checked-in password is a local development example. Existing MySQL data keeps its initialized credentials when environment files change.
 
@@ -33,6 +34,8 @@ MYSQL_PASSWORD=your-database-password
 ```
 
 Replace all placeholders with your database's settings. Use the host/port provided by your MySQL service for remote hosting; `127.0.0.1` on Hostinger refers to that host, not your workstation. The local `mysql` hostname resolves only on the Compose network. Keep passwords out of committed files, shell arguments, and browser-visible settings.
+
+With mysql2 3.26+, initial `caching_sha2_password` authentication over a connection without TLS refuses automatic RSA key retrieval. For this connection mode, obtain the server’s public key through a trusted DBA or local container channel and set `MYSQL_SERVER_PUBLIC_KEY` in the private server environment. A DBA can supply the configured server key; for local Compose, copy `/var/lib/mysql/public_key.pem` from your own MySQL container using `docker cp`. Never copy the private key or trust a key fetched from an unauthenticated database connection. Keep the pin current when the server key rotates; an authentication cache hit can otherwise hide a missing pin until a server restart. The pin protects password exchange; it does not encrypt query traffic or provide TLS. This adapter does not currently expose TLS configuration. Do not enable `allowPublicKeyRetrieval` to bypass the failure. MariaDB/native-password deployments do not require this optional RSA setting.
 
 The hosted application needs a reachable compatible MySQL server. Verify the hosting provider's database hostname, port, credentials and transport requirements before enabling the application.
 
