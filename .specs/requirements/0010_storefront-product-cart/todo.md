@@ -7,7 +7,7 @@
 - [x] Record proposed journey, ownership, edge cases, and implementation sequence.
 - [x] Register ISSU-10 in the infrastructure tracker.
 
-## Remaining
+## Delivered
 
 - [x] Discuss the proposal and settle visual/interaction direction.
 - [x] Inspect rendered storefront and prepare responsive design.
@@ -19,7 +19,11 @@
 - [x] Validate focused tests, available browser/accessibility flows, lint, types, build, and diff checks; record live acceptance limits.
 - [x] Update storefront wiki and lifecycle records with implementation results.
 
-## Release checks
+## Accepted deferred release work
+
+Closed at user request on 2026-12-07. The unchecked items below are deferred outside this completed issue.
+
+- [ ] Review held provider creation receipts for unavailable test variants before testing their checkout.
 
 - [x] Verify populated product/cart browser flow against published test products.
 - [ ] Verify a live multi-line hosted checkout in the intended payment test mode, plus merchant shipping and order confirmation.
@@ -35,6 +39,10 @@
 
 - [x] Limit the homepage to four cards and link Explore all products to `/products`.
 - [x] Remove the requested top-strip/footer location text.
-- [ ] Review held provider creation receipts for the unavailable test variants before testing those variants at checkout.
 
 - [x] Rename the header catalogue navigation link to Products.
+
+## Closure
+
+- [x] Mark ISSU-10 completed in the central tracker at user request.
+- [x] Generate issue.md and pull-request.md with delivered scope, verification evidence, and accepted limitations.

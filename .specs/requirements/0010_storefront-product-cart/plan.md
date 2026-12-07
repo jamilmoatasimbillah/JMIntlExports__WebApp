@@ -60,3 +60,7 @@ Add `/products` page/view shells using existing loadCatalog. Use Catalog in prev
 ### Navigation label refinement
 
 Rename the existing header catalogue link from Our collection to Products, retaining `/products`. Run required repository checks and commit the checkpoint.
+
+## Closure
+
+Completed at user request on 2026-12-07. Generated issue.md and pull-request.md from the established prior-issue structure because the central template directory contains only the five core lifecycle templates. Updated the central tracker and recorded remaining provider/release work as accepted deferrals. No further implementation is planned under the closed issue.

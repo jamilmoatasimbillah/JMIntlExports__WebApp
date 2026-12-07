@@ -49,3 +49,7 @@ Implementation authorized on 2026-12-07. Include generated illustrative hero ima
 - F8: Replace the homepage featured-product count with a See all products anchor to `/products`; retain the Explore all products CTA below the preview.
 
 - F9: Label the header navigation link to `/products` as Products.
+
+## Completion disposition
+
+Closed at the user’s request on 2026-12-07. Delivered behavior and actual verification are summarized in issue.md and pull-request.md. Live hosted-payment/shipping/concurrent-stock acceptance, held provider creation receipts, and deployment are accepted deferred work; closure does not claim those checks passed.

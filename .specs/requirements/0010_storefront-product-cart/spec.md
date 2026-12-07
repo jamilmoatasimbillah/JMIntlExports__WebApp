@@ -1,5 +1,7 @@
 # ISSU-10: Storefront discovery, product details and cart
 
+Status: Completed at user request on 2026-12-07. Provider receipt review, live checkout acceptance, and deployment remain deferred as documented in [issue.md](issue.md).
+
 ## Outcome
 
 Give JM International Exports a professional storefront and a clear shopping journey: browse products and price ranges, open product details, choose quantities for individual variants, review a cart, and proceed to one hosted checkout.
@@ -14,7 +16,7 @@ The user approved implementation on 2026-12-07 and requested a plan commit, gene
 - Represent each chosen variant as its own cart line item.
 - Improve the cart loading process and feedback/recovery states.
 
-## Proposed direction
+## Delivered direction
 
 - Compact branded navigation, a concise product-led hero, category entry points, a responsive product grid, and verified contact/policy information in the footer.
 - Browsing cards show the primary image, name, same-currency price range, variant summary, and View details action.

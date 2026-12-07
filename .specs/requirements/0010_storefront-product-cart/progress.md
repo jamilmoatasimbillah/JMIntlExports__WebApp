@@ -112,3 +112,10 @@
 ### Products navigation label
 
 - Renamed the existing header link to Products as requested; its destination remains `/products`. Lint, typecheck, production build, and `git diff --check` passed.
+
+## Completion — 2026-12-07
+
+- User explicitly requested completion and issue/PR description files. Marked ISSU-10 Completed in the infrastructure tracker.
+- Created issue.md and pull-request.md with the final storefront/catalogue/cart scope, generated imagery, published test fixtures, migration 0015, recorded validation, and release/provider limitations. The supplementary templates were absent; used the established prior-issue document structure.
+- Recorded held provider receipts, live checkout/payment/shipping/concurrent-stock acceptance, intermittent database timeouts, and deployment as accepted limitations/deferred work. No remote issue/PR was created or closed.
+- Documentation-only closure; application validation remains the successful checks recorded above. Closure status, local Markdown links, whitespace checks for all lifecycle files, and `git diff --check` passed.
