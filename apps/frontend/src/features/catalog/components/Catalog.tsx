@@ -34,7 +34,7 @@ export function Catalog({
       >
         <div className="mb-7 flex items-baseline justify-between gap-4 border-t border-[#deded2] pt-8">
           <h2 id="products-title" className="font-serif text-3xl">
-            Shop our collection
+            Our products
           </h2>
           {catalog && (
             <span className="text-xs text-stone-500">
@@ -181,26 +181,48 @@ export function Catalog({
           </nav>
         )}
 
-        <div className="mt-12 grid gap-6 border-t border-[#deded2] pt-8 text-sm sm:grid-cols-3">
-          <p>
-            <span className="mb-2 block text-xs tracking-wider text-[#687b58]">
-              01 / EXPLORE
-            </span>
-            Find something you love
+        <section
+          aria-labelledby="product-range-title"
+          className="mt-14 border-t border-[#deded2] pt-10"
+        >
+          <p className="text-xs font-semibold tracking-[0.15em] text-[#687b58] uppercase">
+            What we deal in
           </p>
-          <p>
-            <span className="mb-2 block text-xs tracking-wider text-[#687b58]">
-              02 / CHOOSE
-            </span>
-            Select your quantity
+          <h2 id="product-range-title" className="mt-3 font-serif text-3xl">
+            From dry fruits to fresh produce.
+          </h2>
+          <div className="mt-7 grid gap-6 sm:grid-cols-3">
+            {[
+              {
+                title: "Dry fruits",
+                description:
+                  "Almonds, cashews, raisins, and more for snacking, cooking, and business supply.",
+              },
+              {
+                title: "Potatoes",
+                description:
+                  "A versatile kitchen staple for everyday meals, food preparation, and trade.",
+              },
+              {
+                title: "Onions",
+                description:
+                  "An essential ingredient for home kitchens and food businesses alike.",
+              },
+            ].map((family) => (
+              <div key={family.title} className="rounded-2xl bg-[#eeeee5] p-6">
+                <h3 className="font-serif text-2xl">{family.title}</h3>
+                <p className="mt-3 text-sm leading-7 text-stone-600">
+                  {family.description}
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-xs leading-6 text-stone-500">
+            Browse the published products above for current variants, pack
+            sizes, and prices. Availability is checked when you add items and
+            before checkout.
           </p>
-          <p>
-            <span className="mb-2 block text-xs tracking-wider text-[#687b58]">
-              03 / CHECKOUT
-            </span>
-            Delivery and payment in one place
-          </p>
-        </div>
+        </section>
       </section>
     </StoreLayout>
   );

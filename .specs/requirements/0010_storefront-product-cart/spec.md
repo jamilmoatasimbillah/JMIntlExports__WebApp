@@ -33,3 +33,7 @@ The user approved implementation on 2026-12-07 and requested a plan commit, gene
 ## Deferred
 
 Customer accounts, cross-device carts, wishlists, coupons, new shipping/tax policies, stock reservations, payment-provider changes, and deployment.
+
+## Homepage content and test catalogue follow-up
+
+Replace both numbered shopping-step sections with meaningful product and B2B/B2C information. The business welcomes retail and wholesale buyers. Add and publish four clearly identified test products on the user-provided local application to validate populated discovery/details/cart flows. Do not place a paid order.

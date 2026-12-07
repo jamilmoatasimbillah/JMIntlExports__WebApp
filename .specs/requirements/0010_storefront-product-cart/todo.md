@@ -24,3 +24,11 @@
 - [ ] Verify populated product/cart browser flow against published test products.
 - [ ] Verify a live multi-line hosted checkout in the intended payment test mode, plus merchant shipping and order confirmation.
 - [ ] Deploy and complete user acceptance separately.
+
+## Content and catalogue follow-up
+
+- [x] Replace numbered sections with B2B/B2C and product information.
+- [ ] Resolve local admin runtime error if required for test setup.
+- [ ] Add and publish four test products.
+- [ ] Verify populated listing/details/cart and record results.
+- [ ] Run required checks and commit checkpoints.

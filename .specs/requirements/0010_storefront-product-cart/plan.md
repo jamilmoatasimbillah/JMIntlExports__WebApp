@@ -42,3 +42,9 @@ Discuss homepage → details → variant quantities → cart → hosted checkout
 ## Current delivery
 
 Implementation includes homepage/hero assets, details, shared persistent guest cart, public review and multi-line checkout, and focused regression tests. No schema migration, provider settings, infrastructure changes, or deployment. See progress.md for checks and release limits.
+
+## Content and published-test-product checkpoint
+
+1. Replace HomeHero’s step strip with concise retail/wholesale content; replace Catalog’s bottom steps with product-family information.
+2. Use the supplied local admin to add/publish four test products. Diagnose the observed post-login admin error as needed, without changing authentication policy.
+3. Validate the populated storefront/details/cart, run lint/types/build/diff checks, update tracking, and commit checkpoints.

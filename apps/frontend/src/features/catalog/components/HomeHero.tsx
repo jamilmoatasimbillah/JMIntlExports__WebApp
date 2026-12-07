@@ -21,8 +21,8 @@ export function HomeHero() {
           </h1>
           <p className="mt-6 max-w-md text-base leading-8 text-stone-600">
             Dry fruits, potatoes, onions, and more. Discover the JM
-            International Exports collection, brought together by an India-based
-            business.
+            International Exports collection. Based in India, we welcome both
+            retail customers and business buyers.
           </p>
           <a
             href="#products"
@@ -67,19 +67,33 @@ export function HomeHero() {
         </div>
       </div>
 
-      <div className="mt-12 grid gap-5 border-y border-[#deded2] py-6 text-sm sm:grid-cols-3">
-        <p>
-          <span className="mr-3 text-[#7a8866]">01</span> Explore products &
-          variants
-        </p>
-        <p>
-          <span className="mr-3 text-[#7a8866]">02</span> Build your order, your
-          way
-        </p>
-        <p>
-          <span className="mr-3 text-[#7a8866]">03</span> Review your cart
-          before checkout
-        </p>
+      <div className="mt-12 grid gap-8 border-y border-[#deded2] py-8 sm:grid-cols-2">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.15em] text-[#687b58] uppercase">
+            For your home · B2C
+          </p>
+          <h2 className="mt-3 font-serif text-2xl">
+            Everyday essentials, personal choice.
+          </h2>
+          <p className="mt-3 max-w-md text-sm leading-7 text-stone-600">
+            Discover dry fruits and fresh produce for your kitchen. Choose the
+            available packs and quantities that suit your household.
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold tracking-[0.15em] text-[#687b58] uppercase">
+            For your business · B2B
+          </p>
+          <h2 className="mt-3 font-serif text-2xl">
+            Open to wholesale and trade.
+          </h2>
+          <p className="mt-3 max-w-md text-sm leading-7 text-stone-600">
+            We welcome retailers, wholesalers, and other business buyers.
+            Explore our range of dry fruits, potatoes, and onions for your
+            purchasing needs.
+          </p>
+        </div>
       </div>
     </section>
   );

@@ -64,3 +64,15 @@
 - Preserved the generated produce inset’s 3:2 aspect ratio using 96×64 intrinsic dimensions and automatic CSS width, addressing the Next.js preview warning.
 - Revalidated lint, typecheck, all 17 UI tests, production build/standalone packaging, and diff whitespace checks after the adjustment; all passed.
 - Storefront checkpoint committed as `3a06968`; commerce checkpoint as `6c64f91`.
+
+## Homepage content and test catalogue follow-up
+
+- User requested removal of both numbered shopping-step blocks, explicit B2B/B2C information, and four published local test products.
+- Local admin sign-in succeeded, but the products route rendered its admin error boundary; investigating the underlying runtime error before creating records.
+
+### B2B/B2C content checkpoint
+
+- Replaced both numbered shopping-step sections with retail/household and wholesale/trade information plus dry fruit, potato, and onion product-family descriptions. Renamed the listing Our products.
+- Lint, types, production build, and diff checks passed.
+- Local admin recovered on reload but intermittent remote MySQL connection failures interrupted saves. Read-only probes subsequently connected successfully five times.
+- Using the existing catalogue model and resumable synchronization services in an APP_ENV-test-only seed operation to finish the four requested sample products; fixed IDs and confirmed existing fixture ownership prevent duplicate writes. No connection/authentication policy changed.

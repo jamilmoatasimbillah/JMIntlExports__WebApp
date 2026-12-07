@@ -32,3 +32,10 @@
 - Verify provider multi-item limits, failure behavior, and safe cart-clearing policy.
 
 Implementation authorized on 2026-12-07. Include generated illustrative hero imagery for the India-based dry fruit, potato, and onion business; retain real catalogue imagery for product cards/details. Commit each important checkpoint.
+
+## Follow-up requirements
+
+- F1: Remove both numbered shopping-step strips. Explain retail (B2C) and business/wholesale (B2B) purchasing without inventing minimum quantities, discounts, certifications, delivery coverage, or credit terms.
+- F2: Present meaningful dry fruit, potato, and onion information and label the actual catalogue Our products.
+- F3: Create and publish four test products in the local test application, with illustrative descriptions/prices and useful variants. Preserve test isolation and existing catalogue records.
+- F4: Check published cards, variant detail selection, cart additions and persistence with the populated catalogue. No payment or final order placement.
