@@ -1,5 +1,7 @@
 # Infrastructure issue tracker
 
+Latest completed work: [ISSU-11 — Dry fruit product catalogue](requirements/0011_dry-fruit-product-catalogue/spec.md) — Completed (2026-12-12; four published catalogue products, approved galleries, provider holds preserved by user approval).
+
 This tracker owns infrastructure and application requirements for JM International Exports.
 
 | Issue  | Requirement                                                                                                | Status                                                                                                                                                                                  |
